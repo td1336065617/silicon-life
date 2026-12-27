@@ -26,7 +26,7 @@
       ">= 12 letters/CJK characters"
     ],
     "source": {
-      "path": "/home/fsptd/.dsh/life/life.db",
+      "path": "~/.dsh/life/life.db",
       "sha256Before": "e270bc30dba3dfbd3794d8f6aa6aea9bf807ead6160f295a637a2c90fa8dcf8f",
       "sha256After": "e270bc30dba3dfbd3794d8f6aa6aea9bf807ead6160f295a637a2c90fa8dcf8f",
       "mtimeMsBefore": 1798380979965.5513,
