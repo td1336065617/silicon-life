@@ -1,0 +1,62 @@
+# Template: systemd *user* unit for the DSH web process that hosts the
+# life-memory capture plugin (DSH web UI on 127.0.0.1:3080).
+#
+# NOT installed by life-core. To install it yourself:
+#   mkdir -p ~/.config/systemd/user
+#   cp life-core/systemd/dsh-web-life.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now dsh-web-life.service
+#
+# Defaults below use placeholder paths; override them (and the port) in
+# ~/.config/life/life.env (EnvironmentFile is read after the defaults):
+#   LIFE_CORE_DIR=<clone path>/life-core
+#   LIFE_DB=~/.dsh/life/life.db
+#
+# Lifecycle contract:
+#   * ExecStartPre runs the startup guard (read-only PRAGMA integrity_check(1),
+#     FTS5 checks, WAL/disk thresholds). Exit 0 = start. Exit 10 = read-only
+#     degrade: refused for now, because capture/ui do not read guard-state yet
+#     (add --allow-readonly only after they do). Exit 20 = blocked.
+#     A failed preflight fails the unit and its alerts land in the journal.
+#   * Restart=on-failure: a crash or failed preflight restarts the service; a
+#     clean stop (systemctl stop) never does. StartLimit* stops after 5 failed
+#     attempts in 5 minutes instead of looping on a corrupt database forever.
+#   * Stop: SIGTERM goes to the main process first (KillMode=mixed) so capture
+#     and diary work can finish; the rest of the cgroup is SIGKILLed after
+#     TimeoutStopSec.
+#   * Independent of life-ui.service: no Requires/PartOf/BindsTo in either
+#     direction, so the maintenance UI stays available when this service is
+#     down, and a stopped UI does not take the web process with it.
+
+[Unit]
+Description=DeepSeek Harness web with life memory (dsh-web-life)
+After=basic.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+UMask=0077
+Environment=LIFE_DATA_DIR=%h/.dsh/life
+Environment=LIFE_CORE_DIR=%h/silicon-life/life-core
+Environment=LIFE_DB=%h/.dsh/life/life.db
+Environment=LIFE_BACKUP_DIR=%h/.dsh/life/backups
+Environment=LIFE_GUARD_STATE=%h/.dsh/life/guard/dsh-web-life.state.json
+Environment=LIFE_GUARD_ALERTS=%h/.dsh/life/guard/startup-alerts.jsonl
+Environment=LIFE_WEB_PORT=3080
+Environment=PATH=%h/.local/bin:%h/.npm-global/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-%h/.config/life/life.env
+WorkingDirectory=%h
+# --checkpoint-wal only acts when the WAL is at its critical threshold; it is
+# an idle pre-start TRUNCATE checkpoint and never a data write.
+ExecStartPre=/usr/bin/env node ${LIFE_CORE_DIR}/startup-guard.mjs --db ${LIFE_DB} --unit dsh-web-life --state-out ${LIFE_GUARD_STATE} --alert-log ${LIFE_GUARD_ALERTS} --checkpoint-wal
+ExecStart=/usr/bin/env dsh web --no-open --port ${LIFE_WEB_PORT}
+TimeoutStartSec=300
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

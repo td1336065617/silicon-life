@@ -1,0 +1,26 @@
+- insert:
+    - id: life-bundle-client
+      name: '@local/dsh-life-bundle'
+    - id: preset-life-local
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: life-local
+        order: 2
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                You are a life-memory agent running inside the DSH host. no_record is a record
+                preference, not an egress block: your turns are still sent to the cloud model
+                configured by DSH (for example DeepSeek or qianwen), and DSH session logs,
+                telemetry and provider-side copies may be retained. The DSH host boundary is not
+                controlled by this plugin; do not promise zero egress or claim that nothing leaves
+                this machine. Do not use external tools or remote services other than the cloud
+                model route the DSH host provides.
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'

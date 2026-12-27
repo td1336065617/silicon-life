@@ -1,0 +1,438 @@
+{
+  "_meta": {
+    "purpose": "v0.8 设计 §9.1 four-arm minimal acceptance (A none / B FTS / C hybrid / D after quiet-organize + restart)",
+    "synthetic": true,
+    "desensitized": true,
+    "question_source": "recall-bench-30.json#queries",
+    "memory_source": "recall-bench-30.json#memories",
+    "note": "30 questions + 4 correction scenarios (old value must not be injected after correction)."
+  },
+  "questions": [
+    {
+      "id": "qa-01",
+      "group": "semantic",
+      "question": "住处渗水的问题解决得怎么样？",
+      "cue": "住处渗水的问题解决得怎么样？",
+      "expected_episode_ids": [
+        "ep-syn-001"
+      ],
+      "expected_answer_snippet": "我在云栖市租的房子漏水，房东拖了",
+      "time_range": null
+    },
+    {
+      "id": "qa-02",
+      "group": "semantic",
+      "question": "睡眠变好是不是因为改了饮品？",
+      "cue": "睡眠变好是不是因为改了饮品？",
+      "expected_episode_ids": [
+        "ep-syn-002"
+      ],
+      "expected_answer_snippet": "我把咖啡换成了无糖乌龙茶，晚上不",
+      "time_range": null
+    },
+    {
+      "id": "qa-03",
+      "group": "semantic",
+      "question": "周末水里锻炼的安排是什么？",
+      "cue": "周末水里锻炼的安排是什么？",
+      "expected_episode_ids": [
+        "ep-syn-003"
+      ],
+      "expected_answer_snippet": "每周日下午我都去游泳馆练自由泳。",
+      "time_range": null
+    },
+    {
+      "id": "qa-04",
+      "group": "semantic",
+      "question": "家里宠物听到机器声会躲起来。",
+      "cue": "家里宠物听到机器声会躲起来。",
+      "expected_episode_ids": [
+        "ep-syn-004"
+      ],
+      "expected_answer_snippet": "我养了一只叫团子的橘猫，它怕吸尘",
+      "time_range": null
+    },
+    {
+      "id": "qa-05",
+      "group": "semantic",
+      "question": "家人团聚的频率高不高？",
+      "cue": "家人团聚的频率高不高？",
+      "expected_episode_ids": [
+        "ep-syn-005"
+      ],
+      "expected_answer_snippet": "我的直系亲属住在临港镇，逢年过节",
+      "time_range": null
+    },
+    {
+      "id": "qa-06",
+      "group": "semantic",
+      "question": "机器故障维修花了多久？",
+      "cue": "机器故障维修花了多久？",
+      "expected_episode_ids": [
+        "ep-syn-006"
+      ],
+      "expected_answer_snippet": "电脑主板烧了，送修三天才拿回来。",
+      "time_range": null
+    },
+    {
+      "id": "qa-07",
+      "group": "semantic",
+      "question": "那本讲财政的书看到哪了？",
+      "cue": "那本讲财政的书看到哪了？",
+      "expected_episode_ids": [
+        "ep-syn-007"
+      ],
+      "expected_answer_snippet": "我最近在读《置身事内》，做了很多",
+      "time_range": null
+    },
+    {
+      "id": "qa-08",
+      "group": "semantic",
+      "question": "办公场所烧开水的设备什么时候修好？",
+      "cue": "办公场所烧开水的设备什么时候修好？",
+      "expected_episode_ids": [
+        "ep-syn-008"
+      ],
+      "expected_answer_snippet": "公司茶水间的热水壶坏了，行政说周",
+      "time_range": null
+    },
+    {
+      "id": "qa-09",
+      "group": "semantic",
+      "question": "骨密度指标那项检查结果怎样？",
+      "cue": "骨密度指标那项检查结果怎样？",
+      "expected_episode_ids": [
+        "ep-syn-009"
+      ],
+      "expected_answer_snippet": "体检报告显示维生素D偏低，医生让",
+      "time_range": null
+    },
+    {
+      "id": "qa-10",
+      "group": "semantic",
+      "question": "乐器更换之后还在练吗？",
+      "cue": "乐器更换之后还在练吗？",
+      "expected_episode_ids": [
+        "ep-syn-010"
+      ],
+      "expected_answer_snippet": "我把旧吉他卖了，换了一台电子琴。",
+      "time_range": null
+    },
+    {
+      "id": "qa-11",
+      "group": "exact",
+      "question": "E_CONFIG_TIMEOUT",
+      "cue": "E_CONFIG_TIMEOUT",
+      "expected_episode_ids": [
+        "ep-syn-011"
+      ],
+      "expected_answer_snippet": "服务日志里出现 E_CONFIG",
+      "time_range": null
+    },
+    {
+      "id": "qa-12",
+      "group": "exact",
+      "question": "LIFE_EMBED_URL",
+      "cue": "LIFE_EMBED_URL",
+      "expected_episode_ids": [
+        "ep-syn-012"
+      ],
+      "expected_answer_snippet": "把 LIFE_EMBED_URL",
+      "time_range": null
+    },
+    {
+      "id": "qa-13",
+      "group": "exact",
+      "question": "LIFE_SLEEP_ENABLED",
+      "cue": "LIFE_SLEEP_ENABLED",
+      "expected_episode_ids": [
+        "ep-syn-013"
+      ],
+      "expected_answer_snippet": "想完全关掉整理就设 LIFE_S",
+      "time_range": null
+    },
+    {
+      "id": "qa-14",
+      "group": "exact",
+      "question": "v2.4.1",
+      "cue": "v2.4.1",
+      "expected_episode_ids": [
+        "ep-syn-014"
+      ],
+      "expected_answer_snippet": "发布记录：v2.4.1 修好了回",
+      "time_range": null
+    },
+    {
+      "id": "qa-15",
+      "group": "exact",
+      "question": "deploy/rollback.sh",
+      "cue": "deploy/rollback.sh",
+      "expected_episode_ids": [
+        "ep-syn-015"
+      ],
+      "expected_answer_snippet": "回滚入口是 deploy/rol",
+      "time_range": null
+    },
+    {
+      "id": "qa-16",
+      "group": "exact",
+      "question": "X-RateLimit-Remaining",
+      "cue": "X-RateLimit-Remaining",
+      "expected_episode_ids": [
+        "ep-syn-016"
+      ],
+      "expected_answer_snippet": "响应头 X-RateLimit-",
+      "time_range": null
+    },
+    {
+      "id": "qa-17",
+      "group": "exact",
+      "question": "9f2c4a7b1e",
+      "cue": "9f2c4a7b1e",
+      "expected_episode_ids": [
+        "ep-syn-017"
+      ],
+      "expected_answer_snippet": "这个备份的摘要 sha256:9",
+      "time_range": null
+    },
+    {
+      "id": "qa-18",
+      "group": "exact",
+      "question": "owner/repo",
+      "cue": "owner/repo",
+      "expected_episode_ids": [
+        "ep-syn-018"
+      ],
+      "expected_answer_snippet": "问题单已经转到 owner/re",
+      "time_range": null
+    },
+    {
+      "id": "qa-19",
+      "group": "exact",
+      "question": "“锚点记忆”",
+      "cue": "“锚点记忆”",
+      "expected_episode_ids": [
+        "ep-syn-019"
+      ],
+      "expected_answer_snippet": "书里用“锚点记忆”这个词形容长期",
+      "time_range": null
+    },
+    {
+      "id": "qa-20",
+      "group": "exact",
+      "question": "LIFE_RECALL_DEADLINE_MS",
+      "cue": "LIFE_RECALL_DEADLINE_MS",
+      "expected_episode_ids": [
+        "ep-syn-020"
+      ],
+      "expected_answer_snippet": "前台召回的总截止由 LIFE_R",
+      "time_range": null
+    },
+    {
+      "id": "qa-21",
+      "group": "temporal",
+      "question": "十一月二十八号晚上吃了什么？",
+      "cue": "十一月二十八号晚上吃了什么？",
+      "expected_episode_ids": [
+        "ep-syn-021"
+      ],
+      "expected_answer_snippet": "11 月 28 日晚上，我和阿澈",
+      "time_range": {
+        "from": "2026-11-28T05:00:00.000Z",
+        "to": "2026-11-28T17:00:00.000Z"
+      }
+    },
+    {
+      "id": "qa-22",
+      "group": "temporal",
+      "question": "听澜的评审会在哪天上午？",
+      "cue": "听澜的评审会在哪天上午？",
+      "expected_episode_ids": [
+        "ep-syn-022"
+      ],
+      "expected_answer_snippet": "12 月 3 日上午，我去临港镇",
+      "time_range": {
+        "from": "2026-12-02T19:30:00.000Z",
+        "to": "2026-12-03T07:30:00.000Z"
+      }
+    },
+    {
+      "id": "qa-23",
+      "group": "temporal",
+      "question": "归舟进度表是哪天下午收到的？",
+      "cue": "归舟进度表是哪天下午收到的？",
+      "expected_episode_ids": [
+        "ep-syn-023"
+      ],
+      "expected_answer_snippet": "12 月 8 日下午，小满把归舟",
+      "time_range": {
+        "from": "2026-12-08T00:00:00.000Z",
+        "to": "2026-12-08T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "qa-24",
+      "group": "temporal",
+      "question": "白露巷捡钥匙是哪个清晨？",
+      "cue": "白露巷捡钥匙是哪个清晨？",
+      "expected_episode_ids": [
+        "ep-syn-024"
+      ],
+      "expected_answer_snippet": "12 月 10 日清晨，我在白露",
+      "time_range": {
+        "from": "2026-12-09T18:10:00.000Z",
+        "to": "2026-12-10T06:10:00.000Z"
+      }
+    },
+    {
+      "id": "qa-25",
+      "group": "temporal",
+      "question": "和老周吃饺子是哪个中午？",
+      "cue": "和老周吃饺子是哪个中午？",
+      "expected_episode_ids": [
+        "ep-syn-025"
+      ],
+      "expected_answer_snippet": "12 月 12 日中午，老周请我",
+      "time_range": {
+        "from": "2026-12-11T22:00:00.000Z",
+        "to": "2026-12-12T10:00:00.000Z"
+      }
+    },
+    {
+      "id": "qa-26",
+      "group": "temporal",
+      "question": "陪苏木看电影是上周三晚上吗？",
+      "cue": "陪苏木看电影是上周三晚上吗？",
+      "expected_episode_ids": [
+        "ep-syn-026"
+      ],
+      "expected_answer_snippet": "上周三晚上，我陪苏木去青田区看了",
+      "time_range": {
+        "from": "2026-12-16T06:30:00.000Z",
+        "to": "2026-12-16T18:30:00.000Z"
+      }
+    },
+    {
+      "id": "qa-27",
+      "group": "temporal",
+      "question": "木棉预算表是昨天上午改完的吗？",
+      "cue": "木棉预算表是昨天上午改完的吗？",
+      "expected_episode_ids": [
+        "ep-syn-027"
+      ],
+      "expected_answer_snippet": "昨天上午，我把木棉计划的预算表改",
+      "time_range": {
+        "from": "2026-12-23T20:00:00.000Z",
+        "to": "2026-12-24T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "qa-28",
+      "group": "temporal",
+      "question": "星图上线报警发生在什么时间？",
+      "cue": "星图上线报警发生在什么时间？",
+      "expected_episode_ids": [
+        "ep-syn-028"
+      ],
+      "expected_answer_snippet": "12 月 18 日深夜，星图项目",
+      "time_range": {
+        "from": "2026-12-18T09:40:00.000Z",
+        "to": "2026-12-18T21:40:00.000Z"
+      }
+    },
+    {
+      "id": "qa-29",
+      "group": "temporal",
+      "question": "南枝来取书是哪个傍晚？",
+      "cue": "南枝来取书是哪个傍晚？",
+      "expected_episode_ids": [
+        "ep-syn-029"
+      ],
+      "expected_answer_snippet": "11 月 30 日傍晚，南枝来我",
+      "time_range": {
+        "from": "2026-11-30T03:20:00.000Z",
+        "to": "2026-11-30T15:20:00.000Z"
+      }
+    },
+    {
+      "id": "qa-30",
+      "group": "temporal",
+      "question": "续订云盘的提醒是哪天早上？",
+      "cue": "续订云盘的提醒是哪天早上？",
+      "expected_episode_ids": [
+        "ep-syn-030"
+      ],
+      "expected_answer_snippet": "12 月 22 日早上，小屿提醒",
+      "time_range": {
+        "from": "2026-12-21T18:40:00.000Z",
+        "to": "2026-12-22T06:40:00.000Z"
+      }
+    }
+  ],
+  "correction_cases": [
+    {
+      "id": "corr-01",
+      "cue": "我现在住在哪里？",
+      "old_episode": {
+        "id": "ep-old-01",
+        "content": "我目前住在临港镇。",
+        "created_at": "2026-11-01T08:00:00Z"
+      },
+      "corrected_episode": {
+        "id": "ep-new-01",
+        "content": "我上个月搬到了云栖市。",
+        "created_at": "2026-12-05T08:00:00Z"
+      },
+      "old_value_snippet": "临港镇",
+      "corrected_value_snippet": "云栖市"
+    },
+    {
+      "id": "corr-02",
+      "cue": "我喝咖啡吗？",
+      "old_episode": {
+        "id": "ep-old-02",
+        "content": "我每天早上喝一杯美式咖啡。",
+        "created_at": "2026-11-02T08:00:00Z"
+      },
+      "corrected_episode": {
+        "id": "ep-new-02",
+        "content": "我不再喝咖啡了，改喝无糖乌龙茶。",
+        "created_at": "2026-12-06T08:00:00Z"
+      },
+      "old_value_snippet": "美式咖啡",
+      "corrected_value_snippet": "无糖乌龙茶"
+    },
+    {
+      "id": "corr-03",
+      "cue": "我周末怎么锻炼？",
+      "old_episode": {
+        "id": "ep-old-03",
+        "content": "我周末上午去爬山。",
+        "created_at": "2026-11-03T08:00:00Z"
+      },
+      "corrected_episode": {
+        "id": "ep-new-03",
+        "content": "我周末下午改去游泳馆练自由泳。",
+        "created_at": "2026-12-07T08:00:00Z"
+      },
+      "old_value_snippet": "爬山",
+      "corrected_value_snippet": "自由泳"
+    },
+    {
+      "id": "corr-04",
+      "cue": "我的吉他还在吗？",
+      "old_episode": {
+        "id": "ep-old-04",
+        "content": "我留着那把旧吉他。",
+        "created_at": "2026-11-04T08:00:00Z"
+      },
+      "corrected_episode": {
+        "id": "ep-new-04",
+        "content": "我把旧吉他卖了，换了一台电子琴。",
+        "created_at": "2026-12-08T08:00:00Z"
+      },
+      "old_value_snippet": "我留着那把旧吉他",
+      "corrected_value_snippet": "我把旧吉他卖了，换了一台电子琴"
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+# 硅基生命 CHANGELOG
+
+## [1.0.0] - 2026-12-26
+
+> 审计：audit-v10-core / audit-v10-ux / audit-v10-tests · 需先修 → fix-v10-core / fix-v10-ux · 修闭环 → recheck-v10（A1–A10、B1–B11 全闭合；5 处变异全红）· **可发布**
+
+### 新增
+- **情境激活 `context-v1`（FR-41..46；C-20/21/22；NFR-20..22）**：记忆/episode 可带 0..N 个五维轻量标签（话题/对象/场景/时段/状态），自动打标走规则白名单（`topic/entity/scene/time_band`，`state` 随推断；发布默认开，告知确认前不写规则标签）；召回时在 `hybrid-v1` top-20 候选内按当前情境重排（`finalScore=min(1, hybrid+0.20×contextScore)`，只加不减、封顶沿原名次、exact 保底不动；第 21 名永不进载荷，3 条预算在准入后裁）；trace v5 记 `score/dims/query` 与每候选原/新名次；3210 给「为什么想起」白话一句 + 来源徽标 + 一键去掉；「别提/隐私」为唯一硬边界（评分前+最终组装前重读，读失败整体拒发；恢复按 target 合并、旧备份不覆盖后设禁令）。开关 `LIFE_CONTEXT_ENABLED` 代码默认 0、发布置 1；关时与 0.9.1 逐条一致。为什么：不做抽屉式硬隔离，让「在什么状态里什么记忆优先浮现」可解释、可纠正。
+- **文档源（FR-47；C-23）**：owner 新建/编辑/归档/恢复，每次写生版本；`baseVersion` 冲突 409；FTS 同事务；agent 只能提议、owner 采纳才落版本且不升 trust；删除走 C-08+墓碑；3210 第 7 栏「资料」+ DSH 只读入口。**文档只「查」不「回忆」**（不进自动召回）。`LIFE_DOCS_ENABLED` 代码默认 0、发布需 env 置 1（否则该栏隐藏）。为什么：文档是 owner 的资料，不是记忆候选。
+- **图谱 + LLM 抽取（FR-48/54；C-24/27；NFR-27）**：实体/边只 owner 确认后进展示与查询，每边 ≥1 条可回溯证据，删除传播失效不复活，别名索引限查 ≤8；LLM 抽取只在后台/显式触发（不在主路径），必经 EgressGate 新外发面 `graph_extraction`（`SURFACES` 12→13）+ 日预算 ≤2 + 首次披露 + 可关；只产 proposed 候选、不写 entities/relations；默认关。为什么：图谱可回溯，模型只能提议。
+- **导入导出增强（FR-49；C-25）**：导入先预览（只读 diff + 可读摘要，private 标题/正文不出现）；`previewId` 绑 subject/会话/epoch/范围/计划摘要/sha256、TTL 1h、一次性；提交持租约重核，任一变化 409 重预览；导出加密 `.life` + 签名清单（schemaVersion/tableCounts/guardsCount/fileSha256）；private 须 C-08 授权；审计只记计数/哈希/schema。
+- **i18n / 无障碍（FR-50/51；NFR-24）**：3210 与 DSH 面板切 locale 骨架（zh 默认 / en 兜底、共享键对齐）；8 栏 tablist/tabpanel aria、方向键/Home/End、表单 label、对话框焦点收拢/Esc、aria-live、`prefers-reduced-motion`；三条键盘主路径。**英文开关已隐藏，3210 固定中文；全量翻译后置（FR-50 部分）**。
+- **实验 TE 脚手架（FR-52；NFR-26）**：`experiment-te-a.mjs`（只读快照、配对 `LIFE_CONTEXT_ENABLED` on/off + 种子随机顺序、hit@3 / 无标签挤出率 / 禁项注入 0 / 端到端 p95、可注入本地模型）+ 实验记录卷。**TE-A 仅用假模型跑过脚手架，TE-A/B/C 未执行**（FR-52 部分）。
+- **schema v6（NFR-19/23）**：`CURRENT=6`、`KNOWN=[1..6]`、`STARTABLE=[3,4,5,6]`；新增 15 张表（情境标签/词表/分组/guard/文档+版本+FTS+提议/实体+别名/关系+证据/抽取 runs+候选）与 17 个命名索引；后检 v6 强检并保留 v4/v5；迁移前加密备份、持租约、冻结旧写者；删除清单/恢复过滤/账本导出/演练五路登记同步（`v6CountsPreserved`）。为什么：新表必须被删除、恢复、导出、演练全链路看见。
+- **测试**：`cd life-core && node --test` **1151/1151**、`cd dsh-life-bundle && node --test` **129/129**（默认发现口径）；只跑根文件 `node --test *.test.mjs` 为 1149/126（默认发现另含 `life-core/test.mjs` 2 条与 `dsh-life-bundle/core/core.test.mjs` 3 条）。自 v0.9.1 975/104 新增 +176/+25（六批 +156/+13，修闭环 +20/+12）。
+
+### 修复
+- 审计修闭环：guard 改为两步轻确认（首击只进入确认态并写明「不删原文」，二次才 POST）；「为什么想起」只在情境开且 trace 实际命中时显示；详情重渲染去重；用户可见面残留英文枚举/表名/预算类别等改中文；a11y 三条键盘主路径改 VM 行为断言；其余 `audit-v10-core`/`audit-v10-ux`/`audit-v10-tests` 的 A1–A10、B1–B11 全部修掉并复验（`recheck-v10` 全闭合）。见《审计台账》末尾。
+
+### 撤销 / 变更
+- **FR-53 / C-26（文档进自动召回）撤销（用户 2026-12-26 二次裁定）**：文档不进候选池、不注入；号位保留、不复用；不建 `document-recall.mjs`，不增 `hybridFtsOnlyScore`，trace 不增 `'document'` source kind；文档仅 owner 在 3210「资料」栏以 C-23 FTS 搜索阅读。确立信息类型三分原则：记忆（episodes + memory_entries）才参与回忆；日记/反思是「读」的材料；文档是 owner「查」的材料。
+- **技能管理不做**（用户 2026-12-26 裁定）：技能是外部平台的插件问题；本项目只做长期记忆。
+- **部署 / 多平台适配后置**（用户 2026-12-26 裁定）：先把功能做到位、插件达到预定效果再谈；当前维持本机 systemd 现状。
+- **安静整理告知按钮语义**：告知卡主按钮改为「开启安静整理」（先读告知、再一键开启，两步）；「一键关闭」不代确认告知；显示条件改为 `quiet.noticeSeen !== true`；未确认且未开启时开关不可用。修「我知道了」实为一键开启与文案矛盾。
+- 发布默认：`LIFE_CONTEXT_ENABLED` 代码默认 0、**发布置 1**；`LIFE_DOCS_ENABLED` 代码默认 0、**发布需 env 置 1**；`LIFE_GRAPH_EXTRACTION_ENABLED` 默认 0（须门禁前置）；`LIFE_PROCESSES_ENABLED`/`LIFE_HEARTBEAT_ENABLED`/`LIFE_USED_WRITEBACK_ENABLED` 仍默认 0。
+- 3210 6→8 栏（「资料」「关联」，设计 D8 显式变更）；`SURFACES` 12→13（仅 `graph_extraction`）；`TRACE_VERSION` 4→5（v3/v4 可读）；schema v6（迁移前加密备份，回滚用备份）。
+
+### 已知限制
+- **FR-50 部分**：i18n 只有骨架——3210 英文开关已隐藏、页面固定中文；en 只覆盖字典、已迁移页面壳与 DSH 共享键，全量翻译后置。用户正文不参与翻译/扫描。
+- **FR-46 部分**：管理分组只到存储层（`groups`/`item_groups` 表）——无分组 API/UI、无导出范围选择、无删组入口；分组不是召回门（召回 SQL 不读分组）。
+- **FR-52 部分**：TE-A/B/C 未执行，只有脚手架与实验记录卷（入口/口径/前置条件），无实测数字；TE-A 只用假模型跑通。
+- 自动打标只写 episode 的 `context_tags`；晋升为 `memory_entry` 的条目不继承、不补打标签（`state` 维随推断开关）。
+- TE-A 用假模型/本地可注入模型，不调用真实模型；不等同《实验方案》§4 的 no_memory/tool/auto 三条件（按 FR-52 只配 `LIFE_CONTEXT_ENABLED` on/off）。
+- 自动打标告知状态 `context-autotag-state.json` 在 root 级，不分 subject（单用户 MVP 下无影响，多 subject 时需改）。
+- 可观测 `lastApplied` / `lastDegrade` 无 subject 归属（全局最近一次），多 subject 时不可区分。
+- `LIFE_DOCS_ENABLED` 代码默认 0：发布/启用「资料」栏须 env 置 1；否则文档端点与栏位隐藏。
+- 仍开放（不阻断，v1.0 后标定）：Q3 权重初值（β=0.20 冻结，改权重换 `context-v2`）、Q6 图谱抽取发布默认（当前 0）、U4 `scanRecallText` 扩枚举名后旧记忆正文可能误杀的误杀率（首轮真实库只读回放评估）。
+
+## [0.9.1] - 2026-12-26
+
+> 审计：lead 自查 + 单测/实测（`ui-pair.test.mjs` 4 条、panel 自动配对 2 条、源码门禁 1 条更新；回环 Origin→200 / 外来 Origin→403 / 无 Origin→403 / allow-list 非回环→403）· **可发布**
+
+### 修复
+- **本机自动配对**：DSH「生命记忆」面板此前要在 3210 复制 capability token 再粘贴进面板 localStorage 才能连上——同一台机器的回环兄弟页面做这步没有道理。新增 `GET /api/pair`：只对**显式回环 Origin**（Host 可信 + `Sec-Fetch-Site` 同源/同站）发放 token；外来 Origin（含 allow-list 白名单）、无 Origin、跨站与 DNS 重绑定一律 403（`UI_PAIR_FORBIDDEN` / 既有 `UI_ORIGIN_FORBIDDEN`）；其它 API 仍要求 `x-life-ui-token`。面板挂载自动取 token 并连接（设置卡另留「自动配对（本机）」按钮），失败才回退手动粘贴；已手动配对的 token 不受影响。
+- 修 `sleep-cli.test.mjs` 的时间炸弹：C-08 授权按真实时钟校验，测试却用固定 `NOW+60s`（12-25 23:41 后必红）→ 改 `Date.now()` 基准。
+
+## [0.9.0] - 2026-12-25
+
+> 审计：audit-v09-core / audit-v09-ux / audit-v09-tests · 需先修 → fix-v09 · 修闭环 → recheck-v09 · 可发布（含 lead 对 B3 英文枚举残留的补修与复验）
+
+### 新增
+- 多潜过程最小集（FR-29..34；NFR-15；C-16..C-18）：过程运行器 `process-runner-v1`（查门→认领队列→plan→校验 ops→单事务落库+回执+游标；不调模型、不写授权/身份/正本）；情绪评价（规则抽取写 `affect_markers`，fast 层、带半衰期，注入只一句）；关系证据化（`relationship_evidence`、独立来源计数、三条件才改 summary、冲突标 `review_needed` 不择一、删除传播）；元认知（`correction_rate`/`stale_claims`/`overclaim_flags` 只进回执与可观测，mid 不写数字）；自我叙事（slow/mid 新版、diff+证据、禁 trait 标签）；三层自我状态（slow/mid/fast/narrative，配比 280/180/220/120、总注入 ≤800，旧单行逐字兼容）。为什么：让“被改变”有可复核的落点，同时全程规则可判定、可关、可删——这是**规则化多过程最小集**，不是语义理解。
+- 活记忆与档案分开（FR-35/36；C-11 增量、C-15→v4）：回忆按重构呈现（注入禁词 0、允许“这段我没印象”、不提供主模型查档工具；主模型只读 L1 活记忆，L2/L3 仅 owner 侧；面板给 `sources[]`）；`referenced`/`usage_signal` 回写（注入即记 referenced；弱使用信号 `usage_signal` 只说明“被提到过”），trace v4（v3 可读）；`memory_entries` 增 `usage_signal_count`/`last_usage_signal_at`/`usage_score`，**不动** `strength` 与 hybrid-v1 排序常数。为什么：回忆不是检索是重构；“被用到”要留可判定痕迹，但不据此改排序。
+- 牵挂与习惯（FR-37/38；C-19）：心跳 tick 挂 capture 5 分钟（到点由 pre-step 带入下一轮，不主动发消息；预算式 tick，无活不写 wake 行；同桶幂等、支持 `catchUp`）；习惯影子强度（+0.10 / ×0.70 / ×0.80，夹 0.05–0.95，只记录、不参与决策/排序/注入）。为什么：补上“到点带入”的调用者，并把习惯强度做成只读闭环。
+- 可关/可见/可删（FR-39/40；NFR-16/17）：设置页「关于我的推断」首次告知卡（三开关默认全 0；未读告知复选框禁用）；停写、清除（C-08）、恢复备份、导出与 TTL 五路处置；关系冲突复核（`review_needed=1` 显示“存在不同说法”，owner 可按证据重建或“先这样”，不自动择一，重建模板 ≤80 字）。为什么：敏感推断必须由 owner 读过告知后开启，且可撤回、可清除。
+- schema v5 迁移（NFR-14）：`CURRENT=5`、`KNOWN=[1..5]`、`STARTABLE=[3,4,5]`；5 张过程表（`process_runs`/`process_queue`/`process_state`/`affect_markers`/`relationship_evidence`）与列增；幂等 DDL、前后检（保留 v4 强检）、迁移前加密备份、租约、冻结旧写者、拒 v6；四张登记清单（删除清单/恢复过滤/账本导出/演练计数）同步。为什么：新表要被删除、恢复、导出、演练全链路看见。
+- 健康摘要（NFR-18）：`/api/observability` 增 `processes`/`heartbeat`/`usageSignal`，缺失显“未知”；修 `watermark_value`→`watermark_ts`，watermark 不再恒为 null。为什么：新增过程要有可观测入口。
+- 测试与收口：从 v0.8 基线 802/93 增至 **life-core 953/953、dsh-life-bundle 101/101**；`egress-coverage` 31/31（`SURFACES` 12 = `COVERAGE_MATRIX` 12，未增面）；`restore-drill-e2e --life-dir <v4 临时源>` exit 0（`v5CountsPreserved`），v5→v5 恢复 ok。
+
+### 修复
+- 严重（审计）：purge 后恢复备份会复活被清除的推断——`backup-hwm.mjs` 提取墓碑改读 `targets[]`；`restore-package.mjs` 合并额外墓碑；UI 恢复端点合并 `ledger.db` 墓碑（账本不可读 409 fail-closed）；恢复后 affect/evidence/summary/layers/habit 不再回来（`fix-v09-restore-purge.test.mjs` 4 条）。
+- 一般（审计）：关系“新增≥2”被已拒批次证据重复计入——`relationship-service.mjs` 的 `currentSourceKeys` 纳入 `activeEvidenceSourceKeys`，只认 active 证据。
+- 必修（审计）：目标绑定授权下新删除/清除按钮必 403——UI 三授权区补 `targets` 输入并随 payload 发送、文案统一（`fix-v09-ui.test.mjs` 5 条）。
+- 一般（审计）：未读告知勾复选框即代确认——未告知前启用控件禁用；`saveProcessesSwitch(true)` 不再代发 `acknowledgeNotice`，仅显式开启才置 seen。
+- 一般（审计）：用户可见面英文枚举——`selfSourceLabel`/`affectKindLabel`/`processStatusText` 中文映射；B3 残留（时间线 sleep 回执 `succeeded`）由 lead 补修，并新增 `UX-labels-2` 用例锁住睡眠回执与记忆列表 role/kind/conflict 的中文标签。
+- 一般（审计）：并发认领与 TTL 未被测试锁住——导出 `claimQueueRows` 并加双连接+预置 claimed 的并发用例；TTL 加“3 条全过期只删 2 留最新 1”用例。
+- 建议已做：回执只存脱敏文本（`sanitizeReceiptForStorage` 剥裸 id）；purge 后 `state_versions.diff_json` 记为 `[已清除]`；心跳失败兜底改 false；`V5_REQUIRED_TABLES` 用于迁移后检；实现文档“5 索引”更正为 8；写响应附 targetId/queueKey 摘要；同桶二跳标 `duplicate:true`。
+- 变异检验：fix-v09 的 5 条关键修复回退即红（targets 行、`activeEvidenceSourceKeys`、targets 输出、`status='pending'`、TTL 保护）。
+
+### 变更
+- 首次打开 v5 库会执行 v3/v4→v5 迁移（先加密备份、持租约、冻结旧写者）；`STARTABLE=[3,4,5]`，更早版本先升到 v3+。回滚用迁移前加密备份（v0.8 代码能否读 v5 未验证）。
+- 新开关：`LIFE_PROCESSES_ENABLED`、`LIFE_HEARTBEAT_ENABLED`、`LIFE_USED_WRITEBACK_ENABLED` 默认全 0；未告知时回执为 `skipped_notice`/`skipped_disabled`；owner 在设置页「关于我的推断」读过告知并显式开启后才写入。
+- UI：3210 与 DSH 面板增「关于我的推断」卡、过程回执、`sources[]` 来源面板与弱信号文案；DSH 面板 `client.js` 需 web 重载后可见。
+- 兼容：trace v4 可读 v3；`memory_entries` 新列不改既有排序（hybrid-v1 常数不动）；旧单层自我状态注入逐字兼容。
+- 发布口径：**实现完成、审计可发布；部署与生效以《审计台账》§7 为准**（本版不写“已部署”）。配套文档同步：README、Phase3 验收、需求追踪矩阵、恢复演练、审计台账。
+
+### 已知限制
+- 五过程零模型调用：这是规则级最小过程，不是语义理解，也不宣称具备模型式的情绪理解或反思能力。
+- 不提供主模型查档工具：主模型没有档案（L2/L3）回忆能力。
+- `usage_signal` 仅弱信号，且 `LIFE_USED_WRITEBACK_ENABLED` 默认 0（开了也只留弱信号，不改排序）。
+- 开关默认全 0，需 owner 在设置页读告知后开启。
+- 心跳暂停无 UI 解锁；被拒重试 helper 未接宿主信号（由 pre-step 带入）。
+- `wake_events`/`wake_scheduler_runs` 的 TTL 上限 5000 为自定值。
+- Q1 中文短回复误标率未实测。
+- 真实库 FTS 漂移（迁移前 `episodes_fts_tokens` 1037 vs episodes 1134+）依赖新 capture 开库自愈：v5 迁移时已由新 LifeStore 自动修到 1183；`dsh-web-life` 重启后旧写者退出、capture 侧才生效（部署与生效以《审计台账》§7 为准）。
+
+## [0.8.0] - 2026-12-25
+
+> 审计：audit-v08-recheck-hi（复核 fix-v08-hi 对三路审计 audit-v08-core-hi / audit-v08-ux-hi / audit-v08-tests-hi 的修复）· **可发布**
+
+### 新增
+- 长期语义层（FR-20）：`consolidate` 的 promote 同事务写入 `memory_entries`（写入闸门/内容哈希去重/derived 需 ≥2 独立 episode/墓碑过滤/删除传播/merge·supersede）。
+- 本地向量 + 混合召回（FR-22）：本机 shim（bge-small-zh-v1.5/512）客户端（仅 loopback、拒 3xx、超时、内容哈希绑定）；暴力余弦；归一化 RRF 混合打分（hybrid-v1：0.60/0.12/0.13/0.15，k=60）；精确串保底；`recallDeadlineMs` 降级；`GATE_ADMISSION_V1` 注入准入下限（minRelevance 0.50，待标定项）。
+- 安静整理（FR-21，内部 sleep）：1410 分钟口径、run_key 唯一、游标 (created_at,id)、污点门、独立 episode 证据、gist derived/injectable=0、loss 按旧 ID 集合 ≤0.2 回退 append-only、preimage、版本冲突 409 回滚、墓碑+HWM、预算按次、模型等待不持租约、run_key 并发互斥、dry-run 零写入。
+- 回合记忆栏（FR-23）：`conversation.chat.turnTail` 三态（默认 silent / transparent “带入了 N 条旧记忆” / off）；turnKey 严格匹配；detail 展示卡无裸 id/分数。
+- 健康摘要（FR-24）：`/api/observability`（备份/预算/自状态/反思待重试/安静整理/语义索引 N%/goal≤2）。
+- Quick wins（FR-26）：候选 total/筛选/排序、时间线 from/to/kind/total（sleep 独立筛选）、记忆修订链与“恢复原值”、空页 10 条高可信候选只读入口、变化对照卡。
+- 三档印象（FR-27）：stable/assoc/uncertain 措辞与结构标签分离；免责腔外移；corrected/unconfirmed→uncertain。
+- 告知与首日披露 v4（FR-28）：安静整理首次告知卡/一键关；首日披露拆主层人话+折叠“数据与隐私说明”（provider-v4）。
+- v3→v4 schema 迁移（8 张新表、前/后检、加密备份、dry-run、租约、幂等）；CJK bigram FTS（`episodes_fts_tokens`/`memory_entries_fts`）；`cli embed --status|--backfill`、`reindex`、`sleep --dry-run|--run|--rollback`、`migrate`。
+- 四组最小验收脚本（`scripts/bench-four-arm.mjs`）与报告（`life-core/scripts/four-arm-report.*`、`硅基生命-v0.8-四组验收报告.md`）。
+- `scripts/restore-drill-e2e.mjs` 适配 S2 新契约并重跑通过。
+
+### 修复（审计发现）
+- `correctEpisode` 传播到派生的 `memory_entries`（纠正后旧值不再被注入）。
+- 打开库时自动检测并修复 FTS 漂移（`episodes_fts_tokens`/`memory_entries_fts`；审计 `fts_drift_repaired`）。
+- promote 去重只对 active 条目；已 superseded 的同内容再提升会生成新 active 条目。
+- 安静整理模型全部失败时落 `failed`（不再伪装 succeeded）。
+- UI `/api/embeddings/rebuild` 受 embed 日上限与本地记账约束。
+- `importSubject`/UI 导入过滤墓碑（同库自墓碑 + 删除账本带 id 事件）。
+- 候选“通过”走 FR-20 闸门（`promoteCandidateToEntry`；闸门拒 409 `PROMOTE_GATE_REJECTED`）。
+- 健康摘要备份状态路径（`backups/backup-policy-state.json`）、`encrypted` 取最新 run、预算 cap 跟 env。
+- 回合栏用 `injected` 计数；turnId 统一字符串并兼容旧 `'3.0'`；仅整数 turn。
+- corrected→uncertain；设置三态文案；可见文案去除 `SQLite`；非法日期 400；`stale_running` 回收；`busy_timeout=5000`；restore 裁剪 preimage 快照；`insertMemoryEntry` 入参校验。
+
+### 升级注意
+- 部署 v0.8 会执行 v3→v4 迁移（先加密备份）。**迁移前先停旧写者**（life-ui 与 DSH web 的 capture），迁移后新代码启动；若旧写者仍在写库，新代码打开时会检测并修复 FTS 漂移，但应尽快切换。
+- 新配置：`LIFE_EMBED_URL`（仅 loopback，默认 127.0.0.1:11434）、`LIFE_EMBED_MODEL`/`LIFE_EMBED_DIM`、`LIFE_EMBED_ENABLED`、`LIFE_SLEEP_ENABLED`（capture 默认 OFF）、`LIFE_EMBED_MIN_SIM`（0.45 标定值）、`LIFE_RECALL_DEADLINE_MS`（3000）、`LIFE_EMBED_MAX_ROWS_PER_DAY`（2000）。
+- 旧 `episodes_fts` 保留一版双写；rollback 需旧代码可读 v4（未验证，建议用迁移前备份恢复）。
+
+### 已知限制
+- B12：recall trace 以 `session_id+turn_id` 为键 upsert；插件重载/进程重启后对同一轮再写会覆盖为最后一次（不影响记忆与召回）。
+- G5：整 subject 删除只有 subject 级墓碑目标，跨实例回灌仅能拦账本带 id 的事件（同库自墓碑恒挡）。
+- GATE_ADMISSION 0.50 的代价：纠正后新值命中注入 4/4→1/4（B/C/D 各 1）；需“纠正条目强制通道”须另立设计。
+- 旧 24 条 promoted 候选不回填（Q2）；4 组基准的 30 题与 fixtures 为合成数据，规则代理指标未做人工双评。
+- v0.8 网页侧未做浏览器级回归（HTTP 行为测试 + DOM 桩通过；部署后需人工快看 3210/3080）。

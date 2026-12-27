@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-life-spike
+      name: '@local/dsh-life-spike'
+      config:
+        logPath: /tmp/dsh-life-spike/events.ndjson

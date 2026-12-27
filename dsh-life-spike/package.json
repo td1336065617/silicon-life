@@ -1,0 +1,30 @@
+{
+  "name": "@local/dsh-life-spike",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json"
+  },
+  "files": [
+    "index.js",
+    "h11-safe-gate.mjs",
+    "h11-quarantine.mjs",
+    "h08-signature.mjs",
+    "h10-single-writer.mjs",
+    "h14-epoch-guard.mjs",
+    "h15-controls.mjs",
+    "h16-ledger.mjs",
+    "cordis.patch.yml",
+    "locale",
+    "docs",
+    "README.md"
+  ],
+  "engines": { "node": ">=24.0.0" },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

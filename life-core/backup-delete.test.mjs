@@ -1,0 +1,75 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
+import { LifeStore } from './index.mjs'
+import { verifyBackup, verifyBackupManifest, restoreBackup, deleteLocalData } from './maintenance.mjs'
+
+test('backup verifies/restores and deterministic delete writes ledger', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-core-e2e-'))
+  const dbPath = join(dir, 'life.db')
+  const backupPath = join(dir, 'backup.db')
+  const restoredPath = join(dir, 'restored.db')
+  const ledgerPath = join(dir, 'ledger.db')
+  const hwmPath = join(dir, 'ledger.hwm')
+  const store = new LifeStore(dbPath)
+  store.addSubject('s1', 'test')
+  store.appendEpisode({ id: 'e1', subjectId: 's1', content: 'orchid promise' })
+  assert.equal(store.verifyIntegrity(), 'ok')
+  const backup = store.backupTo(backupPath)
+  assert.equal(backup.hash.length, 64)
+  assert.equal(verifyBackup(backupPath).ok, true)
+  restoreBackup(backupPath, restoredPath)
+  const restored = new LifeStore(restoredPath)
+  assert.equal(restored.count('episodes'), 1)
+  restored.close()
+  store.close()
+
+  const result = deleteLocalData({ dbPath, ledgerPath, hwmPath, backupPaths: [backupPath], internal: true })
+  assert.equal(result.ledgerSeq, 1)
+  assert.equal(existsSync(dbPath), false)
+  assert.equal(existsSync(backupPath), false)
+  assert.equal(existsSync(ledgerPath), true)
+  assert.match(readFileSync(ledgerPath, 'utf8'), /tombstone/)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('pruneBackups with includePlaintext removes only backups older than retention (legacy behaviour)', async () => {
+  const { mkdtempSync, utimesSync, writeFileSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { tmpdir } = await import('node:os')
+  const { pruneBackups } = await import('./maintenance.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'life-retention-'))
+  const old = join(dir, 'old.db')
+  const fresh = join(dir, 'fresh.db')
+  writeFileSync(old, 'old')
+  writeFileSync(fresh, 'fresh')
+  writeFileSync(`${old}.sha256`, 'old')
+  const now = Date.now()
+  utimesSync(old, new Date(now - 30 * 24 * 3600 * 1000), new Date(now - 30 * 24 * 3600 * 1000))
+  const removed = pruneBackups(dir, { retentionDays: 14, now, includePlaintext: true })
+  assert.deepEqual(removed, [old])
+  assert.equal(existsSync(old), false)
+  assert.equal(existsSync(`${old}.sha256`), false)
+  assert.equal(existsSync(fresh), true)
+  rmSync(dir, { recursive: true, force: true })
+})
+
+test('backup manifest records checksum, scope and lifecycle', async () => {
+  const { mkdtempSync, readFileSync, rmSync } = await import('node:fs')
+  const { join } = await import('node:path')
+  const { tmpdir } = await import('node:os')
+  const { LifeStore } = await import('./index.mjs')
+  const dir = mkdtempSync(join(tmpdir(), 'life-manifest-'))
+  const s = new LifeStore(join(dir, 'life.db'))
+  s.addSubject('s1', 'test'); s.ensureLifecycle('s1')
+  const backup = join(dir, 'backup.db')
+  s.backupTo(backup)
+  const manifest = s.writeBackupManifest(backup, { subjectId: 's1', reason: 'test' })
+  assert.equal(manifest.checksum.algorithm, 'sha256')
+  assert.equal(manifest.lifecycle.state, 'active')
+  assert.ok(JSON.parse(readFileSync(backup + '.manifest.json', 'utf8')).excluded.includes('keys'))
+  assert.equal(verifyBackupManifest(backup).ok, true)
+  s.close(); rmSync(dir, { recursive: true, force: true })
+})

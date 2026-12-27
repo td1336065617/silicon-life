@@ -1,0 +1,132 @@
+# ---------------------------------------------------------------------------
+# 硅基生命（Silicon Life）—— 绝不入库的东西
+# 原则：记忆只在本机；仓库只含代码与文档，不含任何人的数据、密钥、本机事实。
+# ---------------------------------------------------------------------------
+
+# 记忆库与 SQLite 运行产物
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db-wal2
+*.db.hwm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# 加密生命包 / 备份 / 恢复演练产物
+*.life
+*.life.*
+*.life.manifest.json
+*.enc
+*.encrypted
+*.bak
+*.backup
+*.dump
+backups/
+backup/
+restore-drills/
+restore-drill/
+*.restore.json
+
+# 密钥、凭据、token、环境文件（绝不入库）
+keys/
+*.key
+*.key.pem
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*secret*
+*.secret
+.env
+.env.*
+life.env
+life.env.*
+.envrc
+*npmrc
+.npmrc
+*.token
+token.txt
+life-ui-token*
+# 本机私有配置（含路径、端口、模型路由、key 引用）
+.config/
+*.local.json
+ui-settings.json
+
+# 日志与可观测产物
+*.log
+logs/
+log/
+*.ndjson
+events.ndjson
+startup-alerts.jsonl
+*alerts.jsonl
+telemetry/
+
+# 本机数据与 DSH 目录（运行时默认 ~/.dsh/life，若误拷到仓库内也不要提交）
+.dsh/
+life-data/
+life-db/
+life/
+
+# 测试/演练产生的临时库与快照（通常落在 /tmp，若落在仓库内同样排除）
+tests/tmp/
+tmp/
+.tmp/
+*.tmp
+*.temp
+
+# 真实数据导出 / 个人材料（本机生成时不上库）
+个人/
+personal/
+notes/
+draft/
+审计台账/
+*个人*.md
+*台账*.md
+*复盘*.md
+
+# 依赖与构建产物（第三方代码不 vendor；按 package-lock.json 用 npm ci 还原）
+node_modules/
+.pnpm-store/
+.npm/
+.yarn/
+coverage/
+.nyc_output/
+dist/
+build/
+out/
+
+# 编辑器 / 系统垃圾
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.iml
+
+# 私人截图 / 录屏 / 二进制素材（封面图等确需入库时用 `git add -f` 显式加入）
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.bmp
+*.mp4
+*.mov
+*.webm
+截图*
+Screenshot*
+屏幕截图*
+
+# SQLite 旁路文件（无论主文件名）
+*.wal
+*.shm
+*.hwm
+*.journal

@@ -1,0 +1,55 @@
+# Template: systemd *user* unit for the local life maintenance UI
+# (life-core/ui.mjs on 127.0.0.1:3210).
+#
+# NOT installed by life-core. To install it yourself:
+#   mkdir -p ~/.config/systemd/user
+#   cp life-core/systemd/life-ui.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now life-ui.service
+#
+# Defaults below use placeholder paths; override them (and the port) in
+# ~/.config/life/life.env (EnvironmentFile is read after the defaults).
+#
+# Lifecycle contract:
+#   * ExecStartPre runs the same startup guard as dsh-web-life.service. Exit 0
+#     = start. Exit 10 = read-only degrade: refused for now, because ui.mjs does
+#     not read guard-state yet (add --allow-readonly only after it does).
+#     Exit 20 = blocked (e.g. database unreadable or FTS5 missing).
+#   * Restart=on-failure + StartLimit*: restarts after a crash, never after a
+#     clean stop, and gives up after 5 failed attempts in 5 minutes.
+#   * Independent of dsh-web-life.service on purpose: no Requires/PartOf/
+#     BindsTo. The maintenance UI must stay usable to inspect or back up the
+#     database while the DSH web service is down, and stopping the UI must not
+#     stop the web service (and vice versa).
+#   * Stop: SIGTERM first, then SIGKILL the cgroup after TimeoutStopSec.
+
+[Unit]
+Description=Life memory local maintenance UI (life-ui, 127.0.0.1:3210)
+After=basic.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+UMask=0077
+Environment=LIFE_DATA_DIR=%h/.dsh/life
+Environment=LIFE_CORE_DIR=%h/silicon-life/life-core
+Environment=LIFE_DB=%h/.dsh/life/life.db
+Environment=LIFE_BACKUP_DIR=%h/.dsh/life/backups
+Environment=LIFE_GUARD_STATE=%h/.dsh/life/guard/life-ui.state.json
+Environment=LIFE_GUARD_ALERTS=%h/.dsh/life/guard/startup-alerts.jsonl
+Environment=LIFE_UI_PORT=3210
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+EnvironmentFile=-%h/.config/life/life.env
+WorkingDirectory=%h
+ExecStartPre=/usr/bin/env node ${LIFE_CORE_DIR}/startup-guard.mjs --db ${LIFE_DB} --unit life-ui --state-out ${LIFE_GUARD_STATE} --alert-log ${LIFE_GUARD_ALERTS} --checkpoint-wal
+ExecStart=/usr/bin/env node ${LIFE_CORE_DIR}/ui.mjs --db ${LIFE_DB} --port ${LIFE_UI_PORT} --backup-dir ${LIFE_BACKUP_DIR}
+TimeoutStartSec=180
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

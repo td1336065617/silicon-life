@@ -1,0 +1,10 @@
+硅基生命（Silicon Life）
+Copyright (c) 2026 <COPYRIGHT HOLDER>
+
+本仓库以 ApacheNC-1.0（Apache + NO CLAUDE License）发布，许可全文见 LICENSE。
+许可原文来源：https://github.com/PolyWorldModel/apache-no-claude
+
+- ApacheNC-1.0 非 OSI 认证许可（source-available）；对除 Anthropic, PBC
+  及其关联方（LICENSE 第 2 条）之外的任何人按宽松条款授权。
+- 本仓库只含代码与文档，不含任何人的数据。
+- 第三方依赖的许可汇总见 THIRD_PARTY_NOTICES.md。

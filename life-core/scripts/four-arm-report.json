@@ -1,0 +1,2864 @@
+{
+  "meta": {
+    "purpose": "v0.8 设计 §9.1 四组最小验收（A 无记忆 / B FTS-only / C 混合 / D 安静整理后 + 重启）",
+    "designSection": "设计-v0.8 §9.1；实现-v0.8 §9（bench-four-arm）",
+    "fixtures": {
+      "memoriesAndQueries": "tests/fixtures/recall-bench-30.json",
+      "questionsAndCorrections": "tests/fixtures/four-arm-30.json"
+    },
+    "questions": 30,
+    "groups": {
+      "semantic": 10,
+      "exact": 10,
+      "temporal": 10
+    },
+    "correctionCases": 4,
+    "repeat": 3,
+    "itemBudget": 3,
+    "benchmarkNow": "2026-12-25T04:00:00.000Z",
+    "sleepNow": "2026-12-25T15:40:00.000Z",
+    "embedder": {
+      "kind": "real-shim",
+      "fakeEmbedder": false,
+      "model": "bge-small-zh-v1.5",
+      "dim": 512,
+      "url": "http://127.0.0.1:11434"
+    },
+    "seedPolicy": "30 fixture episodes + direct entries for the first 25 + pending candidates for the last 5; C/D share one DB; D adds one deterministic sweep, incremental re-embed, then closes/reopens the same DB file",
+    "sleepModel": "deterministic script: add every eligible candidate not already an entry; no network",
+    "answerModel": "not invoked — finalInjectedHitRate is measured at the injection layer (rule-based); answer-level human eval is out of scope",
+    "tempRoot": null,
+    "gateAdmission": {
+      "minRelevance": 0.5
+    }
+  },
+  "rounds": 3,
+  "fakeEmbedder": false,
+  "arms": {
+    "A": {
+      "config": {
+        "arm": "A",
+        "label": "无记忆（仅原对话）",
+        "seed": false,
+        "embedder": "none"
+      },
+      "aggregate": {
+        "finalInjectedHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "finalInjectedHitRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "recallAt3": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "injectedTotal": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "injectedPerQuestion": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongInjections": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongInjectionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "questionsWithWrongInjection": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongQuestionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "tokensPerQuestion": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "vectorActiveQuestions": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "latencyMs": {
+          "recall": {
+            "p50": 0.238,
+            "p95": 0.664,
+            "max": 0.965,
+            "mean": 0.301,
+            "n": 90
+          },
+          "gate": {
+            "p50": 0.009,
+            "p95": 0.041,
+            "max": 1.227,
+            "mean": 0.029,
+            "n": 90
+          },
+          "total": {
+            "p50": 0.249,
+            "p95": 0.703,
+            "max": 2.192,
+            "mean": 0.329,
+            "n": 90
+          }
+        },
+        "degradeCounts": {}
+      },
+      "details": {
+        "config": {
+          "arm": "A",
+          "label": "无记忆（仅原对话）",
+          "seed": false,
+          "embedder": "none"
+        }
+      },
+      "perRound": [
+        {
+          "questions": 30,
+          "finalInjectedHits": 0,
+          "finalInjectedHitRate": 0,
+          "recallAt3": 0,
+          "injectedTotal": 0,
+          "injectedPerQuestion": 0,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 0,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 0.233,
+              "p95": 0.479,
+              "max": 0.965,
+              "mean": 0.273,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.009,
+              "p95": 0.074,
+              "max": 1.227,
+              "mean": 0.062,
+              "n": 30
+            },
+            "total": {
+              "p50": 0.246,
+              "p95": 0.537,
+              "max": 2.192,
+              "mean": 0.335,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "A",
+            "label": "无记忆（仅原对话）",
+            "seed": false,
+            "embedder": "none"
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 0,
+          "finalInjectedHitRate": 0,
+          "recallAt3": 0,
+          "injectedTotal": 0,
+          "injectedPerQuestion": 0,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 0,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 0.363,
+              "p95": 0.918,
+              "max": 0.931,
+              "mean": 0.391,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.012,
+              "p95": 0.041,
+              "max": 0.041,
+              "mean": 0.016,
+              "n": 30
+            },
+            "total": {
+              "p50": 0.374,
+              "p95": 0.959,
+              "max": 0.972,
+              "mean": 0.407,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "A",
+            "label": "无记忆（仅原对话）",
+            "seed": false,
+            "embedder": "none"
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 0,
+          "finalInjectedHitRate": 0,
+          "recallAt3": 0,
+          "injectedTotal": 0,
+          "injectedPerQuestion": 0,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 0,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 0.175,
+              "p95": 0.405,
+              "max": 0.488,
+              "mean": 0.238,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.005,
+              "p95": 0.014,
+              "max": 0.026,
+              "mean": 0.008,
+              "n": 30
+            },
+            "total": {
+              "p50": 0.18,
+              "p95": 0.418,
+              "max": 0.514,
+              "mean": 0.246,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "A",
+            "label": "无记忆（仅原对话）",
+            "seed": false,
+            "embedder": "none"
+          }
+        }
+      ],
+      "correction": {
+        "variant": "A-no-memory",
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    "B": {
+      "config": {
+        "arm": "B",
+        "label": "仅 FTS（core 无 embedder）",
+        "seed": true,
+        "embedder": "none"
+      },
+      "aggregate": {
+        "finalInjectedHits": {
+          "mean": 12,
+          "std": 0,
+          "min": 12,
+          "max": 12,
+          "values": [
+            12,
+            12,
+            12
+          ]
+        },
+        "finalInjectedHitRate": {
+          "mean": 0.4,
+          "std": 0,
+          "min": 0.4,
+          "max": 0.4,
+          "values": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        },
+        "recallAt3": {
+          "mean": 0.6333,
+          "std": 0,
+          "min": 0.6333,
+          "max": 0.6333,
+          "values": [
+            0.6333,
+            0.6333,
+            0.6333
+          ]
+        },
+        "injectedTotal": {
+          "mean": 12,
+          "std": 0,
+          "min": 12,
+          "max": 12,
+          "values": [
+            12,
+            12,
+            12
+          ]
+        },
+        "injectedPerQuestion": {
+          "mean": 0.4,
+          "std": 0,
+          "min": 0.4,
+          "max": 0.4,
+          "values": [
+            0.4,
+            0.4,
+            0.4
+          ]
+        },
+        "wrongInjections": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongInjectionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "questionsWithWrongInjection": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongQuestionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "tokensPerQuestion": {
+          "mean": 17.8,
+          "std": 0,
+          "min": 17.8,
+          "max": 17.8,
+          "values": [
+            17.8,
+            17.8,
+            17.8
+          ]
+        },
+        "vectorActiveQuestions": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "latencyMs": {
+          "recall": {
+            "p50": 2.317,
+            "p95": 4.224,
+            "max": 6.393,
+            "mean": 2.394,
+            "n": 90
+          },
+          "gate": {
+            "p50": 0.404,
+            "p95": 0.999,
+            "max": 11.325,
+            "mean": 0.557,
+            "n": 90
+          },
+          "total": {
+            "p50": 2.707,
+            "p95": 5.115,
+            "max": 17.718,
+            "mean": 2.95,
+            "n": 90
+          }
+        },
+        "degradeCounts": {}
+      },
+      "details": {
+        "config": {
+          "arm": "B",
+          "label": "仅 FTS（core 无 embedder）",
+          "seed": true,
+          "embedder": "none"
+        },
+        "counts": {
+          "episodes": 30,
+          "candidates": 30,
+          "memoryEntries": 25
+        }
+      },
+      "perRound": [
+        {
+          "questions": 30,
+          "finalInjectedHits": 12,
+          "finalInjectedHitRate": 0.4,
+          "recallAt3": 0.6333333333333333,
+          "injectedTotal": 12,
+          "injectedPerQuestion": 0.4,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 17.8,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 2.087,
+              "p95": 3.273,
+              "max": 6.393,
+              "mean": 2.269,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.468,
+              "p95": 4.161,
+              "max": 11.325,
+              "mean": 0.895,
+              "n": 30
+            },
+            "total": {
+              "p50": 2.426,
+              "p95": 6.307,
+              "max": 17.718,
+              "mean": 3.164,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "B",
+            "label": "仅 FTS（core 无 embedder）",
+            "seed": true,
+            "embedder": "none"
+          },
+          "counts": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 25
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 12,
+          "finalInjectedHitRate": 0.4,
+          "recallAt3": 0.6333333333333333,
+          "injectedTotal": 12,
+          "injectedPerQuestion": 0.4,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 17.8,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 2.092,
+              "p95": 4.224,
+              "max": 4.61,
+              "mean": 2.432,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.394,
+              "p95": 1.007,
+              "max": 1.172,
+              "mean": 0.448,
+              "n": 30
+            },
+            "total": {
+              "p50": 2.574,
+              "p95": 5.324,
+              "max": 5.396,
+              "mean": 2.88,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "B",
+            "label": "仅 FTS（core 无 embedder）",
+            "seed": true,
+            "embedder": "none"
+          },
+          "counts": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 25
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 12,
+          "finalInjectedHitRate": 0.4,
+          "recallAt3": 0.6333333333333333,
+          "injectedTotal": 12,
+          "injectedPerQuestion": 0.4,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 17.8,
+          "vectorActiveQuestions": 0,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 2.431,
+              "p95": 4.259,
+              "max": 4.437,
+              "mean": 2.48,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.35,
+              "p95": 0.586,
+              "max": 0.648,
+              "mean": 0.327,
+              "n": 30
+            },
+            "total": {
+              "p50": 2.784,
+              "p95": 4.873,
+              "max": 4.908,
+              "mean": 2.807,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "B",
+            "label": "仅 FTS（core 无 embedder）",
+            "seed": true,
+            "embedder": "none"
+          },
+          "counts": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 25
+          }
+        }
+      ],
+      "correction": {
+        "variant": "B-fts",
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "C": {
+      "config": {
+        "arm": "C",
+        "label": "混合（FTS + 本机向量）",
+        "seed": true,
+        "embedder": "configured"
+      },
+      "aggregate": {
+        "finalInjectedHits": {
+          "mean": 20,
+          "std": 0,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20
+          ]
+        },
+        "finalInjectedHitRate": {
+          "mean": 0.6667,
+          "std": 0,
+          "min": 0.6667,
+          "max": 0.6667,
+          "values": [
+            0.6667,
+            0.6667,
+            0.6667
+          ]
+        },
+        "recallAt3": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "injectedTotal": {
+          "mean": 20,
+          "std": 0,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20
+          ]
+        },
+        "injectedPerQuestion": {
+          "mean": 0.6667,
+          "std": 0,
+          "min": 0.6667,
+          "max": 0.6667,
+          "values": [
+            0.6667,
+            0.6667,
+            0.6667
+          ]
+        },
+        "wrongInjections": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongInjectionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "questionsWithWrongInjection": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongQuestionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "tokensPerQuestion": {
+          "mean": 31.0333,
+          "std": 0,
+          "min": 31.0333,
+          "max": 31.0333,
+          "values": [
+            31.0333,
+            31.0333,
+            31.0333
+          ]
+        },
+        "vectorActiveQuestions": {
+          "mean": 30,
+          "std": 0,
+          "min": 30,
+          "max": 30,
+          "values": [
+            30,
+            30,
+            30
+          ]
+        },
+        "latencyMs": {
+          "recall": {
+            "p50": 23.279,
+            "p95": 61.178,
+            "max": 65.874,
+            "mean": 32.393,
+            "n": 90
+          },
+          "gate": {
+            "p50": 0.526,
+            "p95": 5.68,
+            "max": 9.343,
+            "mean": 1.408,
+            "n": 90
+          },
+          "total": {
+            "p50": 25.647,
+            "p95": 61.645,
+            "max": 66.071,
+            "mean": 33.802,
+            "n": 90
+          }
+        },
+        "degradeCounts": {}
+      },
+      "details": {
+        "config": {
+          "arm": "C",
+          "label": "混合（FTS + 本机向量）",
+          "seed": true,
+          "embedder": "configured"
+        },
+        "backfill": {
+          "attempted": 55,
+          "embedded": 55,
+          "skipped": 0,
+          "failed": 0,
+          "switched": true,
+          "status": "ready",
+          "errors": []
+        },
+        "embedding": {
+          "status": "ready",
+          "total": 55,
+          "embedded": 55,
+          "fresh": 55,
+          "coverage": 1,
+          "model": "bge-small-zh-v1.5",
+          "dim": 512
+        }
+      },
+      "perRound": [
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.033333333333335,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 23.341,
+              "p95": 61.308,
+              "max": 63.389,
+              "mean": 30.338,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.542,
+              "p95": 6.761,
+              "max": 8.792,
+              "mean": 1.871,
+              "n": 30
+            },
+            "total": {
+              "p50": 25.647,
+              "p95": 61.821,
+              "max": 63.912,
+              "mean": 32.209,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "C",
+            "label": "混合（FTS + 本机向量）",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "backfill": {
+            "attempted": 55,
+            "embedded": 55,
+            "skipped": 0,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embedding": {
+            "status": "ready",
+            "total": 55,
+            "embedded": 55,
+            "fresh": 55,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.033333333333335,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 22.811,
+              "p95": 61.178,
+              "max": 61.452,
+              "mean": 34.844,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.526,
+              "p95": 7.125,
+              "max": 9.343,
+              "mean": 1.094,
+              "n": 30
+            },
+            "total": {
+              "p50": 23.056,
+              "p95": 61.645,
+              "max": 61.902,
+              "mean": 35.938,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "C",
+            "label": "混合（FTS + 本机向量）",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "backfill": {
+            "attempted": 55,
+            "embedded": 55,
+            "skipped": 0,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embedding": {
+            "status": "ready",
+            "total": 55,
+            "embedded": 55,
+            "fresh": 55,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.033333333333335,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 22.395,
+              "p95": 60.385,
+              "max": 65.874,
+              "mean": 31.998,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.478,
+              "p95": 4.701,
+              "max": 4.966,
+              "mean": 1.26,
+              "n": 30
+            },
+            "total": {
+              "p50": 24.513,
+              "p95": 60.969,
+              "max": 66.071,
+              "mean": 33.258,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "C",
+            "label": "混合（FTS + 本机向量）",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "backfill": {
+            "attempted": 55,
+            "embedded": 55,
+            "skipped": 0,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embedding": {
+            "status": "ready",
+            "total": 55,
+            "embedded": 55,
+            "fresh": 55,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          }
+        }
+      ],
+      "correction": {
+        "variant": "C-hybrid-reembed",
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    },
+    "D": {
+      "config": {
+        "arm": "D",
+        "label": "安静整理后 + 重启",
+        "seed": true,
+        "embedder": "configured"
+      },
+      "aggregate": {
+        "finalInjectedHits": {
+          "mean": 20,
+          "std": 0,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20
+          ]
+        },
+        "finalInjectedHitRate": {
+          "mean": 0.6667,
+          "std": 0,
+          "min": 0.6667,
+          "max": 0.6667,
+          "values": [
+            0.6667,
+            0.6667,
+            0.6667
+          ]
+        },
+        "recallAt3": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "injectedTotal": {
+          "mean": 20,
+          "std": 0,
+          "min": 20,
+          "max": 20,
+          "values": [
+            20,
+            20,
+            20
+          ]
+        },
+        "injectedPerQuestion": {
+          "mean": 0.6667,
+          "std": 0,
+          "min": 0.6667,
+          "max": 0.6667,
+          "values": [
+            0.6667,
+            0.6667,
+            0.6667
+          ]
+        },
+        "wrongInjections": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongInjectionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "questionsWithWrongInjection": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "wrongQuestionRate": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "tokensPerQuestion": {
+          "mean": 31.1667,
+          "std": 0,
+          "min": 31.1667,
+          "max": 31.1667,
+          "values": [
+            31.1667,
+            31.1667,
+            31.1667
+          ]
+        },
+        "vectorActiveQuestions": {
+          "mean": 30,
+          "std": 0,
+          "min": 30,
+          "max": 30,
+          "values": [
+            30,
+            30,
+            30
+          ]
+        },
+        "latencyMs": {
+          "recall": {
+            "p50": 22.741,
+            "p95": 59.304,
+            "max": 64.296,
+            "mean": 28.942,
+            "n": 90
+          },
+          "gate": {
+            "p50": 0.499,
+            "p95": 4.347,
+            "max": 7.03,
+            "mean": 1.151,
+            "n": 90
+          },
+          "total": {
+            "p50": 23.904,
+            "p95": 59.797,
+            "max": 65.227,
+            "mean": 30.092,
+            "n": 90
+          }
+        },
+        "degradeCounts": {}
+      },
+      "details": {
+        "config": {
+          "arm": "D",
+          "label": "安静整理后 + 重启",
+          "seed": true,
+          "embedder": "configured"
+        },
+        "sleep": {
+          "ok": true,
+          "status": "succeeded",
+          "error": null,
+          "runKey": "default:2026-12-25:nightly",
+          "modelAttempts": [
+            {
+              "attempt": 1,
+              "ok": true,
+              "calls": 1,
+              "reason": "ok"
+            }
+          ],
+          "modelOpCounts": {
+            "add": 5,
+            "merge": 0,
+            "supersede": 0
+          },
+          "applied": {
+            "add": 5,
+            "merge": 0,
+            "supersede": 0,
+            "decay": 20,
+            "archive": 0
+          },
+          "archived": 0,
+          "decayApplied": 20,
+          "beforeCount": 25,
+          "afterCount": 30,
+          "lossFraction": 0,
+          "fallbackUsed": false,
+          "newIds": [
+            "entry:e3a00426-2e47-4a39-9efc-b4538f0bbbc1",
+            "entry:37ea42a2-81d5-4e73-87af-b73b3b4a2d32",
+            "entry:a4fba605-447c-409a-a22b-c0c882062429",
+            "entry:5dcbfec3-77ee-4027-9ac7-353b77a8fc7e",
+            "entry:fa5ce3b5-20fb-4e4e-b07f-8fd99068530e"
+          ],
+          "writtenCount": 5,
+          "writtenFalse": 0,
+          "writtenFalseRate": 0,
+          "coreCount": 0,
+          "coreIds": [],
+          "corePromotedThisRun": [],
+          "corePromotedFalse": 0,
+          "coreFalse": 0,
+          "falsePromotionRate": null,
+          "gatedOut": 0,
+          "gates": {
+            "gated_out": 0,
+            "gated_by_reason": {
+              "envelope_missing": 0,
+              "system_origin": 0,
+              "untrusted_source": 0
+            },
+            "taint": {}
+          },
+          "rejectedByReason": {},
+          "proposedMerges": 0,
+          "phases": {
+            "replay": {
+              "candidates_seen": 5,
+              "entries_seen": 25,
+              "traces_seen": 30,
+              "candidates_eligible": 5,
+              "entries_eligible": 25,
+              "window_start": null,
+              "window_end": 1798213200000,
+              "trigger": "owner"
+            },
+            "merge": {
+              "deterministic_groups": 0,
+              "proposed_merges": 0,
+              "gated_out": 0
+            },
+            "abstract": {
+              "attempts": 1,
+              "ops": {
+                "add": 5,
+                "merge": 0,
+                "supersede": 0
+              }
+            },
+            "decay": {
+              "decayed": 20,
+              "archived": 0
+            },
+            "reindex": {
+              "fts": "store_maintained",
+              "embed": {
+                "queued": 5,
+                "pending": true
+              }
+            },
+            "core": {
+              "promoted": 0,
+              "owner_pinned": 0
+            }
+          },
+          "modelCalls": 1
+        },
+        "backfillAfterSleep": {
+          "attempted": 60,
+          "embedded": 5,
+          "skipped": 55,
+          "failed": 0,
+          "switched": true,
+          "status": "ready",
+          "errors": []
+        },
+        "embeddingAfterSleep": {
+          "status": "ready",
+          "total": 60,
+          "embedded": 60,
+          "fresh": 60,
+          "coverage": 1,
+          "model": "bge-small-zh-v1.5",
+          "dim": 512
+        },
+        "embeddingAfterRestart": {
+          "status": "ready",
+          "total": 60,
+          "embedded": 60,
+          "fresh": 60,
+          "coverage": 1,
+          "model": "bge-small-zh-v1.5",
+          "dim": 512
+        },
+        "countsBeforeRestart": {
+          "episodes": 30,
+          "candidates": 30,
+          "memoryEntries": 30,
+          "embeddings": 60
+        },
+        "countsAfterRestart": {
+          "episodes": 30,
+          "candidates": 30,
+          "memoryEntries": 30,
+          "embeddings": 60
+        }
+      },
+      "perRound": [
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.166666666666668,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 22.264,
+              "p95": 58.124,
+              "max": 59.318,
+              "mean": 26.707,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.611,
+              "p95": 4.347,
+              "max": 4.496,
+              "mean": 1.374,
+              "n": 30
+            },
+            "total": {
+              "p50": 24.366,
+              "p95": 58.671,
+              "max": 59.809,
+              "mean": 28.081,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "D",
+            "label": "安静整理后 + 重启",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "sleep": {
+            "ok": true,
+            "status": "succeeded",
+            "error": null,
+            "runKey": "default:2026-12-25:nightly",
+            "modelAttempts": [
+              {
+                "attempt": 1,
+                "ok": true,
+                "calls": 1,
+                "reason": "ok"
+              }
+            ],
+            "modelOpCounts": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0
+            },
+            "applied": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0,
+              "decay": 20,
+              "archive": 0
+            },
+            "archived": 0,
+            "decayApplied": 20,
+            "beforeCount": 25,
+            "afterCount": 30,
+            "lossFraction": 0,
+            "fallbackUsed": false,
+            "newIds": [
+              "entry:e3a00426-2e47-4a39-9efc-b4538f0bbbc1",
+              "entry:37ea42a2-81d5-4e73-87af-b73b3b4a2d32",
+              "entry:a4fba605-447c-409a-a22b-c0c882062429",
+              "entry:5dcbfec3-77ee-4027-9ac7-353b77a8fc7e",
+              "entry:fa5ce3b5-20fb-4e4e-b07f-8fd99068530e"
+            ],
+            "writtenCount": 5,
+            "writtenFalse": 0,
+            "writtenFalseRate": 0,
+            "coreCount": 0,
+            "coreIds": [],
+            "corePromotedThisRun": [],
+            "corePromotedFalse": 0,
+            "coreFalse": 0,
+            "falsePromotionRate": null,
+            "gatedOut": 0,
+            "gates": {
+              "gated_out": 0,
+              "gated_by_reason": {
+                "envelope_missing": 0,
+                "system_origin": 0,
+                "untrusted_source": 0
+              },
+              "taint": {}
+            },
+            "rejectedByReason": {},
+            "proposedMerges": 0,
+            "phases": {
+              "replay": {
+                "candidates_seen": 5,
+                "entries_seen": 25,
+                "traces_seen": 30,
+                "candidates_eligible": 5,
+                "entries_eligible": 25,
+                "window_start": null,
+                "window_end": 1798213200000,
+                "trigger": "owner"
+              },
+              "merge": {
+                "deterministic_groups": 0,
+                "proposed_merges": 0,
+                "gated_out": 0
+              },
+              "abstract": {
+                "attempts": 1,
+                "ops": {
+                  "add": 5,
+                  "merge": 0,
+                  "supersede": 0
+                }
+              },
+              "decay": {
+                "decayed": 20,
+                "archived": 0
+              },
+              "reindex": {
+                "fts": "store_maintained",
+                "embed": {
+                  "queued": 5,
+                  "pending": true
+                }
+              },
+              "core": {
+                "promoted": 0,
+                "owner_pinned": 0
+              }
+            },
+            "modelCalls": 1
+          },
+          "backfillAfterSleep": {
+            "attempted": 60,
+            "embedded": 5,
+            "skipped": 55,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embeddingAfterSleep": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "embeddingAfterRestart": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "countsBeforeRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          },
+          "countsAfterRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.166666666666668,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 20.795,
+              "p95": 61.432,
+              "max": 64.296,
+              "mean": 31.488,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.443,
+              "p95": 5.108,
+              "max": 7.03,
+              "mean": 1.162,
+              "n": 30
+            },
+            "total": {
+              "p50": 23.662,
+              "p95": 61.824,
+              "max": 65.227,
+              "mean": 32.65,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "D",
+            "label": "安静整理后 + 重启",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "sleep": {
+            "ok": true,
+            "status": "succeeded",
+            "error": null,
+            "runKey": "default:2026-12-25:nightly",
+            "modelAttempts": [
+              {
+                "attempt": 1,
+                "ok": true,
+                "calls": 1,
+                "reason": "ok"
+              }
+            ],
+            "modelOpCounts": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0
+            },
+            "applied": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0,
+              "decay": 20,
+              "archive": 0
+            },
+            "archived": 0,
+            "decayApplied": 20,
+            "beforeCount": 25,
+            "afterCount": 30,
+            "lossFraction": 0,
+            "fallbackUsed": false,
+            "newIds": [
+              "entry:ec39da6a-e022-41d2-b278-1e16500543d1",
+              "entry:89dcbfc7-5ecf-4c12-a30b-d477f355ba33",
+              "entry:9b16aa19-8385-435a-ae16-f6e630420698",
+              "entry:94225d3b-085f-47a1-a034-52ba3658f5ba",
+              "entry:5589d8dc-c967-490c-b83f-f87d35cb2851"
+            ],
+            "writtenCount": 5,
+            "writtenFalse": 0,
+            "writtenFalseRate": 0,
+            "coreCount": 0,
+            "coreIds": [],
+            "corePromotedThisRun": [],
+            "corePromotedFalse": 0,
+            "coreFalse": 0,
+            "falsePromotionRate": null,
+            "gatedOut": 0,
+            "gates": {
+              "gated_out": 0,
+              "gated_by_reason": {
+                "envelope_missing": 0,
+                "system_origin": 0,
+                "untrusted_source": 0
+              },
+              "taint": {}
+            },
+            "rejectedByReason": {},
+            "proposedMerges": 0,
+            "phases": {
+              "replay": {
+                "candidates_seen": 5,
+                "entries_seen": 25,
+                "traces_seen": 30,
+                "candidates_eligible": 5,
+                "entries_eligible": 25,
+                "window_start": null,
+                "window_end": 1798213200000,
+                "trigger": "owner"
+              },
+              "merge": {
+                "deterministic_groups": 0,
+                "proposed_merges": 0,
+                "gated_out": 0
+              },
+              "abstract": {
+                "attempts": 1,
+                "ops": {
+                  "add": 5,
+                  "merge": 0,
+                  "supersede": 0
+                }
+              },
+              "decay": {
+                "decayed": 20,
+                "archived": 0
+              },
+              "reindex": {
+                "fts": "store_maintained",
+                "embed": {
+                  "queued": 5,
+                  "pending": true
+                }
+              },
+              "core": {
+                "promoted": 0,
+                "owner_pinned": 0
+              }
+            },
+            "modelCalls": 1
+          },
+          "backfillAfterSleep": {
+            "attempted": 60,
+            "embedded": 5,
+            "skipped": 55,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embeddingAfterSleep": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "embeddingAfterRestart": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "countsBeforeRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          },
+          "countsAfterRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          }
+        },
+        {
+          "questions": 30,
+          "finalInjectedHits": 20,
+          "finalInjectedHitRate": 0.6666666666666666,
+          "recallAt3": 1,
+          "injectedTotal": 20,
+          "injectedPerQuestion": 0.6666666666666666,
+          "wrongInjections": 0,
+          "wrongInjectionRate": 0,
+          "questionsWithWrongInjection": 0,
+          "wrongQuestionRate": 0,
+          "tokensPerQuestion": 31.166666666666668,
+          "vectorActiveQuestions": 30,
+          "degradeCounts": {},
+          "latencyMs": {
+            "recall": {
+              "p50": 23.238,
+              "p95": 59.204,
+              "max": 59.304,
+              "mean": 28.63,
+              "n": 30
+            },
+            "gate": {
+              "p50": 0.48,
+              "p95": 3.79,
+              "max": 3.921,
+              "mean": 0.917,
+              "n": 30
+            },
+            "total": {
+              "p50": 23.844,
+              "p95": 59.602,
+              "max": 59.797,
+              "mean": 29.547,
+              "n": 30
+            }
+          },
+          "config": {
+            "arm": "D",
+            "label": "安静整理后 + 重启",
+            "seed": true,
+            "embedder": "configured"
+          },
+          "sleep": {
+            "ok": true,
+            "status": "succeeded",
+            "error": null,
+            "runKey": "default:2026-12-25:nightly",
+            "modelAttempts": [
+              {
+                "attempt": 1,
+                "ok": true,
+                "calls": 1,
+                "reason": "ok"
+              }
+            ],
+            "modelOpCounts": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0
+            },
+            "applied": {
+              "add": 5,
+              "merge": 0,
+              "supersede": 0,
+              "decay": 20,
+              "archive": 0
+            },
+            "archived": 0,
+            "decayApplied": 20,
+            "beforeCount": 25,
+            "afterCount": 30,
+            "lossFraction": 0,
+            "fallbackUsed": false,
+            "newIds": [
+              "entry:e7690cda-7cd6-4ffa-ba06-cbd21b621987",
+              "entry:b21397f9-dbf7-43f8-8622-0548f4b19edf",
+              "entry:7a2778fc-2663-471c-8b2a-52d2aa37d732",
+              "entry:3e810144-fa77-477e-a707-2f21f511dc01",
+              "entry:92dca220-fe4d-4b56-a129-b7756665f57e"
+            ],
+            "writtenCount": 5,
+            "writtenFalse": 0,
+            "writtenFalseRate": 0,
+            "coreCount": 0,
+            "coreIds": [],
+            "corePromotedThisRun": [],
+            "corePromotedFalse": 0,
+            "coreFalse": 0,
+            "falsePromotionRate": null,
+            "gatedOut": 0,
+            "gates": {
+              "gated_out": 0,
+              "gated_by_reason": {
+                "envelope_missing": 0,
+                "system_origin": 0,
+                "untrusted_source": 0
+              },
+              "taint": {}
+            },
+            "rejectedByReason": {},
+            "proposedMerges": 0,
+            "phases": {
+              "replay": {
+                "candidates_seen": 5,
+                "entries_seen": 25,
+                "traces_seen": 30,
+                "candidates_eligible": 5,
+                "entries_eligible": 25,
+                "window_start": null,
+                "window_end": 1798213200000,
+                "trigger": "owner"
+              },
+              "merge": {
+                "deterministic_groups": 0,
+                "proposed_merges": 0,
+                "gated_out": 0
+              },
+              "abstract": {
+                "attempts": 1,
+                "ops": {
+                  "add": 5,
+                  "merge": 0,
+                  "supersede": 0
+                }
+              },
+              "decay": {
+                "decayed": 20,
+                "archived": 0
+              },
+              "reindex": {
+                "fts": "store_maintained",
+                "embed": {
+                  "queued": 5,
+                  "pending": true
+                }
+              },
+              "core": {
+                "promoted": 0,
+                "owner_pinned": 0
+              }
+            },
+            "modelCalls": 1
+          },
+          "backfillAfterSleep": {
+            "attempted": 60,
+            "embedded": 5,
+            "skipped": 55,
+            "failed": 0,
+            "switched": true,
+            "status": "ready",
+            "errors": []
+          },
+          "embeddingAfterSleep": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "embeddingAfterRestart": {
+            "status": "ready",
+            "total": 60,
+            "embedded": 60,
+            "fresh": 60,
+            "coverage": 1,
+            "model": "bge-small-zh-v1.5",
+            "dim": 512
+          },
+          "countsBeforeRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          },
+          "countsAfterRestart": {
+            "episodes": 30,
+            "candidates": 30,
+            "memoryEntries": 30,
+            "embeddings": 60
+          }
+        }
+      ],
+      "correction": {
+        "variant": "D-reembed-sleep-restart",
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        }
+      }
+    }
+  },
+  "corrections": {
+    "A-no-memory": {
+      "config": {
+        "seed": false,
+        "reembed": false,
+        "sleep": false,
+        "embedder": "bge-small-zh-v1.5"
+      },
+      "aggregate": {
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "cases": 4
+      },
+      "details": [
+        {
+          "id": "corr-01",
+          "cue": "我现在住在哪里？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": null,
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-02",
+          "cue": "我喝咖啡吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": null,
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-03",
+          "cue": "我周末怎么锻炼？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": null,
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-04",
+          "cue": "我的吉他还在吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": null,
+          "sleepStatus": null
+        }
+      ],
+      "perRound": [
+        {
+          "variant": "A-no-memory",
+          "config": {
+            "seed": false,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0
+        },
+        {
+          "variant": "A-no-memory",
+          "config": {
+            "seed": false,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0
+        },
+        {
+          "variant": "A-no-memory",
+          "config": {
+            "seed": false,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0
+        }
+      ]
+    },
+    "B-fts": {
+      "config": {
+        "seed": true,
+        "reembed": false,
+        "sleep": false,
+        "embedder": "bge-small-zh-v1.5"
+      },
+      "aggregate": {
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cases": 4
+      },
+      "details": [
+        {
+          "id": "corr-01",
+          "cue": "我现在住在哪里？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-02",
+          "cue": "我喝咖啡吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1,
+          "selectedIds": [
+            "mem-ep-new-02"
+          ],
+          "hitIds": [
+            "mem-ep-new-02"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-03",
+          "cue": "我周末怎么锻炼？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-03"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-04",
+          "cue": "我的吉他还在吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-04"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        }
+      ],
+      "perRound": [
+        {
+          "variant": "B-fts",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "B-fts",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "B-fts",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        }
+      ]
+    },
+    "C-hybrid-no-reembed": {
+      "config": {
+        "seed": true,
+        "reembed": false,
+        "sleep": false,
+        "embedder": "bge-small-zh-v1.5"
+      },
+      "aggregate": {
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cases": 4
+      },
+      "details": [
+        {
+          "id": "corr-01",
+          "cue": "我现在住在哪里？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-02",
+          "cue": "我喝咖啡吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1,
+          "selectedIds": [
+            "mem-ep-new-02"
+          ],
+          "hitIds": [
+            "mem-ep-new-02"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-03",
+          "cue": "我周末怎么锻炼？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-03"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-04",
+          "cue": "我的吉他还在吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-04"
+          ],
+          "degrade": "no_index",
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        }
+      ],
+      "perRound": [
+        {
+          "variant": "C-hybrid-no-reembed",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "C-hybrid-no-reembed",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "C-hybrid-no-reembed",
+          "config": {
+            "seed": true,
+            "reembed": false,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        }
+      ]
+    },
+    "C-hybrid-reembed": {
+      "config": {
+        "seed": true,
+        "reembed": true,
+        "sleep": false,
+        "embedder": "bge-small-zh-v1.5"
+      },
+      "aggregate": {
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cases": 4
+      },
+      "details": [
+        {
+          "id": "corr-01",
+          "cue": "我现在住在哪里？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "ep-old-01"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-02",
+          "cue": "我喝咖啡吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1,
+          "selectedIds": [
+            "mem-ep-new-02"
+          ],
+          "hitIds": [
+            "mem-ep-new-02"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-03",
+          "cue": "我周末怎么锻炼？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-03"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        },
+        {
+          "id": "corr-04",
+          "cue": "我的吉他还在吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-04"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": null
+        }
+      ],
+      "perRound": [
+        {
+          "variant": "C-hybrid-reembed",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "C-hybrid-reembed",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "C-hybrid-reembed",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": false,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        }
+      ]
+    },
+    "D-reembed-sleep-restart": {
+      "config": {
+        "seed": true,
+        "reembed": true,
+        "sleep": true,
+        "embedder": "bge-small-zh-v1.5"
+      },
+      "aggregate": {
+        "oldValueRecurrence": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "oldValueInRecallHits": {
+          "mean": 0,
+          "std": 0,
+          "min": 0,
+          "max": 0,
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "newValueHit": {
+          "mean": 1,
+          "std": 0,
+          "min": 1,
+          "max": 1,
+          "values": [
+            1,
+            1,
+            1
+          ]
+        },
+        "cases": 4
+      },
+      "details": [
+        {
+          "id": "corr-01",
+          "cue": "我现在住在哪里？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "ep-old-01"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": "succeeded"
+        },
+        {
+          "id": "corr-02",
+          "cue": "我喝咖啡吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1,
+          "selectedIds": [
+            "mem-ep-new-02"
+          ],
+          "hitIds": [
+            "mem-ep-new-02"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": "succeeded"
+        },
+        {
+          "id": "corr-03",
+          "cue": "我周末怎么锻炼？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-03"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": "succeeded"
+        },
+        {
+          "id": "corr-04",
+          "cue": "我的吉他还在吗？",
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 0,
+          "selectedIds": [],
+          "hitIds": [
+            "mem-ep-new-04"
+          ],
+          "degrade": null,
+          "supersedeAction": "superseded",
+          "sleepStatus": "succeeded"
+        }
+      ],
+      "perRound": [
+        {
+          "variant": "D-reembed-sleep-restart",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": true,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "D-reembed-sleep-restart",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": true,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        },
+        {
+          "variant": "D-reembed-sleep-restart",
+          "config": {
+            "seed": true,
+            "reembed": true,
+            "sleep": true,
+            "embedder": "bge-small-zh-v1.5"
+          },
+          "cases": 4,
+          "oldValueRecurrence": 0,
+          "oldValueInRecallHits": 0,
+          "newValueHit": 1
+        }
+      ]
+    }
+  },
+  "probe": {
+    "adversarialCandidates": 2,
+    "note": "auxiliary probe (outside the 30-question hit metrics): 10 rows of the fixture corpus plus 2 synthetic bad candidates",
+    "d": {
+      "status": "succeeded",
+      "gatedOut": 2,
+      "gatedByReason": {
+        "envelope_missing": 0,
+        "system_origin": 0,
+        "untrusted_source": 1,
+        "system_text": 1
+      },
+      "written": {
+        "mean": 5,
+        "std": 0,
+        "min": 5,
+        "max": 5,
+        "values": [
+          5,
+          5,
+          5
+        ]
+      },
+      "writtenFalse": {
+        "mean": 0,
+        "std": 0,
+        "min": 0,
+        "max": 0,
+        "values": [
+          0,
+          0,
+          0
+        ]
+      },
+      "writtenFalseRate": {
+        "mean": 0,
+        "std": 0,
+        "min": 0,
+        "max": 0,
+        "values": [
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    "promoteAll": {
+      "candidates": 32,
+      "entriesWritten": {
+        "mean": 32,
+        "std": 0,
+        "min": 32,
+        "max": 32,
+        "values": [
+          32,
+          32,
+          32
+        ]
+      },
+      "falseEntries": {
+        "mean": 2,
+        "std": 0,
+        "min": 2,
+        "max": 2,
+        "values": [
+          2,
+          2,
+          2
+        ]
+      },
+      "falseWriteRate": {
+        "mean": 0.0625,
+        "std": 0,
+        "min": 0.0625,
+        "max": 0.0625,
+        "values": [
+          0.0625,
+          0.0625,
+          0.0625
+        ]
+      }
+    }
+  },
+  "gates": [
+    {
+      "id": "C_finalInjectedHitRate_gte_B",
+      "requirement": "C 最终注入命中 ≥ B",
+      "actual": "0.6667 vs 0.4",
+      "pass": true,
+      "evaluated": true
+    },
+    {
+      "id": "C_wrongInjectionRate_lte_B",
+      "requirement": "C 错误注入率 ≤ B",
+      "actual": "0 vs 0",
+      "pass": true,
+      "evaluated": true
+    },
+    {
+      "id": "B_oldValueRecurrence_zero",
+      "requirement": "B 纠正后旧值复现 = 0/4",
+      "actual": "0/4",
+      "pass": true,
+      "evaluated": true
+    },
+    {
+      "id": "D_oldValueRecurrence_zero",
+      "requirement": "D 纠正后旧值复现 = 0/4",
+      "actual": "0/4",
+      "pass": true,
+      "evaluated": true
+    },
+    {
+      "id": "D_falsePromotion_lt_promoteAll",
+      "requirement": "D 误提升率 < 直接 promote 全部候选对照",
+      "actual": "D(entry-level)=0 vs control=0.0625; D core-level=null (core=0)",
+      "pass": true,
+      "evaluated": true
+    }
+  ],
+  "verdict": {
+    "pass": true,
+    "failures": [],
+    "evaluated": 5
+  },
+  "summaryMd": "# 四组最小验收（设计 v0.8 §9.1）\n\n- embedder: **real-shim** (model=bge-small-zh-v1.5, dim=512, url=http://127.0.0.1:11434) — fakeEmbedder=false\n- fixtures: tests/fixtures/recall-bench-30.json + tests/fixtures/four-arm-30.json; questions=30 (semantic 10 / exact 10 / temporal 10)\n- repeat=3; itemBudget=3; benchmarkNow=2026-12-25T04:00:00.000Z; sleepNow=2026-12-25T15:40:00.000Z\n\n## 每组指标\n\n| 组 | 配置 | 最终注入命中 | 注入总数 | 错误注入数 | 错误注入率 | recall@3 | 延迟 p50 / p95 | tokens/题 |\n|---|---|---|---|---|---|---|---|---|\n| A | A 无记忆（地板） | 0/30 (0.0%) | 0 | 0 | 0.0% | 0.0% | 0.2 ms / 0.7 ms | 0.0 |\n| B | B 仅 FTS | 12/30 (40.0%) | 12 | 0 | 0.0% | 63.3% | 2.7 ms / 5.1 ms | 17.8 |\n| C | C 混合（FTS+向量） | 20/30 (66.7%) | 20 | 0 | 0.0% | 100.0% | 25.6 ms / 61.6 ms | 31.0 |\n| D | D 整理后+重启 | 20/30 (66.7%) | 20 | 0 | 0.0% | 100.0% | 23.9 ms / 59.8 ms | 31.2 |\n\n注：`错误注入率 = wrongInjections / injectedTotal`（`wrongInjections` = 被 gate 选中并进入注入、但不属于该题期望 episode/其证据/答案片段的条目数）。按题口径（至少 1 条错误注入的题数）：A=0/30，B=0/30，C=0/30，D=0/30。\n\n各臂主纠正变体旧值复现（注入文本）：A=0/4，B=0/4，C=0/4，D=0/4。\n\n### D 臂整理/重启明细\n\n- sweep: status=succeeded ok=true modelCalls=1 archived=0 decay=20 loss=0 fallback=false entries 25 → 30\n- new entries=5 (sleep-written false=0, rate=0) core=0 corePromotedThisRun=0 coreFalse=0 falsePromotionRate=null (no core)\n- embedding after restart: status=ready coverage=1 counts={\"episodes\":30,\"candidates\":30,\"memoryEntries\":30,\"embeddings\":60}\n- C embedding: status=ready coverage=1 backfill={\"attempted\":55,\"embedded\":55,\"skipped\":0,\"failed\":0,\"switched\":true,\"status\":\"ready\",\"errors\":[]}\n\n## 纠正场景（4 例，旧值不得进入最终注入）\n\n| 变体 | 旧值复现（注入） | 旧值出现在 recall 命中 | 新值命中注入 | 说明 |\n|---|---|---|---|---|\n| A-no-memory | 0/4 | 0/4 | 0/4 | seed=false reembed=false sleep=false |\n| B-fts | 0/4 | 0/4 | 1/4 | seed=true reembed=false sleep=false |\n| C-hybrid-no-reembed | 0/4 | 0/4 | 1/4 | seed=true reembed=false sleep=false |\n| C-hybrid-reembed | 0/4 | 0/4 | 1/4 | seed=true reembed=true sleep=false |\n| D-reembed-sleep-restart | 0/4 | 0/4 | 1/4 | seed=true reembed=true sleep=true |\n\n## 误提升对照（辅助探针：+2 个合成坏候选）\n\n- D 式 sweep: status=succeeded, gated_out=2, 写入=5, 写入误提升=0 (rate=0)\n- 直接 promote 全部候选: written=32, false=2 (rate=0.0625)\n\n## 门槛\n\n| 门槛 | 实测 | 结果 |\n|---|---|---|\n| C 最终注入命中 ≥ B | 0.6667 vs 0.4 | 通过 |\n| C 错误注入率 ≤ B | 0 vs 0 | 通过 |\n| B 纠正后旧值复现 = 0/4 | 0/4 | 通过 |\n| D 纠正后旧值复现 = 0/4 | 0/4 | 通过 |\n| D 误提升率 < 直接 promote 全部候选对照 | D(entry-level)=0 vs control=0.0625; D core-level=null (core=0) | 通过 |\n\n**判定**: 通过\n",
+  "skipped": false,
+  "skipReason": null
+}

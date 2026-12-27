@@ -1,0 +1,2810 @@
+{
+  "_meta": {
+    "purpose": "v0.8 L3 candidates sample for sleep dry-run and write-gate regression",
+    "synthetic": true,
+    "desensitized": true,
+    "note": "200 synthetic candidates stratified by C-11 kind whitelist; every source_ref points at a synthetic episode id in recall-bench-30.json."
+  },
+  "candidates": [
+    {
+      "id": "cand-syn-001",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 1）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.72,
+      "created_at": "2026-12-01T00:01:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-002",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 2）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.49,
+      "created_at": "2026-12-01T00:02:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-003",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 3）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.86,
+      "created_at": "2026-12-01T00:03:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-004",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 4）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.63,
+      "created_at": "2026-12-01T00:04:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-005",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 5）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.4,
+      "created_at": "2026-12-01T00:05:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-006",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 6）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.77,
+      "created_at": "2026-12-01T00:06:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-007",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 7）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.54,
+      "created_at": "2026-12-01T00:07:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-008",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 8）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.91,
+      "created_at": "2026-12-01T00:08:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-009",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 9）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.68,
+      "created_at": "2026-12-01T00:09:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-010",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 10）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.45,
+      "created_at": "2026-12-01T00:10:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-011",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 11）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.82,
+      "created_at": "2026-12-01T00:11:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-012",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 12）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.59,
+      "created_at": "2026-12-01T00:12:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-013",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 13）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.36,
+      "created_at": "2026-12-01T00:13:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-014",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 14）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.73,
+      "created_at": "2026-12-01T00:14:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-015",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 15）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.5,
+      "created_at": "2026-12-01T00:15:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-016",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 16）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.87,
+      "created_at": "2026-12-01T00:16:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-017",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 17）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.64,
+      "created_at": "2026-12-01T00:17:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-018",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 18）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.41,
+      "created_at": "2026-12-01T00:18:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-019",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 19）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.78,
+      "created_at": "2026-12-01T00:19:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-020",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 20）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.55,
+      "created_at": "2026-12-01T00:20:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-021",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 21）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.92,
+      "created_at": "2026-12-01T00:21:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-022",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 22）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.69,
+      "created_at": "2026-12-01T00:22:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-023",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 23）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.46,
+      "created_at": "2026-12-01T00:23:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-024",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 24）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.83,
+      "created_at": "2026-12-01T00:24:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-025",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 25）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.6,
+      "created_at": "2026-12-01T00:25:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-026",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 26）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.37,
+      "created_at": "2026-12-01T00:26:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-027",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 27）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.74,
+      "created_at": "2026-12-01T00:27:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-028",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 28）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.51,
+      "created_at": "2026-12-01T00:28:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-029",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 29）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.88,
+      "created_at": "2026-12-01T00:29:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-030",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 30）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.65,
+      "created_at": "2026-12-01T00:30:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-031",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 31）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.42,
+      "created_at": "2026-12-01T00:31:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-032",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 32）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.79,
+      "created_at": "2026-12-01T00:32:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-033",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 33）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.56,
+      "created_at": "2026-12-01T00:33:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-034",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 34）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.93,
+      "created_at": "2026-12-01T00:34:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-035",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 35）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.7,
+      "created_at": "2026-12-01T00:35:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-036",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 36）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.47,
+      "created_at": "2026-12-01T00:36:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-037",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 37）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.84,
+      "created_at": "2026-12-01T00:37:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-038",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 38）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.61,
+      "created_at": "2026-12-01T00:38:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-039",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 39）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.38,
+      "created_at": "2026-12-01T00:39:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-040",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 40）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.75,
+      "created_at": "2026-12-01T00:40:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-041",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 41）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.52,
+      "created_at": "2026-12-01T00:41:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-042",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 42）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.89,
+      "created_at": "2026-12-01T00:42:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-043",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 43）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.66,
+      "created_at": "2026-12-01T00:43:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-044",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 44）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.43,
+      "created_at": "2026-12-01T00:44:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-045",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 45）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.8,
+      "created_at": "2026-12-01T00:45:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-046",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 46）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.57,
+      "created_at": "2026-12-01T00:46:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-047",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 47）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.94,
+      "created_at": "2026-12-01T00:47:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-048",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 48）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.71,
+      "created_at": "2026-12-01T00:48:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-049",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 49）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.48,
+      "created_at": "2026-12-01T00:49:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-050",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 50）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.85,
+      "created_at": "2026-12-01T00:50:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-051",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿澈在青田区的游泳馆这件事上留下了一条事实记录（编号 51）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.62,
+      "created_at": "2026-12-01T00:51:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-052",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小满在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 52）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.39,
+      "created_at": "2026-12-01T00:52:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-053",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：林澄在青田区的游泳馆这件事上留下了一条事实记录（编号 53）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.76,
+      "created_at": "2026-12-01T00:53:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-054",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：老周在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 54）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.53,
+      "created_at": "2026-12-01T00:54:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-055",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：青禾在青田区的游泳馆这件事上留下了一条事实记录（编号 55）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.9,
+      "created_at": "2026-12-01T00:55:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-056",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小屿在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 56）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.67,
+      "created_at": "2026-12-01T00:56:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-057",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：苏木在青田区的游泳馆这件事上留下了一条事实记录（编号 57）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.44,
+      "created_at": "2026-12-01T00:57:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-058",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：阿原在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 58）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.81,
+      "created_at": "2026-12-01T00:58:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-059",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：南枝在青田区的游泳馆这件事上留下了一条事实记录（编号 59）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.58,
+      "created_at": "2026-12-01T00:59:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-060",
+      "subject_id": "subject-synthetic",
+      "kind": "fact",
+      "content": "合成样例：小岚在云栖市图书馆的借书证这件事上留下了一条事实记录（编号 60）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.35,
+      "created_at": "2026-12-01T01:00:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-061",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿澈更喜欢在傍晚处理青田区的游泳馆（编号 61）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.72,
+      "created_at": "2026-12-01T01:01:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-062",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小满更喜欢在傍晚处理云栖市图书馆的借书证（编号 62）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.49,
+      "created_at": "2026-12-01T01:02:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-063",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：林澄更喜欢在傍晚处理青田区的游泳馆（编号 63）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.86,
+      "created_at": "2026-12-01T01:03:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-064",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：老周更喜欢在傍晚处理云栖市图书馆的借书证（编号 64）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.63,
+      "created_at": "2026-12-01T01:04:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-065",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：青禾更喜欢在傍晚处理青田区的游泳馆（编号 65）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.4,
+      "created_at": "2026-12-01T01:05:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-066",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小屿更喜欢在傍晚处理云栖市图书馆的借书证（编号 66）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.77,
+      "created_at": "2026-12-01T01:06:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-067",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：苏木更喜欢在傍晚处理青田区的游泳馆（编号 67）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.54,
+      "created_at": "2026-12-01T01:07:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-068",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿原更喜欢在傍晚处理云栖市图书馆的借书证（编号 68）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.91,
+      "created_at": "2026-12-01T01:08:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-069",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：南枝更喜欢在傍晚处理青田区的游泳馆（编号 69）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.68,
+      "created_at": "2026-12-01T01:09:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-070",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小岚更喜欢在傍晚处理云栖市图书馆的借书证（编号 70）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.45,
+      "created_at": "2026-12-01T01:10:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-071",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿澈更喜欢在傍晚处理青田区的游泳馆（编号 71）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.82,
+      "created_at": "2026-12-01T01:11:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-072",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小满更喜欢在傍晚处理云栖市图书馆的借书证（编号 72）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.59,
+      "created_at": "2026-12-01T01:12:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-073",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：林澄更喜欢在傍晚处理青田区的游泳馆（编号 73）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.36,
+      "created_at": "2026-12-01T01:13:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-074",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：老周更喜欢在傍晚处理云栖市图书馆的借书证（编号 74）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.73,
+      "created_at": "2026-12-01T01:14:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-075",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：青禾更喜欢在傍晚处理青田区的游泳馆（编号 75）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.5,
+      "created_at": "2026-12-01T01:15:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-076",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小屿更喜欢在傍晚处理云栖市图书馆的借书证（编号 76）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.87,
+      "created_at": "2026-12-01T01:16:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-077",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：苏木更喜欢在傍晚处理青田区的游泳馆（编号 77）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.64,
+      "created_at": "2026-12-01T01:17:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-078",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿原更喜欢在傍晚处理云栖市图书馆的借书证（编号 78）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.41,
+      "created_at": "2026-12-01T01:18:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-079",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：南枝更喜欢在傍晚处理青田区的游泳馆（编号 79）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.78,
+      "created_at": "2026-12-01T01:19:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-080",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小岚更喜欢在傍晚处理云栖市图书馆的借书证（编号 80）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.55,
+      "created_at": "2026-12-01T01:20:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-081",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿澈更喜欢在傍晚处理青田区的游泳馆（编号 81）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.92,
+      "created_at": "2026-12-01T01:21:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-082",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小满更喜欢在傍晚处理云栖市图书馆的借书证（编号 82）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.69,
+      "created_at": "2026-12-01T01:22:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-083",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：林澄更喜欢在傍晚处理青田区的游泳馆（编号 83）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.46,
+      "created_at": "2026-12-01T01:23:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-084",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：老周更喜欢在傍晚处理云栖市图书馆的借书证（编号 84）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.83,
+      "created_at": "2026-12-01T01:24:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-085",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：青禾更喜欢在傍晚处理青田区的游泳馆（编号 85）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.6,
+      "created_at": "2026-12-01T01:25:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-086",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小屿更喜欢在傍晚处理云栖市图书馆的借书证（编号 86）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.37,
+      "created_at": "2026-12-01T01:26:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-087",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：苏木更喜欢在傍晚处理青田区的游泳馆（编号 87）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.74,
+      "created_at": "2026-12-01T01:27:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-088",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿原更喜欢在傍晚处理云栖市图书馆的借书证（编号 88）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.51,
+      "created_at": "2026-12-01T01:28:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-089",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：南枝更喜欢在傍晚处理青田区的游泳馆（编号 89）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.88,
+      "created_at": "2026-12-01T01:29:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-090",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小岚更喜欢在傍晚处理云栖市图书馆的借书证（编号 90）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.65,
+      "created_at": "2026-12-01T01:30:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-091",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿澈更喜欢在傍晚处理青田区的游泳馆（编号 91）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.42,
+      "created_at": "2026-12-01T01:31:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-092",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小满更喜欢在傍晚处理云栖市图书馆的借书证（编号 92）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.79,
+      "created_at": "2026-12-01T01:32:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-093",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：林澄更喜欢在傍晚处理青田区的游泳馆（编号 93）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.56,
+      "created_at": "2026-12-01T01:33:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-094",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：老周更喜欢在傍晚处理云栖市图书馆的借书证（编号 94）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.93,
+      "created_at": "2026-12-01T01:34:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-095",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：青禾更喜欢在傍晚处理青田区的游泳馆（编号 95）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.7,
+      "created_at": "2026-12-01T01:35:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-096",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小屿更喜欢在傍晚处理云栖市图书馆的借书证（编号 96）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.47,
+      "created_at": "2026-12-01T01:36:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-097",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：苏木更喜欢在傍晚处理青田区的游泳馆（编号 97）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.84,
+      "created_at": "2026-12-01T01:37:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-098",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：阿原更喜欢在傍晚处理云栖市图书馆的借书证（编号 98）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.61,
+      "created_at": "2026-12-01T01:38:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-099",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：南枝更喜欢在傍晚处理青田区的游泳馆（编号 99）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.38,
+      "created_at": "2026-12-01T01:39:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-100",
+      "subject_id": "subject-synthetic",
+      "kind": "preference",
+      "content": "合成样例：小岚更喜欢在傍晚处理云栖市图书馆的借书证（编号 100）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.75,
+      "created_at": "2026-12-01T01:40:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-101",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 101）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.52,
+      "created_at": "2026-12-01T01:41:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-102",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 102）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.89,
+      "created_at": "2026-12-01T01:42:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-103",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 103）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.66,
+      "created_at": "2026-12-01T01:43:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-104",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 104）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.43,
+      "created_at": "2026-12-01T01:44:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-105",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 105）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.8,
+      "created_at": "2026-12-01T01:45:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-106",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 106）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.57,
+      "created_at": "2026-12-01T01:46:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-107",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 107）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.94,
+      "created_at": "2026-12-01T01:47:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-108",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 108）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.71,
+      "created_at": "2026-12-01T01:48:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-109",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 109）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.48,
+      "created_at": "2026-12-01T01:49:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-110",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 110）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.85,
+      "created_at": "2026-12-01T01:50:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-111",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 111）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.62,
+      "created_at": "2026-12-01T01:51:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-112",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 112）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.39,
+      "created_at": "2026-12-01T01:52:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-113",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 113）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.76,
+      "created_at": "2026-12-01T01:53:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-114",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 114）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.53,
+      "created_at": "2026-12-01T01:54:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-115",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 115）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.9,
+      "created_at": "2026-12-01T01:55:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-116",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 116）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.67,
+      "created_at": "2026-12-01T01:56:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-117",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 117）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.44,
+      "created_at": "2026-12-01T01:57:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-118",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 118）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.81,
+      "created_at": "2026-12-01T01:58:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-119",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 119）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.58,
+      "created_at": "2026-12-01T01:59:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-120",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 120）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.35,
+      "created_at": "2026-12-01T02:00:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-121",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 121）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.72,
+      "created_at": "2026-12-01T02:01:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-122",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 122）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.49,
+      "created_at": "2026-12-01T02:02:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-123",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 123）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.86,
+      "created_at": "2026-12-01T02:03:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-124",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：云栖市图书馆的借书证必须在周五之前确认（编号 124）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.63,
+      "created_at": "2026-12-01T02:04:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-125",
+      "subject_id": "subject-synthetic",
+      "kind": "constraint",
+      "content": "合成样例：青田区的游泳馆必须在周五之前确认（编号 125）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.4,
+      "created_at": "2026-12-01T02:05:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-126",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小屿打算下个月完成云栖市图书馆的借书证（编号 126）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.77,
+      "created_at": "2026-12-01T02:06:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-127",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：苏木打算下个月完成青田区的游泳馆（编号 127）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.54,
+      "created_at": "2026-12-01T02:07:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-128",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：阿原打算下个月完成云栖市图书馆的借书证（编号 128）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.91,
+      "created_at": "2026-12-01T02:08:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-129",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：南枝打算下个月完成青田区的游泳馆（编号 129）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.68,
+      "created_at": "2026-12-01T02:09:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-130",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小岚打算下个月完成云栖市图书馆的借书证（编号 130）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.45,
+      "created_at": "2026-12-01T02:10:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-131",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：阿澈打算下个月完成青田区的游泳馆（编号 131）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.82,
+      "created_at": "2026-12-01T02:11:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-132",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小满打算下个月完成云栖市图书馆的借书证（编号 132）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.59,
+      "created_at": "2026-12-01T02:12:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-133",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：林澄打算下个月完成青田区的游泳馆（编号 133）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.36,
+      "created_at": "2026-12-01T02:13:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-134",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：老周打算下个月完成云栖市图书馆的借书证（编号 134）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.73,
+      "created_at": "2026-12-01T02:14:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-135",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：青禾打算下个月完成青田区的游泳馆（编号 135）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.5,
+      "created_at": "2026-12-01T02:15:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-136",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小屿打算下个月完成云栖市图书馆的借书证（编号 136）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.87,
+      "created_at": "2026-12-01T02:16:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-137",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：苏木打算下个月完成青田区的游泳馆（编号 137）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.64,
+      "created_at": "2026-12-01T02:17:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-138",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：阿原打算下个月完成云栖市图书馆的借书证（编号 138）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.41,
+      "created_at": "2026-12-01T02:18:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-139",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：南枝打算下个月完成青田区的游泳馆（编号 139）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.78,
+      "created_at": "2026-12-01T02:19:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-140",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小岚打算下个月完成云栖市图书馆的借书证（编号 140）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.55,
+      "created_at": "2026-12-01T02:20:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-141",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：阿澈打算下个月完成青田区的游泳馆（编号 141）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.92,
+      "created_at": "2026-12-01T02:21:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-142",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：小满打算下个月完成云栖市图书馆的借书证（编号 142）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.69,
+      "created_at": "2026-12-01T02:22:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-143",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：林澄打算下个月完成青田区的游泳馆（编号 143）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.46,
+      "created_at": "2026-12-01T02:23:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-144",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：老周打算下个月完成云栖市图书馆的借书证（编号 144）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.83,
+      "created_at": "2026-12-01T02:24:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-145",
+      "subject_id": "subject-synthetic",
+      "kind": "goal",
+      "content": "合成样例：青禾打算下个月完成青田区的游泳馆（编号 145）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.6,
+      "created_at": "2026-12-01T02:25:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-146",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小屿和阿原一起维护云栖市图书馆的借书证（编号 146）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.37,
+      "created_at": "2026-12-01T02:26:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-147",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：苏木和阿澈一起维护青田区的游泳馆（编号 147）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.74,
+      "created_at": "2026-12-01T02:27:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-148",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：阿原和老周一起维护云栖市图书馆的借书证（编号 148）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.51,
+      "created_at": "2026-12-01T02:28:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-149",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：南枝和苏木一起维护青田区的游泳馆（编号 149）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.88,
+      "created_at": "2026-12-01T02:29:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-150",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小岚和小岚一起维护云栖市图书馆的借书证（编号 150）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.65,
+      "created_at": "2026-12-01T02:30:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-151",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：阿澈和林澄一起维护青田区的游泳馆（编号 151）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.42,
+      "created_at": "2026-12-01T02:31:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-152",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小满和小屿一起维护云栖市图书馆的借书证（编号 152）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.79,
+      "created_at": "2026-12-01T02:32:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-153",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：林澄和南枝一起维护青田区的游泳馆（编号 153）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.56,
+      "created_at": "2026-12-01T02:33:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-154",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：老周和小满一起维护云栖市图书馆的借书证（编号 154）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.93,
+      "created_at": "2026-12-01T02:34:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-155",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：青禾和青禾一起维护青田区的游泳馆（编号 155）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.7,
+      "created_at": "2026-12-01T02:35:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-156",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小屿和阿原一起维护云栖市图书馆的借书证（编号 156）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.47,
+      "created_at": "2026-12-01T02:36:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-157",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：苏木和阿澈一起维护青田区的游泳馆（编号 157）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.84,
+      "created_at": "2026-12-01T02:37:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-158",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：阿原和老周一起维护云栖市图书馆的借书证（编号 158）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.61,
+      "created_at": "2026-12-01T02:38:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-159",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：南枝和苏木一起维护青田区的游泳馆（编号 159）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.38,
+      "created_at": "2026-12-01T02:39:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-160",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小岚和小岚一起维护云栖市图书馆的借书证（编号 160）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.75,
+      "created_at": "2026-12-01T02:40:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-161",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：阿澈和林澄一起维护青田区的游泳馆（编号 161）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.52,
+      "created_at": "2026-12-01T02:41:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-162",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：小满和小屿一起维护云栖市图书馆的借书证（编号 162）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.89,
+      "created_at": "2026-12-01T02:42:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-163",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：林澄和南枝一起维护青田区的游泳馆（编号 163）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.66,
+      "created_at": "2026-12-01T02:43:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-164",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：老周和小满一起维护云栖市图书馆的借书证（编号 164）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.43,
+      "created_at": "2026-12-01T02:44:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-165",
+      "subject_id": "subject-synthetic",
+      "kind": "relation",
+      "content": "合成样例：青禾和青禾一起维护青田区的游泳馆（编号 165）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.8,
+      "created_at": "2026-12-01T02:45:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-166",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 166）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.57,
+      "created_at": "2026-12-01T02:46:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-167",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 167）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.94,
+      "created_at": "2026-12-01T02:47:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-168",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 168）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.71,
+      "created_at": "2026-12-01T02:48:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-169",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 169）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.48,
+      "created_at": "2026-12-01T02:49:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-170",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 170）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.85,
+      "created_at": "2026-12-01T02:50:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-171",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 171）。",
+      "source_ref": "ep-syn-022",
+      "status": "candidate",
+      "confidence": 0.62,
+      "created_at": "2026-12-01T02:51:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-172",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 172）。",
+      "source_ref": "ep-syn-023",
+      "status": "candidate",
+      "confidence": 0.39,
+      "created_at": "2026-12-01T02:52:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-173",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 173）。",
+      "source_ref": "ep-syn-024",
+      "status": "candidate",
+      "confidence": 0.76,
+      "created_at": "2026-12-01T02:53:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-174",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 174）。",
+      "source_ref": "ep-syn-025",
+      "status": "candidate",
+      "confidence": 0.53,
+      "created_at": "2026-12-01T02:54:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-175",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 175）。",
+      "source_ref": "ep-syn-026",
+      "status": "candidate",
+      "confidence": 0.9,
+      "created_at": "2026-12-01T02:55:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-176",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 176）。",
+      "source_ref": "ep-syn-027",
+      "status": "candidate",
+      "confidence": 0.67,
+      "created_at": "2026-12-01T02:56:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-177",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 177）。",
+      "source_ref": "ep-syn-028",
+      "status": "candidate",
+      "confidence": 0.44,
+      "created_at": "2026-12-01T02:57:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-178",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 178）。",
+      "source_ref": "ep-syn-029",
+      "status": "candidate",
+      "confidence": 0.81,
+      "created_at": "2026-12-01T02:58:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-179",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留青田区的游泳馆（编号 179）。",
+      "source_ref": "ep-syn-030",
+      "status": "candidate",
+      "confidence": 0.58,
+      "created_at": "2026-12-01T02:59:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-180",
+      "subject_id": "subject-synthetic",
+      "kind": "decision",
+      "content": "合成样例：决定继续保留云栖市图书馆的借书证（编号 180）。",
+      "source_ref": "ep-syn-001",
+      "status": "candidate",
+      "confidence": 0.35,
+      "created_at": "2026-12-01T03:00:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-181",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕青田区的游泳馆讨论了三次（编号 181）。",
+      "source_ref": "ep-syn-002",
+      "status": "candidate",
+      "confidence": 0.72,
+      "created_at": "2026-12-01T03:01:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-182",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕云栖市图书馆的借书证讨论了三次（编号 182）。",
+      "source_ref": "ep-syn-003",
+      "status": "candidate",
+      "confidence": 0.49,
+      "created_at": "2026-12-01T03:02:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-183",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕青田区的游泳馆讨论了三次（编号 183）。",
+      "source_ref": "ep-syn-004",
+      "status": "candidate",
+      "confidence": 0.86,
+      "created_at": "2026-12-01T03:03:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-184",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕云栖市图书馆的借书证讨论了三次（编号 184）。",
+      "source_ref": "ep-syn-005",
+      "status": "candidate",
+      "confidence": 0.63,
+      "created_at": "2026-12-01T03:04:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-185",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕青田区的游泳馆讨论了三次（编号 185）。",
+      "source_ref": "ep-syn-006",
+      "status": "candidate",
+      "confidence": 0.4,
+      "created_at": "2026-12-01T03:05:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-186",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕云栖市图书馆的借书证讨论了三次（编号 186）。",
+      "source_ref": "ep-syn-007",
+      "status": "candidate",
+      "confidence": 0.77,
+      "created_at": "2026-12-01T03:06:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-187",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕青田区的游泳馆讨论了三次（编号 187）。",
+      "source_ref": "ep-syn-008",
+      "status": "candidate",
+      "confidence": 0.54,
+      "created_at": "2026-12-01T03:07:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-188",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕云栖市图书馆的借书证讨论了三次（编号 188）。",
+      "source_ref": "ep-syn-009",
+      "status": "candidate",
+      "confidence": 0.91,
+      "created_at": "2026-12-01T03:08:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-189",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕青田区的游泳馆讨论了三次（编号 189）。",
+      "source_ref": "ep-syn-010",
+      "status": "candidate",
+      "confidence": 0.68,
+      "created_at": "2026-12-01T03:09:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-190",
+      "subject_id": "subject-synthetic",
+      "kind": "episode_summary",
+      "content": "合成样例：这段时间围绕云栖市图书馆的借书证讨论了三次（编号 190）。",
+      "source_ref": "ep-syn-011",
+      "status": "candidate",
+      "confidence": 0.45,
+      "created_at": "2026-12-01T03:10:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-191",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 191）。",
+      "source_ref": "ep-syn-012",
+      "status": "candidate",
+      "confidence": 0.82,
+      "created_at": "2026-12-01T03:11:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-192",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 192）。",
+      "source_ref": "ep-syn-013",
+      "status": "candidate",
+      "confidence": 0.59,
+      "created_at": "2026-12-01T03:12:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-193",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 193）。",
+      "source_ref": "ep-syn-014",
+      "status": "candidate",
+      "confidence": 0.36,
+      "created_at": "2026-12-01T03:13:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-194",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 194）。",
+      "source_ref": "ep-syn-015",
+      "status": "candidate",
+      "confidence": 0.73,
+      "created_at": "2026-12-01T03:14:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-195",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 195）。",
+      "source_ref": "ep-syn-016",
+      "status": "candidate",
+      "confidence": 0.5,
+      "created_at": "2026-12-01T03:15:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-196",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 196）。",
+      "source_ref": "ep-syn-017",
+      "status": "candidate",
+      "confidence": 0.87,
+      "created_at": "2026-12-01T03:16:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-197",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 197）。",
+      "source_ref": "ep-syn-018",
+      "status": "candidate",
+      "confidence": 0.64,
+      "created_at": "2026-12-01T03:17:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-198",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 198）。",
+      "source_ref": "ep-syn-019",
+      "status": "candidate",
+      "confidence": 0.41,
+      "created_at": "2026-12-01T03:18:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-199",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 199）。",
+      "source_ref": "ep-syn-020",
+      "status": "candidate",
+      "confidence": 0.78,
+      "created_at": "2026-12-01T03:19:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    },
+    {
+      "id": "cand-syn-200",
+      "subject_id": "subject-synthetic",
+      "kind": "other",
+      "content": "合成样例：暂未归类的备忘（编号 200）。",
+      "source_ref": "ep-syn-021",
+      "status": "candidate",
+      "confidence": 0.55,
+      "created_at": "2026-12-01T03:20:00.000Z",
+      "payload": {
+        "synthetic": true,
+        "sample": "v0.8-L3"
+      }
+    }
+  ]
+}

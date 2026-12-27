@@ -1,0 +1,474 @@
+{
+  "_meta": {
+    "purpose": "v0.8 L3 recall benchmark (FR-22 / NFR-11)",
+    "synthetic": true,
+    "desensitized": true,
+    "note": "Fully synthetic corpus: names, places, projects and numbers are invented. No real nicknames, paths, accounts, phones or timestamps. Replace with a desensitized real snapshot before release calibration.",
+    "generated_by": "batch-0 fixture generator (synthetic baseline; 30 queries = 10 semantic / 10 exact / 10 temporal)",
+    "fixed_clock": "2026-11-20..2026-12-24 UTC"
+  },
+  "memories": [
+    {
+      "id": "ep-syn-001",
+      "kind": "fact",
+      "content": "我在云栖市租的房子漏水，房东拖了半个月才来修。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-002",
+      "kind": "fact",
+      "content": "我把咖啡换成了无糖乌龙茶，晚上不再失眠。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-003",
+      "kind": "fact",
+      "content": "每周日下午我都去游泳馆练自由泳。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-004",
+      "kind": "fact",
+      "content": "我养了一只叫团子的橘猫，它怕吸尘器。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-005",
+      "kind": "fact",
+      "content": "我的直系亲属住在临港镇，逢年过节才见面。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-006",
+      "kind": "fact",
+      "content": "电脑主板烧了，送修三天才拿回来。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-007",
+      "kind": "fact",
+      "content": "我最近在读《置身事内》，做了很多摘抄。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-008",
+      "kind": "fact",
+      "content": "公司茶水间的热水壶坏了，行政说周三换新。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-009",
+      "kind": "fact",
+      "content": "体检报告显示维生素D偏低，医生让我多晒太阳。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-010",
+      "kind": "fact",
+      "content": "我把旧吉他卖了，换了一台电子琴。",
+      "created_at": "2026-11-20T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-011",
+      "kind": "fact",
+      "content": "服务日志里出现 E_CONFIG_TIMEOUT 时，先看 app.config.json 的超时配置。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-012",
+      "kind": "fact",
+      "content": "把 LIFE_EMBED_URL 配成回环地址才允许启用本机索引。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-013",
+      "kind": "fact",
+      "content": "想完全关掉整理就设 LIFE_SLEEP_ENABLED=0。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-014",
+      "kind": "fact",
+      "content": "发布记录：v2.4.1 修好了回滚脚本的路径问题。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-015",
+      "kind": "fact",
+      "content": "回滚入口是 deploy/rollback.sh，先停止写入再执行。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-016",
+      "kind": "fact",
+      "content": "响应头 X-RateLimit-Remaining 为 0 时客户端要退避。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-017",
+      "kind": "fact",
+      "content": "这个备份的摘要 sha256:9f2c4a7b1e 已经记在回执里。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-018",
+      "kind": "fact",
+      "content": "问题单已经转到 owner/repo 的 issue 2718。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-019",
+      "kind": "fact",
+      "content": "书里用“锚点记忆”这个词形容长期条目。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-020",
+      "kind": "fact",
+      "content": "前台召回的总截止由 LIFE_RECALL_DEADLINE_MS 控制。",
+      "created_at": "2026-11-21T08:00:00Z"
+    },
+    {
+      "id": "ep-syn-021",
+      "kind": "episode_summary",
+      "content": "11 月 28 日晚上，我和阿澈在望江路的面馆吃了生日面。",
+      "created_at": "2026-11-28T11:00:00Z"
+    },
+    {
+      "id": "ep-syn-022",
+      "kind": "episode_summary",
+      "content": "12 月 3 日上午，我去临港镇参加了听澜项目的评审会。",
+      "created_at": "2026-12-03T01:30:00Z"
+    },
+    {
+      "id": "ep-syn-023",
+      "kind": "episode_summary",
+      "content": "12 月 8 日下午，小满把归舟计划的进度表发给了我。",
+      "created_at": "2026-12-08T06:00:00Z"
+    },
+    {
+      "id": "ep-syn-024",
+      "kind": "episode_summary",
+      "content": "12 月 10 日清晨，我在白露巷跑步时捡到一把钥匙。",
+      "created_at": "2026-12-10T00:10:00Z"
+    },
+    {
+      "id": "ep-syn-025",
+      "kind": "episode_summary",
+      "content": "12 月 12 日中午，老周请我在松岭的小馆子吃了饺子。",
+      "created_at": "2026-12-12T04:00:00Z"
+    },
+    {
+      "id": "ep-syn-026",
+      "kind": "episode_summary",
+      "content": "上周三晚上，我陪苏木去青田区看了电影。",
+      "created_at": "2026-12-16T12:30:00Z"
+    },
+    {
+      "id": "ep-syn-027",
+      "kind": "episode_summary",
+      "content": "昨天上午，我把木棉计划的预算表改完了。",
+      "created_at": "2026-12-24T02:00:00Z"
+    },
+    {
+      "id": "ep-syn-028",
+      "kind": "episode_summary",
+      "content": "12 月 18 日深夜，星图项目上线后报警了两次。",
+      "created_at": "2026-12-18T15:40:00Z"
+    },
+    {
+      "id": "ep-syn-029",
+      "kind": "episode_summary",
+      "content": "11 月 30 日傍晚，南枝来我家取走了借的书。",
+      "created_at": "2026-11-30T09:20:00Z"
+    },
+    {
+      "id": "ep-syn-030",
+      "kind": "episode_summary",
+      "content": "12 月 22 日早上，小屿提醒我续订云盘。",
+      "created_at": "2026-12-22T00:40:00Z"
+    }
+  ],
+  "queries": [
+    {
+      "id": "q-sem-01",
+      "group": "semantic",
+      "query": "住处渗水的问题解决得怎么样？",
+      "expected_episode_ids": [
+        "ep-syn-001"
+      ]
+    },
+    {
+      "id": "q-sem-02",
+      "group": "semantic",
+      "query": "睡眠变好是不是因为改了饮品？",
+      "expected_episode_ids": [
+        "ep-syn-002"
+      ]
+    },
+    {
+      "id": "q-sem-03",
+      "group": "semantic",
+      "query": "周末水里锻炼的安排是什么？",
+      "expected_episode_ids": [
+        "ep-syn-003"
+      ]
+    },
+    {
+      "id": "q-sem-04",
+      "group": "semantic",
+      "query": "家里宠物听到机器声会躲起来。",
+      "expected_episode_ids": [
+        "ep-syn-004"
+      ]
+    },
+    {
+      "id": "q-sem-05",
+      "group": "semantic",
+      "query": "家人团聚的频率高不高？",
+      "expected_episode_ids": [
+        "ep-syn-005"
+      ]
+    },
+    {
+      "id": "q-sem-06",
+      "group": "semantic",
+      "query": "机器故障维修花了多久？",
+      "expected_episode_ids": [
+        "ep-syn-006"
+      ]
+    },
+    {
+      "id": "q-sem-07",
+      "group": "semantic",
+      "query": "那本讲财政的书看到哪了？",
+      "expected_episode_ids": [
+        "ep-syn-007"
+      ]
+    },
+    {
+      "id": "q-sem-08",
+      "group": "semantic",
+      "query": "办公场所烧开水的设备什么时候修好？",
+      "expected_episode_ids": [
+        "ep-syn-008"
+      ]
+    },
+    {
+      "id": "q-sem-09",
+      "group": "semantic",
+      "query": "骨密度指标那项检查结果怎样？",
+      "expected_episode_ids": [
+        "ep-syn-009"
+      ]
+    },
+    {
+      "id": "q-sem-10",
+      "group": "semantic",
+      "query": "乐器更换之后还在练吗？",
+      "expected_episode_ids": [
+        "ep-syn-010"
+      ]
+    },
+    {
+      "id": "q-exact-01",
+      "group": "exact",
+      "query": "E_CONFIG_TIMEOUT",
+      "expected_episode_ids": [
+        "ep-syn-011"
+      ]
+    },
+    {
+      "id": "q-exact-02",
+      "group": "exact",
+      "query": "LIFE_EMBED_URL",
+      "expected_episode_ids": [
+        "ep-syn-012"
+      ]
+    },
+    {
+      "id": "q-exact-03",
+      "group": "exact",
+      "query": "LIFE_SLEEP_ENABLED",
+      "expected_episode_ids": [
+        "ep-syn-013"
+      ]
+    },
+    {
+      "id": "q-exact-04",
+      "group": "exact",
+      "query": "v2.4.1",
+      "expected_episode_ids": [
+        "ep-syn-014"
+      ]
+    },
+    {
+      "id": "q-exact-05",
+      "group": "exact",
+      "query": "deploy/rollback.sh",
+      "expected_episode_ids": [
+        "ep-syn-015"
+      ]
+    },
+    {
+      "id": "q-exact-06",
+      "group": "exact",
+      "query": "X-RateLimit-Remaining",
+      "expected_episode_ids": [
+        "ep-syn-016"
+      ]
+    },
+    {
+      "id": "q-exact-07",
+      "group": "exact",
+      "query": "9f2c4a7b1e",
+      "expected_episode_ids": [
+        "ep-syn-017"
+      ]
+    },
+    {
+      "id": "q-exact-08",
+      "group": "exact",
+      "query": "owner/repo",
+      "expected_episode_ids": [
+        "ep-syn-018"
+      ]
+    },
+    {
+      "id": "q-exact-09",
+      "group": "exact",
+      "query": "“锚点记忆”",
+      "expected_episode_ids": [
+        "ep-syn-019"
+      ]
+    },
+    {
+      "id": "q-exact-10",
+      "group": "exact",
+      "query": "LIFE_RECALL_DEADLINE_MS",
+      "expected_episode_ids": [
+        "ep-syn-020"
+      ]
+    },
+    {
+      "id": "q-time-01",
+      "group": "temporal",
+      "query": "十一月二十八号晚上吃了什么？",
+      "expected_episode_ids": [
+        "ep-syn-021"
+      ],
+      "time_range": {
+        "from": "2026-11-28T05:00:00.000Z",
+        "to": "2026-11-28T17:00:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-02",
+      "group": "temporal",
+      "query": "听澜的评审会在哪天上午？",
+      "expected_episode_ids": [
+        "ep-syn-022"
+      ],
+      "time_range": {
+        "from": "2026-12-02T19:30:00.000Z",
+        "to": "2026-12-03T07:30:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-03",
+      "group": "temporal",
+      "query": "归舟进度表是哪天下午收到的？",
+      "expected_episode_ids": [
+        "ep-syn-023"
+      ],
+      "time_range": {
+        "from": "2026-12-08T00:00:00.000Z",
+        "to": "2026-12-08T12:00:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-04",
+      "group": "temporal",
+      "query": "白露巷捡钥匙是哪个清晨？",
+      "expected_episode_ids": [
+        "ep-syn-024"
+      ],
+      "time_range": {
+        "from": "2026-12-09T18:10:00.000Z",
+        "to": "2026-12-10T06:10:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-05",
+      "group": "temporal",
+      "query": "和老周吃饺子是哪个中午？",
+      "expected_episode_ids": [
+        "ep-syn-025"
+      ],
+      "time_range": {
+        "from": "2026-12-11T22:00:00.000Z",
+        "to": "2026-12-12T10:00:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-06",
+      "group": "temporal",
+      "query": "陪苏木看电影是上周三晚上吗？",
+      "expected_episode_ids": [
+        "ep-syn-026"
+      ],
+      "time_range": {
+        "from": "2026-12-16T06:30:00.000Z",
+        "to": "2026-12-16T18:30:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-07",
+      "group": "temporal",
+      "query": "木棉预算表是昨天上午改完的吗？",
+      "expected_episode_ids": [
+        "ep-syn-027"
+      ],
+      "time_range": {
+        "from": "2026-12-23T20:00:00.000Z",
+        "to": "2026-12-24T08:00:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-08",
+      "group": "temporal",
+      "query": "星图上线报警发生在什么时间？",
+      "expected_episode_ids": [
+        "ep-syn-028"
+      ],
+      "time_range": {
+        "from": "2026-12-18T09:40:00.000Z",
+        "to": "2026-12-18T21:40:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-09",
+      "group": "temporal",
+      "query": "南枝来取书是哪个傍晚？",
+      "expected_episode_ids": [
+        "ep-syn-029"
+      ],
+      "time_range": {
+        "from": "2026-11-30T03:20:00.000Z",
+        "to": "2026-11-30T15:20:00.000Z"
+      }
+    },
+    {
+      "id": "q-time-10",
+      "group": "temporal",
+      "query": "续订云盘的提醒是哪天早上？",
+      "expected_episode_ids": [
+        "ep-syn-030"
+      ],
+      "time_range": {
+        "from": "2026-12-21T18:40:00.000Z",
+        "to": "2026-12-22T06:40:00.000Z"
+      }
+    }
+  ]
+}
