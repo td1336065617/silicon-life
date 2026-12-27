@@ -1,0 +1,669 @@
+{
+  "meta": {
+    "experiment": "TE-A",
+    "querysetVersion": "te-a-queryset-v1",
+    "builtAt": "2026-12-27T14:18:51.129Z",
+    "labelRule": "自标注：cue = 该 episode 原文前 160 字，expectedIds = [该 episode id]；非人工标注",
+    "sampling": {
+      "seed": 20261227,
+      "method": "qualifying episodes sorted created_at DESC, id DESC → most recent pool → mulberry32 Fisher-Yates shuffle → first count",
+      "pool": 200,
+      "count": 36,
+      "minChars": 40,
+      "maxCueChars": 160,
+      "subject": "default",
+      "qualifyingTotal": 320,
+      "recentPool": 200,
+      "selected": 36
+    },
+    "filters": [
+      "subject_id = 'default'",
+      "deleted = 0",
+      "role IN ('user','assistant')",
+      "kind NOT LIKE '%tool%'",
+      "trimmed length(content) >= 40",
+      "not a harness boilerplate notice (HARNESS_NOTICE_PATTERNS)",
+      ">= 12 letters/CJK characters"
+    ],
+    "source": {
+      "path": "/home/fsptd/.dsh/life/life.db",
+      "sha256Before": "e270bc30dba3dfbd3794d8f6aa6aea9bf807ead6160f295a637a2c90fa8dcf8f",
+      "sha256After": "e270bc30dba3dfbd3794d8f6aa6aea9bf807ead6160f295a637a2c90fa8dcf8f",
+      "mtimeMsBefore": 1798380979965.5513,
+      "mtimeMsAfter": 1798380979965.5513,
+      "bytesBefore": 19210240,
+      "bytesAfter": 19210240,
+      "unchanged": true,
+      "copiedWal": true,
+      "copiedWalSha256": "39e80ae6e18853effa73c599fc896ef3c9e4ff72461842aa227a7edc8f2afebb",
+      "copyStable": true,
+      "copyAttempts": 1
+    },
+    "snapshot": {
+      "path": "/tmp/te-a-snapshot-2026-12-27/life.db",
+      "sha256": "6fd416502b58ea22ab7b73e3b2402695ac8c57ef49cea65141204886929334f1",
+      "bytes": 18989056,
+      "kept": true
+    },
+    "env": {
+      "node": "v24.24.0"
+    },
+    "usage": "runTeA({ querySet: JSON.parse(readFileSync(...)).queries, dbPath: <snapshot.path> or a copy of it })"
+  },
+  "queries": [
+    {
+      "id": "te-a-01",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-261c306da6"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-261c306da6",
+      "sourceCreatedAt": 1798261288522,
+      "sourceCreatedAtIso": "2026-12-26T05:01:28.522Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 148,
+      "cueChars": 148,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-02",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-29bda07f8f"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-29bda07f8f",
+      "sourceCreatedAt": 1798130111638,
+      "sourceCreatedAtIso": "2026-12-24T16:35:11.638Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 4799,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-03",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-1b81c9899e"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-1b81c9899e",
+      "sourceCreatedAt": 1798125427483,
+      "sourceCreatedAtIso": "2026-12-24T15:17:07.483Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 4886,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-04",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-a724366451"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-a724366451",
+      "sourceCreatedAt": 1798124756641,
+      "sourceCreatedAtIso": "2026-12-24T15:05:56.641Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 3000,
+      "cueChars": 159,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-05",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-4e691319e2"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-4e691319e2",
+      "sourceCreatedAt": 1798266156029,
+      "sourceCreatedAtIso": "2026-12-26T06:22:36.029Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 1557,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-06",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-4c155df696"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-4c155df696",
+      "sourceCreatedAt": 1798114332632,
+      "sourceCreatedAtIso": "2026-12-24T12:12:12.632Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 3632,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-07",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-dab17ecaa9"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-dab17ecaa9",
+      "sourceCreatedAt": 1798153098469,
+      "sourceCreatedAtIso": "2026-12-24T22:58:18.469Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 1914,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-08",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-8fb35c8d6b"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-8fb35c8d6b",
+      "sourceCreatedAt": 1798129379481,
+      "sourceCreatedAtIso": "2026-12-24T16:22:59.481Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 267,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-09",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-d711d5dcab"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-d711d5dcab",
+      "sourceCreatedAt": 1798263075029,
+      "sourceCreatedAtIso": "2026-12-26T05:31:15.029Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 954,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-10",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-2e4a482d36"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-2e4a482d36",
+      "sourceCreatedAt": 1798269175572,
+      "sourceCreatedAtIso": "2026-12-26T07:12:55.572Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 1661,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-11",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-faba82381f"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-faba82381f",
+      "sourceCreatedAt": 1798119983326,
+      "sourceCreatedAtIso": "2026-12-24T13:46:23.326Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 5000,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-12",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-b81d3a6967"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-b81d3a6967",
+      "sourceCreatedAt": 1798268355136,
+      "sourceCreatedAtIso": "2026-12-26T06:59:15.136Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 791,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-13",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-914caddddc"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-914caddddc",
+      "sourceCreatedAt": 1798139450190,
+      "sourceCreatedAtIso": "2026-12-24T19:10:50.190Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 4663,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-14",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-ce35cce866"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-ce35cce866",
+      "sourceCreatedAt": 1798260820128,
+      "sourceCreatedAtIso": "2026-12-26T04:53:40.128Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 2530,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-15",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-eb9015cf77"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-eb9015cf77",
+      "sourceCreatedAt": 1798261570603,
+      "sourceCreatedAtIso": "2026-12-26T05:06:10.603Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 901,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-16",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-31672f7342"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-31672f7342",
+      "sourceCreatedAt": 1798262392851,
+      "sourceCreatedAtIso": "2026-12-26T05:19:52.851Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 1367,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-17",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-80aa8c61a6"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-80aa8c61a6",
+      "sourceCreatedAt": 1798124513581,
+      "sourceCreatedAtIso": "2026-12-24T15:01:53.581Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 923,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-18",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-103aa8395a"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-103aa8395a",
+      "sourceCreatedAt": 1798125877569,
+      "sourceCreatedAtIso": "2026-12-24T15:24:37.569Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 1486,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-19",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-f1644049e1"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-f1644049e1",
+      "sourceCreatedAt": 1798130557696,
+      "sourceCreatedAtIso": "2026-12-24T16:42:37.696Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 4123,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-20",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-4831db3ae9"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-4831db3ae9",
+      "sourceCreatedAt": 1798273659894,
+      "sourceCreatedAtIso": "2026-12-26T08:27:39.894Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 2223,
+      "cueChars": 159,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-21",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-a62a286e34"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-a62a286e34",
+      "sourceCreatedAt": 1798263113211,
+      "sourceCreatedAtIso": "2026-12-26T05:31:53.211Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 791,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-22",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-b8c66c28b6"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-b8c66c28b6",
+      "sourceCreatedAt": 1798126465897,
+      "sourceCreatedAtIso": "2026-12-24T15:34:25.897Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 815,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-23",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-3a8b000b86"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-3a8b000b86",
+      "sourceCreatedAt": 1798267573706,
+      "sourceCreatedAtIso": "2026-12-26T06:46:13.706Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 619,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-24",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-271841fecb"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-271841fecb",
+      "sourceCreatedAt": 1798380841503,
+      "sourceCreatedAtIso": "2026-12-27T14:14:01.503Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 46,
+      "cueChars": 45,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-25",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-de46a84eef"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-de46a84eef",
+      "sourceCreatedAt": 1798269206910,
+      "sourceCreatedAtIso": "2026-12-26T07:13:26.910Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 877,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-26",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-12107d0d5d"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-12107d0d5d",
+      "sourceCreatedAt": 1798137759214,
+      "sourceCreatedAtIso": "2026-12-24T18:42:39.214Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 5000,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-27",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-fe5ecd26a3"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-fe5ecd26a3",
+      "sourceCreatedAt": 1798361549328,
+      "sourceCreatedAtIso": "2026-12-27T08:52:29.328Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 975,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-28",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-25ce1678c5"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-25ce1678c5",
+      "sourceCreatedAt": 1798114328516,
+      "sourceCreatedAtIso": "2026-12-24T12:12:08.516Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 980,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-29",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-84c2592fa5"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-84c2592fa5",
+      "sourceCreatedAt": 1798124479953,
+      "sourceCreatedAtIso": "2026-12-24T15:01:19.953Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 3000,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-30",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-6f68fc791a"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-6f68fc791a",
+      "sourceCreatedAt": 1798114578173,
+      "sourceCreatedAtIso": "2026-12-24T12:16:18.173Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 831,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-31",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-fcc4c0638d"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-fcc4c0638d",
+      "sourceCreatedAt": 1798131606470,
+      "sourceCreatedAtIso": "2026-12-24T17:00:06.470Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 5000,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-32",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-e748cb247d"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-e748cb247d",
+      "sourceCreatedAt": 1798141640233,
+      "sourceCreatedAtIso": "2026-12-24T19:47:20.233Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 3097,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-33",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-681e1182f7"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-681e1182f7",
+      "sourceCreatedAt": 1798127854214,
+      "sourceCreatedAtIso": "2026-12-24T15:57:34.214Z",
+      "sourceRole": "user",
+      "sourceKind": "turn_user",
+      "sourceChars": 3000,
+      "cueChars": 159,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-34",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-a1b64cdfc7"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-a1b64cdfc7",
+      "sourceCreatedAt": 1798123497350,
+      "sourceCreatedAtIso": "2026-12-24T14:44:57.350Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 954,
+      "cueChars": 159,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-35",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-6608953d85"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-6608953d85",
+      "sourceCreatedAt": 1798129250388,
+      "sourceCreatedAtIso": "2026-12-24T16:20:50.388Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 2891,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    },
+    {
+      "id": "te-a-36",
+      "cue": "[redacted]",
+      "expectedIds": [
+        "ep-df05f6a9e1"
+      ],
+      "expectedContains": [],
+      "noAnswer": false,
+      "sourceEpisodeId": "ep-df05f6a9e1",
+      "sourceCreatedAt": 1798265558753,
+      "sourceCreatedAtIso": "2026-12-26T06:12:38.753Z",
+      "sourceRole": "assistant",
+      "sourceKind": "turn_assistant",
+      "sourceChars": 292,
+      "cueChars": 160,
+      "cueRule": "原文前 160 字（不足则全文）"
+    }
+  ],
+  "redacted": true,
+  "redactionNote": "公开副本：真实对话文本与真实 episode id 已替换为占位/哈希；指标、冻结与哈希字段原样保留。"
+}
