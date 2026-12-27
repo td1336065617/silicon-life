@@ -595,6 +595,15 @@ export function listEntries(store, subjectId, query = {}) {
     const hitIds = new Set(store.searchEntriesFts(options.q, MAX_READ_LIMIT, { subjectId, tombstones: options.tombstones }).map((row) => row.id))
     items = items.filter((row) => hitIds.has(row.id))
   }
+  // FR-46: `group` narrows the *list* to one group's members. Display only —
+  // recall never reads groups (NFR-22); an unknown/empty group yields [].
+  if (typeof options.group === 'string' && options.group.trim().length > 0) {
+    const memberIds = new Set(
+      (store.listGroupMembers?.(options.group.trim(), subjectId, { ownerKind: 'memory_entry' }) ?? [])
+        .map((member) => member.owner_id),
+    )
+    items = items.filter((row) => memberIds.has(row.id))
+  }
   const total = items.length
   return { total, items: items.slice(offset, offset + limit).map(entryFromRow) }
 }

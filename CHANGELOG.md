@@ -1,5 +1,25 @@
 # 硅基生命 CHANGELOG
 
+## [1.0.1] - 2026-12-27
+
+> 审计：lead 复验（life-core 1166/1166、dsh-life-bundle 133/133 全绿）+ 三路子代理交付复核（FR-46 分组 / FR-50 i18n / TE-A 实跑）· **可发布**
+
+### 新增
+- **FR-46 分组补全**：管理分组从「仅存储层」补到可用——`listGroups` 带 `member_count`、组增删查/加入移出、`listGroupMembers`/`listEntryGroups`、`deleteGroup`（走 C-08，组行 + 成员逐条墓碑，复用既有删除路径，旧导出不能复活）、`exportSubject({group})` 组范围；3210 记忆页可分组筛选、新建/加入/移出/两步删组、维护页导出选组；DSH 面板只读分组筛选与组名角标。分组仍**不是召回门**（召回 SQL 不读分组），只作列表筛选/导出范围/删除单位。测试 `life-core/groups.test.mjs` 13 条、bundle `client-groups.test.mjs` 1 条。
+- **FR-50 i18n 全量**：3210 全部 901 条中文界面串迁入 zh/en 字典（各 961 键、完全对齐、硬编码残留 0；HTML/属性/模板/内联脚本/服务端提示全覆盖），英文开关恢复——语言卡写 `ui-settings.locale`、`<html lang>` 跟随、刷新保持、非法值 400；DSH 面板内嵌字典 71→489 键、硬编码 UI 中文 447→0、`tr()` 支持插值并以 zh 兜底。为什么：v1.0.0 只有骨架且英文开关被隐藏，本版补齐全量翻译与语言开关。测试 `i18n.test.mjs` 10 条（原 9 条，开关用例由「隐藏」改写为「渲染/持久化/刷新/非法值 400」）、bundle `client-i18n.test.mjs` 7 条（原 4 条）。
+- **FR-52 TE-A 实跑**：对真实库**只读快照**跑一版 paired `LIFE_CONTEXT_ENABLED` on/off（36 条自标注查询，固定种子 20261227；72 次运行；模型 `local-no-network` 桩、固定时钟 2026-12-27T22:20:00+08:00）。结果：final hit@3 on 17/36（0.4722）、off 14/36（0.3889），`pairedDelta=+0.083333`；无标签挤出率 4/25；禁项注入 0；端到端 p95 on 22.244 / off 17.392 ms。新增可复跑脚本 `life-core/scripts/te-a-queryset-build.mjs`、`te-a-run.mjs`；原始结果 `硅基生命-实验记录-v1.0-TE-A.json`、查询集 `…-queries.json`；实验记录增 §1.6 限制与 §4.1 增量。`experiment-record.test.mjs` 加「记录↔原始 JSON」核对（3→4 条）。
+- **测试**：`cd life-core && node --test` **1166/1166**、`cd dsh-life-bundle && node --test` **133/133**（默认发现口径）；根文件口径 `node --test *.test.mjs` 为 1164/130（默认发现另含 `life-core/test.mjs` 2 条与 `dsh-life-bundle/core/core.test.mjs` 3 条）。自 v1.0.0 的 1151/129 增 +15/+4（FR-46 +13/+1、FR-50 +1/+3、TE-A 记录核对 +1）。
+
+### 修复
+- 3210 语言开关恢复（v1.0.0 曾隐藏、页面固定中文）；服务端提示随 `ui-settings.locale` 输出，en 下 `STATE_LABELS`/`TIME_BAND_LABELS` 换英文。
+- 实验记录诚实性断言：`experiment-record.test.mjs` 允许 TE-A 实跑结果存在，并逐项核对记录中的数字与原始 JSON 一致。
+
+### 已知限制（更新）
+- **FR-50 已全量**（原「i18n 骨架、英文开关隐藏」限制解除）；用户正文仍不参与翻译/扫描。
+- **FR-46 已实现**（原「分组仅存储层」限制解除）；分组只作列表筛选/导出范围/删除单位，不是召回门。
+- **FR-52 仍「部分」**：TE-A 已跑一版，但为桩模型、快照 `context_tags`/`context_vocab` 均 0 条（`contextApplied=false`，on/off 差异来自候选池大小与排序链，不是「有标签时的情境重排」）、查询集为「原文对自身」自标注、on/off 配对不等同《实验方案》§4 的 no_memory/tool/auto 三条件；**TE-B/TE-C 未执行**。
+- 其余 v1.0.0 已知限制不变（自动打标只写 episode `context_tags`、告知状态在 root 级、`lastApplied`/`lastDegrade` 无 subject 归属、`LIFE_DOCS_ENABLED` 代码默认 0、Q3/Q6/U4 仍开放）。
+
 ## [1.0.0] - 2026-12-26
 
 > 审计：audit-v10-core / audit-v10-ux / audit-v10-tests · 需先修 → fix-v10-core / fix-v10-ux · 修闭环 → recheck-v10（A1–A10、B1–B11 全闭合；5 处变异全红）· **可发布**

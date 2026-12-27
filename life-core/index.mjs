@@ -13,6 +13,8 @@ import {
 } from './contracts-v08.mjs'
 import { collectTombstoneTargets } from './consolidation-conflicts.mjs'
 import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
+import { assertDeleteAuthorization } from './delete-inventory.mjs'
+import { Ledger } from './ledger.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
 
@@ -2038,6 +2040,60 @@ export class LifeStore {
       graphExtractionCandidates: safeAll('SELECT * FROM graph_extraction_candidates WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       graphExtractionRuns: safeAll('SELECT * FROM graph_extraction_runs WHERE subject_id = ? ORDER BY started_at, id', subjectId),
     }
+    // FR-46 / C-20: an export can be scoped to one group. The package then
+    // carries only that group's members (memory entries, episodes, entities),
+    // their tags/guards and the dependency rows belonging to those members;
+    // subject-wide rows that are not members (diaries, reflections, process
+    // receipts, documents, inferences, vocab, graph runs) stay out. The group
+    // row and its membership travel with the package so a restore keeps the
+    // grouping. `groups` has no `active` field: a group is a scope, not a gate.
+    const exportGroupId = typeof options.group === 'string' && options.group.trim().length > 0
+      ? options.group.trim()
+      : (typeof options.groupId === 'string' && options.groupId.trim().length > 0 ? options.groupId.trim() : null)
+    if (exportGroupId) {
+      const group = this.db.prepare('SELECT * FROM groups WHERE id = ? AND subject_id = ?').get(exportGroupId, subjectId)
+      if (!group) throw new ContextStoreError('GROUP_NOT_FOUND', `group not found: ${exportGroupId}`)
+      const memberIds = { memory_entry: new Set(), episode: new Set(), entity: new Set() }
+      for (const row of this.db.prepare('SELECT owner_kind, owner_id FROM item_groups WHERE group_id = ?').all(exportGroupId)) {
+        if (memberIds[row.owner_kind]) memberIds[row.owner_kind].add(row.owner_id)
+      }
+      out.groups = [group]
+      out.itemGroups = out.itemGroups.filter((row) => row.group_id === exportGroupId)
+      out.memoryEntries = out.memoryEntries.filter((row) => memberIds.memory_entry.has(row.id))
+      out.episodes = out.episodes.filter((row) => memberIds.episode.has(row.id))
+      out.entities = out.entities.filter((row) => memberIds.entity.has(row.id))
+      const entityIds = new Set(out.entities.map((row) => row.id))
+      out.entityAliases = out.entityAliases.filter((row) => entityIds.has(row.entity_id))
+      out.relations = out.relations.filter((row) => entityIds.has(row.from_entity_id) && entityIds.has(row.to_entity_id))
+      const relationIds = new Set(out.relations.map((row) => row.id))
+      out.relationEvidence = out.relationEvidence.filter((row) => relationIds.has(row.relation_id))
+      const memberKeys = new Set([
+        ...[...memberIds.memory_entry].map((id) => `memory_entry:${id}`),
+        ...[...memberIds.episode].map((id) => `episode:${id}`),
+        ...[...memberIds.entity].map((id) => `entity:${id}`),
+      ])
+      out.contextTags = out.contextTags.filter((row) => memberKeys.has(`${row.owner_kind}:${row.owner_id}`))
+      out.recallGuards = out.recallGuards.filter((row) => memberKeys.has(`${row.target_kind}:${row.target_id}`))
+      out.candidates = []
+      out.diary = []
+      out.reflections = []
+      out.selfStates = []
+      out.relationships = []
+      out.relationshipEvidence = []
+      out.affectMarkers = []
+      out.habitPatterns = []
+      out.processRuns = []
+      out.processQueue = []
+      out.processState = []
+      out.contextVocab = []
+      out.documents = []
+      out.documentVersions = []
+      out.documentsFts = []
+      out.documentProposals = []
+      out.graphExtractionCandidates = []
+      out.graphExtractionRuns = []
+      out.group = { id: group.id, name: group.name }
+    }
     // v1.0 batch 5 (FR-49; C-25): `private` guarded content leaves the package
     // only with an explicit C-08 authorization (checked by the caller). Without
     // it, drop the content, every row that points at it as evidence and every
@@ -3236,10 +3292,18 @@ export class LifeStore {
     return { ok: true, dim, value: text, aliases: list, weightMultiplier: multiplier }
   }
 
-  /* ---- groups (C-20: list/export/delete only; never read by recall) ----- */
+  /* ---- groups (C-20 / FR-46: list filter, export scope, delete unit;
+     never read by recall; no `active` switch) ------------------------------ */
 
   listGroups(subjectId = 'default') {
-    return this.db.prepare('SELECT * FROM groups WHERE subject_id = ? ORDER BY sort_order, created_at, id').all(subjectId)
+    return this.db.prepare(`SELECT g.*, (SELECT COUNT(*) FROM item_groups ig WHERE ig.group_id = g.id) AS member_count
+      FROM groups g WHERE g.subject_id = ? ORDER BY g.sort_order, g.created_at, g.id`).all(subjectId)
+  }
+
+  getGroup(groupId, subjectId = 'default') {
+    if (typeof groupId !== 'string' || groupId.length === 0) return null
+    return this.db.prepare(`SELECT g.*, (SELECT COUNT(*) FROM item_groups ig WHERE ig.group_id = g.id) AS member_count
+      FROM groups g WHERE g.id = ? AND g.subject_id = ?`).get(groupId, subjectId) ?? null
   }
 
   createGroup({ subjectId = 'default', name, sortOrder = 0, now = Date.now() } = {}) {
@@ -3255,24 +3319,205 @@ export class LifeStore {
     return { ok: true, created: true, group: this.db.prepare('SELECT * FROM groups WHERE id = ?').get(id) }
   }
 
-  addItemToGroup({ groupId, ownerKind = 'memory_entry', ownerId, now = Date.now() } = {}) {
+  addItemToGroup({ groupId, ownerKind = 'memory_entry', ownerId, subjectId = 'default', now = Date.now() } = {}) {
     if (!groupId || !ownerId) throw new ContextStoreError('CONTEXT_INVALID', 'groupId and ownerId are required')
+    if (!CONTEXT_OWNER_KIND_VALUES.includes(ownerKind)) {
+      throw new ContextStoreError('CONTEXT_INVALID', `ownerKind must be one of ${CONTEXT_OWNER_KIND_VALUES.join('/')}`)
+    }
+    const group = this.db.prepare('SELECT id FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
+    if (!group) throw new ContextStoreError('GROUP_NOT_FOUND', `group not found: ${groupId}`)
     this.db.prepare('INSERT OR IGNORE INTO item_groups (group_id, owner_kind, owner_id, created_at) VALUES (?, ?, ?, ?)')
       .run(groupId, ownerKind, ownerId, now)
     return true
   }
 
-  /** Delete one group + its membership rows; returns the removed members. */
-  deleteGroup(groupId, { subjectId = 'default', now = Date.now(), actor = 'owner' } = {}) {
-    return this.transaction(() => {
-      const group = this.db.prepare('SELECT * FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
-      if (!group) return { ok: false, removed: [] }
-      const members = this.db.prepare('SELECT owner_kind, owner_id FROM item_groups WHERE group_id = ?').all(groupId)
-      this.db.prepare('DELETE FROM item_groups WHERE group_id = ?').run(groupId)
-      this.db.prepare('DELETE FROM groups WHERE id = ?').run(groupId)
-      try { this.recordAudit(subjectId, 'context_group_deleted', { group_id: groupId, members: members.length, actor, at: now }) } catch {}
-      return { ok: true, removed: members }
+  /** Remove one membership row (group stays). Returns true when one row was removed. */
+  removeItemFromGroup({ groupId, ownerKind = 'memory_entry', ownerId, subjectId = 'default' } = {}) {
+    if (!groupId || !ownerId) throw new ContextStoreError('CONTEXT_INVALID', 'groupId and ownerId are required')
+    if (!CONTEXT_OWNER_KIND_VALUES.includes(ownerKind)) {
+      throw new ContextStoreError('CONTEXT_INVALID', `ownerKind must be one of ${CONTEXT_OWNER_KIND_VALUES.join('/')}`)
+    }
+    const group = this.db.prepare('SELECT id FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
+    if (!group) throw new ContextStoreError('GROUP_NOT_FOUND', `group not found: ${groupId}`)
+    return this.db.prepare('DELETE FROM item_groups WHERE group_id = ? AND owner_kind = ? AND owner_id = ?')
+      .run(groupId, ownerKind, ownerId).changes > 0
+  }
+
+  /**
+   * Members of one group with liveness (display/export/delete only; never a
+   * recall filter). `ownerKind` narrows to one kind; `live` is 1 for a row
+   * that still exists and is not tombstoned.
+   */
+  listGroupMembers(groupId, subjectId = 'default', { ownerKind = null } = {}) {
+    const group = this.db.prepare('SELECT id FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
+    if (!group) return []
+    const rows = ownerKind
+      ? this.db.prepare(`SELECT owner_kind, owner_id, created_at FROM item_groups
+          WHERE group_id = ? AND owner_kind = ? ORDER BY created_at, owner_kind, owner_id`).all(groupId, ownerKind)
+      : this.db.prepare(`SELECT owner_kind, owner_id, created_at FROM item_groups
+          WHERE group_id = ? ORDER BY created_at, owner_kind, owner_id`).all(groupId)
+    return rows.map((row) => ({ ...row, live: this._groupMemberLive(row.owner_kind, row.owner_id, subjectId) }))
+  }
+
+  _groupMemberLive(ownerKind, ownerId, subjectId) {
+    if (ownerKind === 'memory_entry') {
+      const row = this.db.prepare('SELECT status FROM memory_entries WHERE id = ? AND subject_id = ?').get(ownerId, subjectId)
+      return Boolean(row) && row.status !== 'tombstoned'
+    }
+    if (ownerKind === 'episode') {
+      const row = this.db.prepare('SELECT deleted FROM episodes WHERE id = ? AND subject_id = ?').get(ownerId, subjectId)
+      return Boolean(row) && Number(row.deleted) !== 1
+    }
+    if (ownerKind === 'entity') {
+      return Boolean(this.db.prepare('SELECT id FROM entities WHERE id = ? AND subject_id = ?').get(ownerId, subjectId))
+    }
+    return false
+  }
+
+  /** Group names for listed owners (list display only; never recall). */
+  listEntryGroups(subjectId, entryIds = [], ownerKind = 'memory_entry') {
+    const ids = [...new Set((Array.isArray(entryIds) ? entryIds : []).filter((id) => typeof id === 'string' && id.length > 0))]
+    const map = new Map()
+    if (ids.length === 0) return map
+    const rows = this.db.prepare(`SELECT ig.owner_id AS owner_id, g.id AS id, g.name AS name
+      FROM item_groups ig JOIN groups g ON g.id = ig.group_id
+      WHERE g.subject_id = ? AND ig.owner_kind = ? AND ig.owner_id IN (${ids.map(() => '?').join(',')})
+      ORDER BY g.sort_order, g.created_at, g.id`).all(subjectId, ownerKind, ...ids)
+    for (const row of rows) {
+      if (!map.has(row.owner_id)) map.set(row.owner_id, [])
+      map.get(row.owner_id).push({ id: row.id, name: row.name })
+    }
+    return map
+  }
+
+  /**
+   * FR-46: delete one group = C-08 authorization + one tombstoned delete per
+   * member (the same paths as single deletes; receipt counts every member),
+   * then the membership rows and the group row. A refused authorization, a
+   * missing ledger or a failed member delete leaves the database untouched
+   * (member tombstones are append-only and stay: they can only prevent
+   * revival). Groups are never read by recall.
+   */
+  deleteGroup(groupId, {
+    subjectId = 'default', now = Date.now(), actor = 'owner', reason = 'group_delete',
+    authorization = null, ledger = null, lease = null,
+  } = {}) {
+    const authOptions = authorization && typeof authorization === 'object' && !Array.isArray(authorization)
+      ? authorization : {}
+    const dbPath = typeof authOptions.dbPath === 'string' && authOptions.dbPath.length > 0
+      ? authOptions.dbPath
+      : (typeof this.path === 'string' && this.path.length > 0 ? this.path : undefined)
+    // C-08 first: a refused authorization throws before any read/write.
+    const auth = assertDeleteAuthorization({ ...authOptions, subjectId, dbPath, now: () => now })
+    const authSummary = {
+      ref: auth.ref ?? null, sessionRef: auth.sessionRef ?? null, epoch: auth.epoch ?? null, verified: auth.verified === true,
+    }
+    const group = this.db.prepare('SELECT * FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
+    if (!group) return { ok: false, reason: 'unknown_group', removed: [], counts: {}, authorization: authSummary }
+    const members = this.db.prepare(`SELECT owner_kind, owner_id FROM item_groups WHERE group_id = ?
+      ORDER BY created_at, owner_kind, owner_id`).all(groupId)
+
+    // Liveness + ledger targets are read before the ledger is opened: an empty
+    // (or fully stale) group needs no tombstone at all.
+    const plan = members.map((member) => {
+      const ownerKind = member.owner_kind
+      const ownerId = member.owner_id
+      const live = this._groupMemberLive(ownerKind, ownerId, subjectId)
+      let targets = []
+      if (ownerKind === 'memory_entry') targets = [ownerId]
+      else if (ownerKind === 'episode') targets = [ownerId, `episode:${ownerId}`]
+      else if (ownerKind === 'entity') targets = [ownerId, `entity:${ownerId}`]
+      return { owner_kind: ownerKind, owner_id: ownerId, live, targets }
     })
+    let ledgerInstance = null
+    let ownedLedger = false
+    if (ledger && typeof ledger.append === 'function') ledgerInstance = ledger
+    else if (ledger && typeof ledger.ledgerPath === 'string' && ledger.ledgerPath.length > 0) {
+      ledgerInstance = new Ledger(ledger.ledgerPath, ledger.hwmPath ?? `${ledger.ledgerPath}.hwm`)
+      ownedLedger = true
+    } else {
+      throw Object.assign(new Error('group delete requires a deletion ledger (tombstone first)'), {
+        code: 'GROUP_DELETE_LEDGER_REQUIRED',
+      })
+    }
+    try {
+      const tombstoneExtras = auth.ref ? {
+        authorization_ref: auth.ref, authorization_session_ref: auth.sessionRef,
+        authorization_epoch: auth.epoch, authorization_source: auth.source,
+      } : {}
+      // The group row's own tombstone comes first: an old export must not
+      // bring the group (or its membership rows) back either.
+      const groupTombstoneSeq = ledgerInstance.append(JSON.stringify({
+        kind: 'tombstone', scope: 'group_delete', target_ref: groupId,
+        group_id: groupId, group_name: group.name, subject_id: subjectId,
+        targets: [groupId], at: now, authority: 'owner', ...tombstoneExtras,
+      }))
+      // Per-member tombstone events (memory entries/episodes) are appended
+      // before the delete transaction, so an old export can never revive a
+      // member. Entities go through graph.deleteEntity, which writes its own
+      // `entity_delete` tombstone and removes dependent rows.
+      for (const item of plan) {
+        if (!item.live || item.owner_kind === 'entity') continue
+        const event = {
+          kind: 'tombstone', scope: 'group_member_delete', target_ref: `${item.owner_kind}:${item.owner_id}`,
+          group_id: groupId, group_name: group.name, subject_id: subjectId,
+          targets: [...new Set(item.targets)], at: now, authority: 'owner',
+          ...tombstoneExtras,
+        }
+        item.tombstoneSeq = ledgerInstance.append(JSON.stringify(event))
+      }
+      const result = this.transaction(() => {
+        const counts = { memory_entries: 0, episodes: 0, entities: 0, not_found: 0 }
+        const items = []
+        for (const item of plan) {
+          if (!item.live) {
+            counts.not_found += 1
+            items.push({ owner_kind: item.owner_kind, owner_id: item.owner_id, deleted: false, reason: 'not_found', tombstone_seq: null })
+            continue
+          }
+          if (item.owner_kind === 'memory_entry') {
+            const changed = this.softDeleteMemoryEntry(item.owner_id, { reason, now })
+            counts.memory_entries += changed ? 1 : 0
+            items.push({ owner_kind: 'memory_entry', owner_id: item.owner_id, deleted: changed === true, tombstone_seq: item.tombstoneSeq ?? null })
+          } else if (item.owner_kind === 'episode') {
+            const changed = this.deleteEpisode(item.owner_id)
+            counts.episodes += changed ? 1 : 0
+            items.push({ owner_kind: 'episode', owner_id: item.owner_id, deleted: changed === true, tombstone_seq: item.tombstoneSeq ?? null })
+          } else if (item.owner_kind === 'entity') {
+            const out = graph.deleteEntity(this, item.owner_id, {
+              subjectId, actor, now, authorization: { ...authOptions, dbPath }, ledger: ledgerInstance,
+            })
+            const deleted = out?.ok === true && Number(out?.deleted?.entities) > 0
+            counts.entities += deleted ? 1 : 0
+            items.push({ owner_kind: 'entity', owner_id: item.owner_id, deleted, tombstone_seq: out?.tombstoneSeq ?? null })
+          } else {
+            counts.not_found += 1
+            items.push({ owner_kind: item.owner_kind, owner_id: item.owner_id, deleted: false, reason: 'unsupported_kind', tombstone_seq: null })
+          }
+        }
+        const membershipRows = this.db.prepare('DELETE FROM item_groups WHERE group_id = ?').run(groupId).changes
+        const groupRows = this.db.prepare('DELETE FROM groups WHERE id = ? AND subject_id = ?').run(groupId, subjectId).changes
+        this.recordAudit(subjectId, 'context_group_deleted', {
+          group_id: groupId, name: group.name, actor, at: now, reason,
+          members: members.length, deleted: counts, receipt: items,
+          membership_rows: membershipRows, group_rows: groupRows,
+          authorization_ref: auth.ref ?? null,
+        })
+        return { counts, items, membershipRows, groupRows }
+      })
+      return {
+        ok: true, group: { id: group.id, name: group.name }, removed: members,
+        counts: result.counts, items: result.items,
+        membershipRows: result.membershipRows, groupRows: result.groupRows,
+        tombstoneSeqs: [
+          groupTombstoneSeq,
+          ...plan.filter((item) => item.tombstoneSeq !== undefined && item.tombstoneSeq !== null).map((item) => item.tombstoneSeq),
+        ],
+        authorization: authSummary,
+      }
+    } finally {
+      if (ownedLedger) { try { ledgerInstance.close() } catch {} }
+    }
   }
 
   /* ---- recall guards (C-22): the only hard boundary ---------------------- */

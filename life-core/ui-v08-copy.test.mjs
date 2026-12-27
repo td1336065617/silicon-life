@@ -13,6 +13,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { MESSAGES } from './i18n.mjs'
 
 const uiSource = readFileSync(new URL('./ui.mjs', import.meta.url), 'utf8')
 const clientSource = readFileSync(new URL('../dsh-life-bundle/client.js', import.meta.url), 'utf8')
@@ -28,7 +29,10 @@ const scriptEnd = uiSource.indexOf('</script>', scriptStart)
 assert.ok(bodyStart > 0 && scriptStart > bodyStart && scriptEnd > scriptStart, 'page body + script must exist')
 const newHtml = uiSource.slice(bodyStart, scriptStart)
 const newJs = uiSource.slice(scriptStart, scriptEnd)
-const pageSource = `${newHtml}\n${newJs}`
+// FR-50: visible copy now lives in the zh dictionary and is rendered through
+// tr()/T(); include every zh interface value so the copy gates still scan the
+// exact text a zh page shows (dictionary values are part of the page contract).
+const pageSource = `${newHtml}\n${newJs}\n${Object.values(MESSAGES.zh).join('\n')}`
 
 test('3210 visible HTML + page JS have no banned words / internal ids', () => {
   for (const word of BANNED_ZH) assert.equal(pageSource.includes(word), false, `page must not contain ${word}`)
@@ -51,7 +55,7 @@ test('3210 page carries the required human phrases', () => {
     '试运行不会改动任何数据。', '这里还没有长期记忆；候选审核通过后会出现在这里。',
     '先挑 10 条高可信候选看看', '还没有日记或反思。', '还没有整理记录。今晚安静时会第一次整理。',
     '恢复原值', '查看详情', '以前记作：', '前值已随来源删除', '没有待判候选。',
-  ]) assert.ok(uiSource.includes(text), `3210 must include: ${text}`)
+  ]) assert.ok(pageSource.includes(text), `3210 must include: ${text}`)
   assert.ok(uiSource.includes('id="healthStrip"'))
   assert.ok(uiSource.includes('id="entryCards"'))
   assert.ok(uiSource.includes('id="timelineGrouped"'))

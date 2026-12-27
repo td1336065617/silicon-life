@@ -26,6 +26,24 @@ const UI_SOURCE = readFileSync(new URL('./ui.mjs', import.meta.url), 'utf8')
 const UI_BASE = 'http://127.0.0.1:3210'
 const UI_TOKEN = 'ui-scroll-edit-test-token-2026'
 
+/** Embedded life dictionary of the DSH panel (FR-50 batch 2: copy lives there). */
+function clientZh() {
+  const marker = 'const LIFE_MESSAGES = '
+  const start = CLIENT_SOURCE.indexOf(marker)
+  const end = CLIENT_SOURCE.indexOf(';\n    // Bound by apply', start)
+  assert.ok(start >= 0 && end > start, 'client.js must embed LIFE_MESSAGES')
+  return vm.runInNewContext('(' + CLIENT_SOURCE.slice(start + marker.length, end) + ')', {}).zh
+}
+
+/** The zh copy exists in the dictionary AND is rendered through its tr() key. */
+function usesCopy(zh) {
+  const dict = clientZh()
+  const key = Object.keys(dict).find((k) => dict[k] === zh)
+  assert.ok(key, 'client.js life dictionary must carry the zh copy: ' + zh)
+  assert.ok(CLIENT_SOURCE.includes("tr('" + key + "')"), `client.js must render ${zh} through tr('${key}')`)
+  return key
+}
+
 function textOf(node) {
   if (node === null || node === undefined || typeof node === 'boolean') return ''
   if (typeof node === 'string' || typeof node === 'number') return String(node)
@@ -138,9 +156,6 @@ test('client.js: memory edit is an inline editor (textarea + 保存/取消), san
   for (const token of [
     "'data-dsh-part': 'memory-editor'",
     "h('textarea'",
-    "'编辑记忆内容'",
-    "'保存中…' : '保存'",
-    "'取消'",
     'theme.textarea',
     'theme.editor',
     'theme.editorError',
@@ -152,11 +167,18 @@ test('client.js: memory edit is an inline editor (textarea + 保存/取消), san
   ]) {
     assert.ok(CLIENT_SOURCE.includes(token), `client.js must contain ${token}`)
   }
+  // Editor copy lives in the life dictionary and switches through tr(): the
+  // save label flips between 保存中… and 保存, and the field labels are keyed.
+  for (const copy of ['编辑记忆内容', '编辑这条记忆的内容', '保存中…', '保存', '取消', '确认删除？']) usesCopy(copy)
+  assert.match(CLIENT_SOURCE, /editSaving \? tr\('ui\.163'\) : tr\('common\.save'\)/)
+  assert.match(CLIENT_SOURCE, /'aria-label': tr\('ui\.161'\), placeholder: tr\('ui\.162'\)/)
   assert.match(CLIENT_SOURCE, /api\(token, '\/api\/memory\/update', 'POST', \{ id, content: next, reason: 'ui-edit' \}\)/)
   assert.match(CLIENT_SOURCE, /setEditingId\(null\)/)
   // Sandbox: inline input + add button, posting the same payload as before.
-  assert.ok(CLIENT_SOURCE.includes("'aria-label': '新沙箱注记'"))
-  assert.ok(CLIENT_SOURCE.includes("placeholder: '新沙箱注记（临时想法/草稿）'"))
+  usesCopy('新沙箱注记')
+  usesCopy('新沙箱注记（临时想法/草稿）')
+  assert.match(CLIENT_SOURCE, /'aria-label': tr\('ui\.245'\), placeholder: tr\('ui\.246'\)/)
+  assert.match(CLIENT_SOURCE, /noteSaving \? tr\('ui\.247'\) : tr\('ui\.248'\)/)
   assert.match(CLIENT_SOURCE, /api\(token, '\/api\/sandbox\/add', 'POST', \{ kind: 'note', content \}\)/)
 })
 
@@ -510,7 +532,7 @@ test('ui.mjs: served page keeps the inline editor / two-step delete hooks and co
   assert.ok(html.includes('function openMemoryEditor(card, id, current)'))
   assert.ok(html.includes("document.createElement('textarea')"))
   assert.ok(html.includes('aria-label'))
-  assert.ok(html.includes("'编辑记忆内容'"))
+  assert.ok(html.includes("T('ui.742')") && html.includes('编辑记忆内容'), 'inline memory editor label must be i18n-backed')
   assert.ok(html.includes("call('/api/memory/update', 'POST', { id: id, content: next, reason: 'ui-edit' })"))
   assert.ok(html.includes('function deleteMemory(id, card, button)'))
   assert.ok(html.includes('确认删除'))

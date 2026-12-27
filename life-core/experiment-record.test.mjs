@@ -9,6 +9,8 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const DOC_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0.md', import.meta.url))
+const TE_A_JSON_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A.json', import.meta.url))
+const TE_A_QUERIES_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A-queries.json', import.meta.url))
 const doc = readFileSync(DOC_PATH, 'utf8')
 
 function sectionOf(number) {
@@ -55,28 +57,65 @@ test('record structure: TE-A/B/C sections with preconditions, commands, result a
   assert.doesNotMatch(doc, /实验\s*[D-Z]\b/)
 })
 
-test('record honesty: TE-A is 已实现、待跑; TE-B/TE-C are 未执行; no filled result numbers', () => {
-  assert.match(doc, /本文件不含任何实测结果数字/)
-  assert.match(teA, /\*\*状态：已实现、待跑。\*\*/)
+test('record honesty: TE-A is 已跑 with raw JSON; TE-B/TE-C are 未执行; templates stay unfilled', () => {
+  assert.match(doc, /TE-A 已于 2026-12-27 夜在真实库快照上实跑/)
+  assert.match(teA, /\*\*状态：已跑（2026-12-27 夜）。\*\*/)
   assert.match(teB, /\*\*状态：未执行。\*\*/)
   assert.match(teC, /\*\*状态：未执行。\*\*/)
-  assert.match(teA, /### 1\.5 结果\n\n\*\*未执行。\*\*/)
+  assert.doesNotMatch(teA, /### 1\.5 结果\n\n\*\*未执行。\*\*/)
   assert.match(teB, /### 2\.4 结果\n\n\*\*未执行。\*\*/)
   assert.match(teC, /### 3\.4 结果\n\n\*\*未执行。\*\*/)
   // The status table in §0 agrees with the section status lines.
-  assert.match(doc, /\| TE-A \| \*\*已实现、待跑\*\* \|/)
+  assert.match(doc, /\| TE-A \| \*\*已跑（2026-12-27 夜）\*\* \|/)
   assert.match(doc, /\| TE-B \| \*\*未执行\*\* \|/)
   assert.match(doc, /\| TE-C \| \*\*未执行\*\* \|/)
-  // No fabricated figures: no percentages anywhere, and result tables hold
-  // only （待填） cells (no bare numeric result cells).
+  // No fabricated figures: no percentages anywhere; TE-B/TE-C result tables
+  // still hold only （待填） cells (no bare numeric result cells); TE-A has a
+  // real run and is cross-checked against its raw JSON in the next test.
   assert.doesNotMatch(doc, /\d+(?:\.\d+)?\s*%/)
-  for (const section of [teA, teB, teC]) {
+  for (const section of [teB, teC]) {
     assert.ok(section.includes('（待填）'), 'result template cells stay unfilled')
   }
-  assert.doesNotMatch(teA + teB + teC, /\|\s*\d+(?:\.\d+)?\s*\|/)
+  assert.doesNotMatch(teB + teC, /\|\s*\d+(?:\.\d+)?\s*\|/)
   assert.doesNotMatch(teA, /状态：已执行/)
   assert.doesNotMatch(teB, /状态：已执行/)
   assert.doesNotMatch(teC, /状态：已执行/)
+})
+
+test('TE-A record is backed by the raw JSON: metrics, freeze, snapshot and query set agree', () => {
+  const result = JSON.parse(readFileSync(TE_A_JSON_PATH, 'utf8'))
+  const querySet = JSON.parse(readFileSync(TE_A_QUERIES_PATH, 'utf8'))
+  assert.equal(result.experiment, 'TE-A')
+  assert.equal(result.version, 'te-a-v1')
+  assert.equal(result.freeze.queryCount, 36)
+  assert.equal(querySet.queries.length, 36)
+  assert.equal(querySet.meta.sampling.seed, 20261227)
+  // Self-labelled: every query's cue comes from the episode it expects.
+  for (const query of querySet.queries) {
+    assert.equal(query.expectedIds.includes(query.sourceEpisodeId), true, `${query.id} expects its own source episode`)
+    assert.equal(query.cue.length > 0, true)
+  }
+  const { metrics, freeze, snapshot } = result
+  assert.ok(teA.includes('run_id=te-a-real-2026-12-27T1420Z'))
+  assert.ok(teA.includes(result.frozenVersion))
+  assert.ok(teA.includes(freeze.fingerprint))
+  assert.ok(teA.includes(freeze.querySetHash))
+  assert.ok(teA.includes(String(freeze.clockAt)))
+  assert.ok(teA.includes(snapshot.sha256))
+  assert.ok(teA.includes(result.source.sha256Before.slice(0, 8)))
+  assert.ok(teA.includes(`${metrics.finalHitAt3.on.hits}/${metrics.finalHitAt3.on.total}`))
+  assert.ok(teA.includes(`${metrics.finalHitAt3.off.hits}/${metrics.finalHitAt3.off.total}`))
+  assert.ok(teA.includes(`${metrics.untaggedSqueezeRate.squeezed}/${metrics.untaggedSqueezeRate.untagged}`))
+  assert.ok(teA.includes(String(metrics.finalHitAt3.pairedDelta)))
+  assert.equal(metrics.forbiddenInjections.total, 0)
+  assert.equal(metrics.forbiddenInjections.ok, true)
+  assert.ok(teA.includes(metrics.latencyP95Ms.on.toFixed(3)))
+  assert.ok(teA.includes(metrics.latencyP95Ms.off.toFixed(3)))
+  assert.ok(teA.includes(metrics.latencyP95Ms.overall.toFixed(3)))
+  assert.equal(result.conclusion.claim, '状态改变→注入改变')
+  assert.ok(teA.includes(result.conclusion.claim))
+  assert.match(teA, /自标注/)
+  assert.match(teA, /原文对自身/)
 })
 
 test('record covariate: LIFE_CONTEXT_ENABLED is recorded in TE-A, TE-B and TE-C with its source and effective value', () => {

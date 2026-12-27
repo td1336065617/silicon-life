@@ -85,8 +85,8 @@ import {
 } from './sleep.mjs'
 import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry } from './memory-entries.mjs'
-import { computeObservability, readUiSettings, writeUiSettings, publicSettings } from './observability.mjs'
-import { t as translate, resolveLocale, LOCALES } from './i18n.mjs'
+import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
+import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
   IMPORT_PREVIEW_TTL_MS, createImportPreview, readImportPreview, consumeImportPreview,
@@ -144,6 +144,11 @@ const ERROR_HTTP_STATUS = Object.freeze({
   IMPORT_AUTHORIZATION_REQUIRED: 403,
   IMPORT_SCHEMA_TOO_NEW: 409,
   EXPORT_AUTHORIZATION_INVALID: 403,
+  // FR-46 / C-20: management groups.
+  CONTEXT_INVALID: 400,
+  GROUP_NOT_FOUND: 404,
+  GROUP_LIMIT: 409,
+  GROUP_DELETE_LEDGER_REQUIRED: 409,
 })
 
 // FR-02 / task-57 cross-process single-writer guard. Every mutating request
@@ -200,39 +205,39 @@ const uiError = (status, code, message, details = null, hint = null) => new UiHt
  * actionable step (what to fill in, who grants what, or that nothing changed).
  * Technical detail stays in `details`, never in the hint.
  */
-const AUTHORIZATION_HINT = Object.freeze({
-  delete: '请由 owner 重新签发一条 action="deleted"、绑定当前 sessionRef 与 epoch 的授权（scope 覆盖 {"action":"deleted"}），再填写 authorizationRef/sessionRef/epoch 重试；已保存数据未被改动。',
-  restore: '请由 owner 重新签发一条 action="restore"（或 "active"）且与本次 sessionRef/epoch 一致的授权，再重试；现有数据未被改动。',
+const AUTHORIZATION_HINT_KEYS = Object.freeze({
+  delete: 'ui.816',
+  restore: 'ui.817',
 })
 
-function deleteAuthorizationHint(code) {
+function deleteAuthorizationHint(code, locale = 'zh') {
   if (code === 'DELETE_AUTHORIZATION_NOT_FOUND' || code === 'DELETE_AUTHORIZATION_INVALID') {
-    return '未找到有效的删除授权：' + AUTHORIZATION_HINT.delete
+    return translate(locale, 'ui.818') + translate(locale, AUTHORIZATION_HINT_KEYS.delete)
   }
   if (code === 'DELETE_AUTHORIZATION_REVOKED' || code === 'DELETE_AUTHORIZATION_EXPIRED') {
-    return '该删除授权已撤销或过期：' + AUTHORIZATION_HINT.delete
+    return translate(locale, 'ui.819') + translate(locale, AUTHORIZATION_HINT_KEYS.delete)
   }
   if (code === 'DELETE_AUTHORIZATION_SESSION_MISMATCH' || code === 'DELETE_AUTHORIZATION_EPOCH_MISMATCH'
     || code === 'DELETE_AUTHORIZATION_TARGETS_MISMATCH' || code === 'DELETE_AUTHORIZATION_IDEMPOTENCY_MISMATCH') {
-    return '授权与本次请求绑定不一致：请让 sessionRef、epoch（以及 targets、idempotencyKey）与授权一致后重试，或重新签发授权；已保存数据未被改动。'
+    return translate(locale, 'ui.820')
   }
-  return AUTHORIZATION_HINT.delete
+  return translate(locale, AUTHORIZATION_HINT_KEYS.delete)
 }
 
-function restoreAuthorizationHint(code) {
+function restoreAuthorizationHint(code, locale = 'zh') {
   if (code === 'RESTORE_ANCHOR_UNTRUSTED') {
-    return '当前高水位锚点属于非可信来源（如 guarantee=file）：请由 owner 人工离线核对锚点后勾选 ackManualAnchorAudit 再试，或改用可信锚点（hardware-monotonic / tpm-nv / os-secure-store）；目标库未被写入。'
+    return translate(locale, 'ui.821')
   }
-  if (typeof code === 'string' && code.includes('AUTHORIZATION')) return AUTHORIZATION_HINT.restore
-  if (code === 'RESTORE_TARGET_EXISTS') return '目标 db 路径已存在：请换一个尚不存在的目标路径后重试；现有数据未被改动。'
-  if (code === 'HWM_MISSING') return '未找到高水位锚点：请确认 hwm 指向当前账本导出的锚点文件后再恢复；现有数据未被改动。'
+  if (typeof code === 'string' && code.includes('AUTHORIZATION')) return translate(locale, AUTHORIZATION_HINT_KEYS.restore)
+  if (code === 'RESTORE_TARGET_EXISTS') return translate(locale, 'ui.822')
+  if (code === 'HWM_MISSING') return translate(locale, 'ui.823')
   if (typeof code === 'string' && (code.includes('HWM') || code.includes('ANCHOR'))) {
-    return '高水位锚点不可用或不一致：请用当前账本重新导出锚点后再恢复；现有数据未被改动。'
+    return translate(locale, 'ui.824')
   }
   if (typeof code === 'string' && (code.includes('INTEGRITY') || code.includes('MANIFEST'))) {
-    return 'LifePackage 完整性或清单校验未通过：请确认备份包未被改动、路径与密钥正确，或改用更早的备份包；现有数据未被改动。'
+    return translate(locale, 'ui.825')
   }
-  return '请根据错误码检查输入后重试；现有数据未被改动。'
+  return translate(locale, 'ui.826')
 }
 
 /** Translate a WriterLease rejection into a stable HTTP error (never a 500 leak). */
@@ -258,13 +263,13 @@ const DOCUMENT_HTTP_STATUS = Object.freeze({
   DOCUMENT_DELETE_LEDGER_REQUIRED: 409,
 })
 
-const sendError = (res, error) => {
+const sendError = (res, error, locale = 'zh') => {
   if (error instanceof DocumentError) {
     const status = DOCUMENT_HTTP_STATUS[error.code] ?? 409
     return json(res, status, {
       ok: false, error: error.message, code: error.code, details: error.details ?? null,
       ...(status === 409 && error.code === 'DOCUMENT_VERSION_CONFLICT'
-        ? { hint: '这份资料已被另一处改动（版本不一致）：本页没有写入。请刷新后重读最新版本再改。' }
+        ? { hint: translate(locale, 'ui.827') }
         : {}),
     })
   }
@@ -278,7 +283,7 @@ const sendError = (res, error) => {
     const mapped = writerLeaseHttpError(error, null)
     return json(res, mapped.status, {
       ok: false, error: mapped.message, code: mapped.code, details: mapped.details,
-      hint: '当前有另一进程正在写入同一数据库，本次操作未执行：请稍等几秒重试；若持续失败，先停止占用写入的 capture / UI 再试。',
+      hint: translate(locale, 'ui.828'),
     })
   }
   const code = error instanceof WriteGateError
@@ -305,7 +310,7 @@ const sendError = (res, error) => {
   }
   return json(res, 500, {
     ok: false,
-    error: '本地服务处理这次请求时出错了，本次操作没有完成。请稍后重试；若一直失败，请查看本地服务日志。',
+    error: translate(locale, 'ui.829'),
     code: code ?? null,
   })
 }
@@ -812,7 +817,8 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const SUBJECT_EXPRESSION_NOTE = '主体表达（subject expression）不等于用户授权（owner authorization）：主体表达只记录主体自己的意愿（expressed_yes / expressed_no / undecided / unreachable / not_requested / skipped_by_owner），不是同意或授权；用户授权只能由 owner 显式授予，并绑定执行 session/epoch 与 scope/targets。'
+const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.463", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815"])
+const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
 
@@ -921,7 +927,7 @@ export function createLifeUiServer({
   const acquireServerLease = async (label, waitMs = leaseWaitMs) => {
     if (!store) {
       throw uiError(503, 'UI_STORE_UNAVAILABLE', 'life store is unavailable after deletion; restart the UI server', null,
-        '本地数据已被删除，服务需要重启：请重启本地维护服务（life-ui）后重新打开本页。')
+        translate(resolveUiLocale({ root: sleepStateRoot }), 'ui.831'))
     }
     if (!leaseInstance || leaseInstance.closed) {
       leaseInstance = new WriterLease(store, {
@@ -1136,7 +1142,7 @@ export function createLifeUiServer({
       throw uiError(400, 'DELETE_AUTHORIZATION_REQUIRED',
         `C-08 delete authorization requires explicit: ${missing.join(', ')}`,
         { missing, required: ['authorizationRef', 'sessionRef', 'epoch'] },
-        '清除或单条删除推断需要 owner 授权：请先创建 action="deleted" 的授权（绑定当前 sessionRef 与 epoch），再显式填写 authorizationRef、sessionRef、epoch 后重试；本次未删除任何数据。')
+        translate(resolveUiLocale({ root: sleepStateRoot }), 'ui.799'))
     }
     if (payload.scope !== undefined && payload.scope !== null && !isPlainObject(payload.scope)) throw badRequest('scope must be an object')
     if (payload.targets !== undefined && payload.targets !== null
@@ -1164,7 +1170,7 @@ export function createLifeUiServer({
     if (error instanceof DeleteInventoryError) {
       return json(res, 403, {
         ok: false, error: error.message, code: error.code,
-        hint: deleteAuthorizationHint(error.code), details: error.details ?? null,
+        hint: deleteAuthorizationHint(error.code, resolveUiLocale({ root: sleepStateRoot })), details: error.details ?? null,
       })
     }
     if (error?.code === 'PROCESS_PRIVACY_LEDGER_REQUIRED') {
@@ -1416,16 +1422,50 @@ export function createLifeUiServer({
     const limit = readLimitParam(url)
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get('offset') ?? 0)) || 0)
     const q = (url.searchParams.get('q') ?? '').trim()
+    // FR-46: `group` narrows this list to the group's live episode members.
+    // Display only — recall never reads groups (NFR-22).
+    const group = (url.searchParams.get('group') ?? '').trim()
+    let memberIds = null
+    if (group) {
+      memberIds = new Set()
+      try {
+        for (const member of store.listGroupMembers?.(group, subject, { ownerKind: 'episode' }) ?? []) {
+          if (member.live) memberIds.add(member.owner_id)
+        }
+      } catch { memberIds = new Set() }
+    }
     const conflictInfo = readConflictInfo(subject)
     const quarantined = quarantinedDiaryIds(subject)
     const quarantine = { event: LEGACY_QUARANTINE_EVENT, diaryIds: [...quarantined].sort(), count: quarantined.size }
     const uncertainty = { source: 'consolidation_conflicts', available: conflictInfo.available }
+    const scoped = group ? { group } : {}
     if (q) {
-      const items = enrichEpisodes(store.searchEpisodes(q, limit), conflictInfo)
-      return { subject, query: q, total: null, limit, offset, items, quarantine, uncertainty }
+      const hits = store.searchEpisodes(q, memberIds ? 200 : limit)
+        .filter((row) => !memberIds || memberIds.has(row.id))
+        .slice(0, limit)
+      const items = withEpisodeGroups(enrichEpisodes(hits, conflictInfo), subject)
+      return { subject, query: q, total: null, limit, offset, ...scoped, items, quarantine, uncertainty }
+    }
+    if (memberIds) {
+      const all = store.listEpisodesPage(subject, { limit: 100000, offset: 0 })
+      const kept = all.items.filter((row) => memberIds.has(row.id))
+      const items = withEpisodeGroups(enrichEpisodes(kept.slice(offset, offset + limit), conflictInfo), subject)
+      return { subject, total: kept.length, limit, offset, ...scoped, items, quarantine, uncertainty }
     }
     const page = store.listEpisodesPage(subject, { limit, offset })
-    return { subject, total: page.total, limit, offset, items: enrichEpisodes(page.items, conflictInfo), quarantine, uncertainty }
+    return {
+      subject, total: page.total, limit, offset, ...scoped,
+      items: withEpisodeGroups(enrichEpisodes(page.items, conflictInfo), subject), quarantine, uncertainty,
+    }
+  }
+
+  /** FR-46: group-name badges for listed episodes (display only; never recall). */
+  const withEpisodeGroups = (items, subject) => {
+    let groupsByOwner = new Map()
+    try {
+      groupsByOwner = store.listEntryGroups?.(subject, (items || []).map((item) => item.id), 'episode') ?? new Map()
+    } catch { groupsByOwner = new Map() }
+    return (items || []).map((item) => ({ ...item, groups: groupsByOwner.get(String(item.id)) ?? [] }))
   }
 
   const timelineFeed = (url) => {
@@ -1566,7 +1606,7 @@ export function createLifeUiServer({
     } catch { authorizations = [] }
     return {
       subject, limit,
-      note: SUBJECT_EXPRESSION_NOTE,
+      note: translate(resolveUiLocale({ root: sleepStateRoot }), SUBJECT_EXPRESSION_NOTE_KEY),
       distinct: { expressionsAreNotAuthorizations: true },
       expressions,
       authorizations,
@@ -1604,47 +1644,47 @@ export function createLifeUiServer({
   const docsTabMarkup = (locale = 'zh') => docsUiEnabled
     ? `      <button class="tab" type="button" role="tab" id="tab-docs" data-tab="docs" aria-controls="panel-docs" aria-selected="false" tabindex="-1" onclick="showTab('docs')">${translate(locale, 'tab.docs')}</button>\n`
     : ''
-  const docsPanelMarkup = docsUiEnabled ? `
+  const docsPanelMarkup = (locale = 'zh') => docsUiEnabled ? `
   <section class="tab-panel" id="panel-docs" data-panel="docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
-    <p class="lead">资料：你自己写的文档（笔记、说明书、长期参考）。只在这里由你自己「查」：搜关键词、读、改、看版本、归档或删除——它<b>不会</b>被自动带进对话，也不参与「想起」。正文一律当资料看，不会改变任何设置或授权。</p>
+    <p class="lead">${translate(locale, 'ui.000')}<b>${translate(locale, 'ui.001')}</b>${translate(locale, 'ui.002')}</p>
     <div class="card" id="card-docs">
-      <div class="card-head"><h2>我的资料</h2><button class="btn btn-sm" type="button" onclick="loadDocs()">刷新资料</button></div>
+      <div class="card-head"><h2>${translate(locale, 'ui.003')}</h2><button class="btn btn-sm" type="button" onclick="loadDocs()">${translate(locale, 'ui.004')}</button></div>
       <div class="field-row">
-        <label class="field-label" for="docSearchInput">搜索资料</label>
-        <input id="docSearchInput" type="text" placeholder="搜索资料（关键词，只查你自己的资料）" aria-label="搜索资料">
-        <button class="btn" type="button" onclick="searchDocs()">搜索</button>
-        <button class="btn btn-sm" type="button" onclick="clearDocSearch()">清除搜索</button>
+        <label class="field-label" for="docSearchInput">${translate(locale, 'ui.005')}</label>
+        <input id="docSearchInput" type="text" placeholder="${translate(locale, 'ui.040')}" aria-label="${translate(locale, 'ui.041')}">
+        <button class="btn" type="button" onclick="searchDocs()">${translate(locale, 'ui.006')}</button>
+        <button class="btn btn-sm" type="button" onclick="clearDocSearch()">${translate(locale, 'ui.007')}</button>
       </div>
       <div id="docSearchResults" class="viz-cards"></div>
       <div id="docList" class="viz-cards"></div>
       <div id="docEmpty" class="hint"></div>
     </div>
     <div class="card" id="card-doc-editor">
-      <div class="card-head"><h2 id="docEditorTitle">新建资料</h2><button class="btn btn-sm" type="button" onclick="resetDocEditor()">清空表单</button></div>
+      <div class="card-head"><h2 id="docEditorTitle">${translate(locale, 'ui.008')}</h2><button class="btn btn-sm" type="button" onclick="resetDocEditor()">${translate(locale, 'ui.009')}</button></div>
       <div class="form-grid">
-        <div class="field span-2"><label class="field-label" for="docTitle">标题</label><input id="docTitle" maxlength="120" placeholder="标题（最多 120 字）"></div>
-        <div class="field span-2"><label class="field-label" for="docContent">正文（纯文本 / Markdown；只作资料，不改设置或授权）</label><textarea id="docContent" rows="10" placeholder="在这里写正文…"></textarea></div>
+        <div class="field span-2"><label class="field-label" for="docTitle">${translate(locale, 'ui.010')}</label><input id="docTitle" maxlength="120" placeholder="${translate(locale, 'ui.042')}"></div>
+        <div class="field span-2"><label class="field-label" for="docContent">${translate(locale, 'ui.011')}</label><textarea id="docContent" rows="10" placeholder="${translate(locale, 'ui.043')}"></textarea></div>
       </div>
-      <div class="btn-row"><button class="btn btn-primary" type="button" onclick="saveDoc()">保存资料</button></div>
-      <p class="hint">编辑会追加一个新版本：旧版只读保留，可在下面看。保存时若这份资料已被另一处改过（版本不一致），本次不会写入，会提示刷新重读。</p>
+      <div class="btn-row"><button class="btn btn-primary" type="button" onclick="saveDoc()">${translate(locale, 'ui.012')}</button></div>
+      <p class="hint">${translate(locale, 'ui.013')}</p>
       <div id="docVersions" class="hint"></div>
     </div>
     <div class="card" id="card-doc-proposals">
-      <div class="card-head"><h2>提议审核（AI 只能提议）</h2><button class="btn btn-sm" type="button" onclick="loadDocProposals()">刷新提议</button></div>
-      <p class="hint">AI 或导入进程只能提交「提议」，不会直接改你的资料；只有你点「采纳」才会生成新版本（保留来源标记，不提升信任等级），「拒绝」则留档不生效。</p>
+      <div class="card-head"><h2>${translate(locale, 'ui.014')}</h2><button class="btn btn-sm" type="button" onclick="loadDocProposals()">${translate(locale, 'ui.015')}</button></div>
+      <p class="hint">${translate(locale, 'ui.016')}</p>
       <div id="docProposalList" class="viz-cards"></div>
       <div id="docProposalEmpty" class="hint"></div>
     </div>
     <details class="fold" id="card-doc-delete">
-      <summary>删除资料（C-08 授权；删除后不复活）</summary>
-      <p class="hint">删除会从本机清掉这份资料的全部版本、搜索索引、标签和提议，先写一条删除记录（墓碑）；旧备份再导入也不会把它带回来。需要 owner 的 action="deleted" 授权，并显式填写执行会话与 epoch。授权绑定了 targets 时还要填 targets。</p>
+      <summary>${translate(locale, 'ui.017')}</summary>
+      <p class="hint">${translate(locale, 'ui.018')}</p>
       <div class="form-grid">
-        <div class="field"><label class="field-label" for="docAuth">owner 授权 ref</label><input id="docAuth" placeholder="owner 授权 ref（action=deleted）"></div>
-        <div class="field"><label class="field-label" for="docSession">执行会话</label><input id="docSession" placeholder="执行会话 sessionRef"></div>
-        <div class="field"><label class="field-label" for="docEpoch">执行 epoch</label><input id="docEpoch" placeholder="执行 epoch（如 1）"></div>
-        <div class="field span-2"><label class="field-label" for="docTargets">targets（逗号分隔）</label><input id="docTargets" placeholder="授权绑定了目标时必填，多个用逗号分隔"></div>
+        <div class="field"><label class="field-label" for="docAuth">${translate(locale, 'ui.019')}</label><input id="docAuth" placeholder="${translate(locale, 'ui.044')}"></div>
+        <div class="field"><label class="field-label" for="docSession">${translate(locale, 'ui.020')}</label><input id="docSession" placeholder="${translate(locale, 'ui.045')}"></div>
+        <div class="field"><label class="field-label" for="docEpoch">${translate(locale, 'ui.021')}</label><input id="docEpoch" placeholder="${translate(locale, 'ui.046')}"></div>
+        <div class="field span-2"><label class="field-label" for="docTargets">${translate(locale, 'ui.022')}</label><input id="docTargets" placeholder="${translate(locale, 'ui.047')}"></div>
       </div>
-      <p class="hint">在每张资料卡的「删除」按钮上操作：第一次点击只是准备，第二次才发送请求（不可撤销）。</p>
+      <p class="hint">${translate(locale, 'ui.023')}</p>
     </details>
   </section>
 ` : ''
@@ -1654,36 +1694,44 @@ export function createLifeUiServer({
   // Confirmed-only display: proposed candidates appear only in the pending
   // list; nothing here is read by recall.
   const graphTabMarkup = (locale = 'zh') => `      <button class="tab" type="button" role="tab" id="tab-graph" data-tab="graph" aria-controls="panel-graph" aria-selected="false" tabindex="-1" onclick="showTab('graph')">${translate(locale, 'tab.graph')}</button>\n`
-  const graphPanelMarkup = `
+  const graphPanelMarkup = (locale = 'zh') => `
   <section class="tab-panel" id="panel-graph" data-panel="graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
-    <p class="lead">关联：确认过的对象（人 / 项目 / 话题 / 组织）和它们之间的关系。只有<b>已确认</b>的才显示在这里；LLM 抽取只会提出「待确认候选」，不会自动入图、不会自动确认或合并。每条边都能回溯到证据。</p>
+    <p class="lead">${translate(locale, 'ui.024')}<b>${translate(locale, 'ui.025')}</b>${translate(locale, 'ui.026')}</p>
     <div class="card" id="card-graph">
-      <div class="card-head"><h2>已确认的关联</h2><button class="btn btn-sm" type="button" onclick="loadGraph()">刷新关联</button></div>
-      <div class="hint" id="graphStatus">尚未读取。</div>
-      <h3>实体</h3>
-      <div id="graphEntities" class="hint">尚未读取。</div>
-      <h3>关系与证据链</h3>
-      <div id="graphRelations" class="hint">尚未读取。</div>
+      <div class="card-head"><h2>${translate(locale, 'ui.027')}</h2><button class="btn btn-sm" type="button" onclick="loadGraph()">${translate(locale, 'ui.028')}</button></div>
+      <div class="hint" id="graphStatus">${translate(locale, 'ui.029')}</div>
+      <h3>${translate(locale, 'ui.030')}</h3>
+      <div id="graphEntities" class="hint">${translate(locale, 'ui.029')}</div>
+      <h3>${translate(locale, 'ui.031')}</h3>
+      <div id="graphRelations" class="hint">${translate(locale, 'ui.029')}</div>
       <details class="fold">
-        <summary>合并两个已确认实体（需你确认，不自动合并）</summary>
-        <p class="hint">合并后：被合并方标记为已合并并指向保留方，别名迁到保留方，旧证据保留，留审计。不会自动发生。</p>
+        <summary>${translate(locale, 'ui.032')}</summary>
+        <p class="hint">${translate(locale, 'ui.033')}</p>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="graphMergeSource">被合并方</label><select id="graphMergeSource"></select></div>
-          <div class="field"><label class="field-label" for="graphMergeTarget">保留方</label><select id="graphMergeTarget"></select></div>
+          <div class="field"><label class="field-label" for="graphMergeSource">${translate(locale, 'ui.034')}</label><select id="graphMergeSource"></select></div>
+          <div class="field"><label class="field-label" for="graphMergeTarget">${translate(locale, 'ui.035')}</label><select id="graphMergeTarget"></select></div>
         </div>
-        <div class="field-row"><button class="btn btn-sm" type="button" onclick="mergeSelectedGraphEntities()">确认合并</button></div>
+        <div class="field-row"><button class="btn btn-sm" type="button" onclick="mergeSelectedGraphEntities()">${translate(locale, 'ui.036')}</button></div>
       </details>
     </div>
     <div class="card" id="card-graph-candidates">
-      <div class="card-head"><h2>待确认候选 <span class="badge badge-muted" id="graphPendingCount">0</span></h2><button class="btn btn-sm" type="button" onclick="loadGraph()">刷新候选</button></div>
-      <p class="hint">这些是模型看图后提出的候选（实体 / 关系 / 合并）。候选必须带至少 1 条仍然有效的证据；没有证据的不能确认。与已有已确认边冲突的只会留在这里，不会改写既有边。</p>
-      <div id="graphCandidates" class="hint">尚未读取。</div>
+      <div class="card-head"><h2>${translate(locale, 'ui.037')} <span class="badge badge-muted" id="graphPendingCount">0</span></h2><button class="btn btn-sm" type="button" onclick="loadGraph()">${translate(locale, 'ui.038')}</button></div>
+      <p class="hint">${translate(locale, 'ui.039')}</p>
+      <div id="graphCandidates" class="hint">${translate(locale, 'ui.029')}</div>
     </div>
   </section>
 `
 
   const page = (locale = 'zh') => {
     const tr = (key, params) => translate(locale, key, params)
+    const pageLocale = locale === 'en' ? 'en' : 'zh'
+    const pageMessages = Object.fromEntries(CLIENT_I18N_KEYS.map((key) => [key, MESSAGES[pageLocale]?.[key] ?? MESSAGES.zh[key] ?? key]))
+    const pageStateLabels = pageLocale === 'en'
+      ? Object.fromEntries(Object.keys(STATE_LABELS).map((key) => [key, translate(pageLocale, 'context.state.' + key)]))
+      : STATE_LABELS
+    const pageTimeBandLabels = pageLocale === 'en'
+      ? Object.fromEntries(Object.keys(TIME_BAND_LABELS).map((key) => [key, translate(pageLocale, 'context.timeBand.' + key)]))
+      : TIME_BAND_LABELS
     return `<!doctype html><html lang="${locale === 'en' ? 'en' : 'zh-CN'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${tr('app.title')} · ${tr('app.subtitle')}</title>
 <style>
 :root{
@@ -1869,7 +1917,7 @@ pre.out{margin:0;min-height:48px}
   <div class="topbar-inner">
     <div class="brand-row">
       <div class="brand">
-        <div class="logo">生</div>
+        <div class="logo">${tr('ui.048')}</div>
         <div>
           <h1>${tr('app.title')}<span class="sub">${tr('app.subtitle')}</span></h1>
           <div class="tagline">${tr('app.tagline')}</div>
@@ -1894,94 +1942,120 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
 <div id="liveRegion" class="sr-only" role="status" aria-live="polite"></div>
 <main class="wrap">
   <section class="tab-panel" id="panel-overview" data-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
-    <p class="lead">生命记忆：本地记忆库的管理台。这里能看到 AI 记住了什么、改错或删除记忆，也能做加密备份与恢复。</p>
+    <p class="lead">${tr('ui.049')}</p>
     <div class="card" id="card-overview">
-      <div class="card-head"><h2>状态</h2><button class="btn btn-sm" type="button" onclick="status()">刷新</button></div>
+      <div class="card-head"><h2>${tr('ui.050')}</h2><button class="btn btn-sm" type="button" onclick="status()">${tr('ui.051')}</button></div>
       <div class="summary-grid">
-        <div class="stat"><div class="stat-label">数据库</div><div class="stat-value" id="statDb">—</div></div>
-        <div class="stat"><div class="stat-label">生命周期</div><div class="stat-value" id="statLifecycle">—</div></div>
-        <div class="stat"><div class="stat-label">计数</div><div class="chips" id="statCounts"><span class="muted small">（加载中）</span></div></div>
-        <div class="stat"><div class="stat-label">自状态摘要</div><div class="stat-value small clamp" id="statSelf">—</div></div>
+        <div class="stat"><div class="stat-label">${tr('ui.052')}</div><div class="stat-value" id="statDb">—</div></div>
+        <div class="stat"><div class="stat-label">${tr('ui.053')}</div><div class="stat-value" id="statLifecycle">—</div></div>
+        <div class="stat"><div class="stat-label">${tr('ui.054')}</div><div class="chips" id="statCounts"><span class="muted small">${tr('ui.055')}</span></div></div>
+        <div class="stat"><div class="stat-label">${tr('ui.056')}</div><div class="stat-value small clamp" id="statSelf">—</div></div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-primary" type="button" onclick="package()">加密备份</button>
-        <button class="btn" type="button" onclick="showTab('memories')">查看记忆</button>
-        <button class="btn" type="button" onclick="showTab('maintenance')">备份 / 恢复 / 删除</button>
+        <button class="btn btn-primary" type="button" onclick="package()">${tr('ui.057')}</button>
+        <button class="btn" type="button" onclick="showTab('memories')">${tr('ui.058')}</button>
+        <button class="btn" type="button" onclick="showTab('maintenance')">${tr('ui.059')}</button>
       </div>
-      <p class="hint">右上角「反思待重试」表示后台还有没跑完的反思/整合：候选已保留，下次会自动重试，不需要你操作。</p>
+      <p class="hint">${tr('ui.060')}</p>
     </div>
     <div class="card" id="card-health">
-      <div class="card-head"><h2>健康摘要</h2><button class="btn btn-sm" type="button" onclick="loadObservability()">刷新健康摘要</button></div>
-      <div class="summary-grid" id="healthStrip"><span class="muted small">（加载中）</span></div>
+      <div class="card-head"><h2>${tr('ui.061')}</h2><button class="btn btn-sm" type="button" onclick="loadObservability()">${tr('ui.062')}</button></div>
+      <div class="summary-grid" id="healthStrip"><span class="muted small">${tr('ui.055')}</span></div>
       <div id="healthGoals" class="hint"></div>
       <div id="healthQuiet" class="notice" hidden></div>
       <div id="healthNotice" class="notice" hidden></div>
     </div>
     <div class="card">
-      <div class="card-head"><h2>这个页面能做什么</h2></div>
+      <div class="card-head"><h2>${tr('ui.063')}</h2></div>
       <div class="terms">
-        <div class="term"><b>记忆</b>：你和 AI 对话中留下的片段，可以搜索、纠错、删除。</div>
-        <div class="term"><b>时间线</b>：AI 写的日记、反思和自状态变化（只读）。</div>
-        <div class="term"><b>治理</b>：区分「主体表达」和「用户授权」，管理生命周期、生成授权。</div>
-        <div class="term"><b>维护</b>：加密备份、校验、从加密包恢复、删除（危险，需授权）。</div>
+        <div class="term"><b>${tr('ui.064')}</b>${tr('ui.065')}</div>
+        <div class="term"><b>${tr('ui.066')}</b>${tr('ui.067')}</div>
+        <div class="term"><b>${tr('ui.068')}</b>${tr('ui.069')}</div>
+        <div class="term"><b>${tr('ui.070')}</b>${tr('ui.071')}</div>
       </div>
     </div>
   </section>
 
   <section class="tab-panel" id="panel-memories" data-panel="memories" role="tabpanel" aria-labelledby="tab-memories" hidden>
-    <p class="lead">这里是你在和 AI 对话中留下的记忆片段；被纠错过的会显示原值，被隔离的会标出。</p>
+    <p class="lead">${tr('ui.072')}</p>
     <div class="card" id="card-entries">
-      <div class="card-head"><h2>长期记忆</h2><button class="btn btn-sm" type="button" onclick="loadEntries()">刷新长期记忆</button></div>
+      <div class="card-head"><h2>${tr('ui.073')}</h2><button class="btn btn-sm" type="button" onclick="loadEntries()">${tr('ui.074')}</button></div>
       <div class="field-row">
-        <select id="entryFilter" aria-label="长期记忆筛选" onchange="loadEntries()">
-          <option value="all">全部</option>
-          <option value="memory_entry">长期记忆</option>
-          <option value="episode">原始片段</option>
+        <select id="entryFilter" aria-label="${tr('ui.271')}" onchange="loadEntries()">
+          <option value="all">${tr('ui.075')}</option>
+          <option value="memory_entry">${tr('ui.073')}</option>
+          <option value="episode">${tr('ui.076')}</option>
         </select>
-        <button class="btn" type="button" onclick="loadEntries()">筛选</button>
+        <select id="entryGroupFilter" aria-label="${tr('ui.272')}" onchange="loadEntries()">
+          <option value="">${tr('ui.077')}</option>
+        </select>
+        <button class="btn" type="button" onclick="loadEntries()">${tr('ui.078')}</button>
       </div>
       <div id="entryCards" class="viz-cards"></div>
       <div id="entryEmpty" class="hint"></div>
     </div>
     <div class="card" id="card-viz">
-      <div class="card-head"><h2>记忆列表</h2><button class="btn btn-sm" type="button" onclick="loadMemories()">刷新记忆</button></div>
+      <div class="card-head"><h2>${tr('ui.079')}</h2><button class="btn btn-sm" type="button" onclick="loadMemories()">${tr('ui.080')}</button></div>
       <div class="field-row">
-        <input id="memorySearch" type="text" placeholder="搜索记忆内容（关键词）" oninput="filterMemories()">
-        <button class="btn" type="button" onclick="filterMemories()">筛选</button>
+        <input id="memorySearch" type="text" placeholder="${tr('ui.273')}" oninput="filterMemories()">
+        <select id="memoryGroupFilter" aria-label="${tr('ui.274')}" onchange="loadMemories()">
+          <option value="">${tr('ui.077')}</option>
+        </select>
+        <button class="btn" type="button" onclick="filterMemories()">${tr('ui.078')}</button>
       </div>
-      <p class="hint">白话：<b>候选</b> = AI 提炼、待确认的记忆；<b>纠错</b> = 你改过的记忆（会显示原值）；<b>隔离</b> = 旧数据没有来源标记；<b>不确定</b> = 存在还没解决的冲突。</p>
+      <p class="hint">${tr('ui.081')}<b>${tr('ui.082')}</b> ${tr('ui.083')}<b>${tr('ui.084')}</b> ${tr('ui.085')}<b>${tr('ui.086')}</b> ${tr('ui.087')}<b>${tr('ui.088')}</b> ${tr('ui.089')}</p>
       <div id="vizCards" class="viz-cards"></div>
     </div>
-    <details class="fold" id="card-relationships">
-      <summary>关系</summary>
-      <p class="hint">这里是系统从对话里归纳的关系印象：对象、一句话摘要、依据条数，以及是否存在不同说法。每条证据只显示类型、日期和极性，不显示原文；可以逐条删除，或按现存证据重建摘要。摘要只是方向性的印象，不是对人的定论。</p>
+    <div class="card" id="card-groups">
+      <div class="card-head"><h2>${tr('ui.090')}</h2><button class="btn btn-sm" type="button" onclick="loadGroups()">${tr('ui.091')}</button></div>
+      <p class="hint">${tr('ui.092')}<b>${tr('ui.093')}</b>、<b>${tr('ui.094')}</b>${tr('ui.095')}<b>${tr('ui.096')}</b>${tr('ui.097')}<b>${tr('ui.098')}</b>${tr('ui.099')}</p>
       <div class="field-row">
-        <button class="btn btn-sm" type="button" onclick="loadRelationships()">刷新关系</button>
+        <label class="field-label" for="groupName">${tr('ui.100')}</label>
+        <input id="groupName" type="text" maxlength="40" placeholder="${tr('ui.275')}">
+        <button class="btn" type="button" onclick="createGroupUi()">${tr('ui.101')}</button>
+      </div>
+      <div id="groupCards" class="viz-cards"></div>
+      <details class="raw" id="groupDeleteDetails">
+        <summary>${tr('ui.102')}</summary>
+        <p class="hint">${tr('ui.103')}<b>${tr('ui.104')}</b>${tr('ui.105')} <code>${tr('ui.106')}</code>）。</p>
+        <div class="form-grid">
+          <div class="field"><label class="field-label" for="groupAuth">${tr('ui.107')}</label><input id="groupAuth" placeholder="${tr('ui.276')}"></div>
+          <div class="field"><label class="field-label" for="groupSession">${tr('ui.108')}</label><input id="groupSession" placeholder="sessionRef"></div>
+          <div class="field"><label class="field-label" for="groupEpoch">${tr('ui.109')}</label><input id="groupEpoch" placeholder="${tr('ui.277')}"></div>
+          <div class="field span-2"><label class="field-label" for="groupTargets">${tr('ui.110')}</label><input id="groupTargets" placeholder="${tr('ui.278')}"></div>
+        </div>
+      </details>
+    </div>
+    <details class="fold" id="card-relationships">
+      <summary>${tr('ui.111')}</summary>
+      <p class="hint">${tr('ui.112')}</p>
+      <div class="field-row">
+        <button class="btn btn-sm" type="button" onclick="loadRelationships()">${tr('ui.113')}</button>
       </div>
       <details class="raw">
-        <summary>高级：C-08 授权（删除关系或证据时必填；授权绑定了 targets 时还要填 targets）</summary>
+        <summary>${tr('ui.114')}</summary>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="relAuth">owner 授权 ref</label><input id="relAuth" placeholder="owner 授权 ref（action=deleted）"></div>
-          <div class="field"><label class="field-label" for="relSession">执行会话</label><input id="relSession" placeholder="执行会话 sessionRef"></div>
-          <div class="field"><label class="field-label" for="relEpoch">执行 epoch</label><input id="relEpoch" placeholder="执行 epoch（如 1）"></div>
-          <div class="field span-2"><label class="field-label" for="relTargets">targets（逗号分隔）</label><input id="relTargets" placeholder="授权绑定了目标时必填，多个用逗号分隔"></div>
+          <div class="field"><label class="field-label" for="relAuth">${tr('ui.107')}</label><input id="relAuth" placeholder="${tr('ui.279')}"></div>
+          <div class="field"><label class="field-label" for="relSession">${tr('ui.108')}</label><input id="relSession" placeholder="${tr('ui.280')}"></div>
+          <div class="field"><label class="field-label" for="relEpoch">${tr('ui.109')}</label><input id="relEpoch" placeholder="${tr('ui.281')}"></div>
+          <div class="field span-2"><label class="field-label" for="relTargets">${tr('ui.110')}</label><input id="relTargets" placeholder="${tr('ui.278')}"></div>
         </div>
       </details>
       <div id="relationshipCards" class="viz-cards"></div>
     </details>
     <details class="fold" id="card-self-layers">
-      <summary>此刻与近来的我</summary>
-      <p class="hint">系统把“此刻的情绪”“近来的状态”“长期的主题”分开记录：每一层都有自己的版本和依据条数，不混在一起，也不显示内部 id。它们都是根据证据推断出来的，不是定论；你可以随时在设置里关闭或清除。</p>
+      <summary>${tr('ui.115')}</summary>
+      <p class="hint">${tr('ui.116')}</p>
       <div class="field-row">
-        <button class="btn btn-sm" type="button" onclick="loadSelfLayers()">刷新</button>
+        <button class="btn btn-sm" type="button" onclick="loadSelfLayers()">${tr('ui.051')}</button>
       </div>
       <details class="raw">
-        <summary>高级：C-08 授权（删除当下情绪标记时必填；授权绑定了 targets 时还要填 targets）</summary>
+        <summary>${tr('ui.117')}</summary>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="selfAuth">owner 授权 ref</label><input id="selfAuth" placeholder="owner 授权 ref（action=deleted）"></div>
-          <div class="field"><label class="field-label" for="selfSession">执行会话</label><input id="selfSession" placeholder="执行会话 sessionRef"></div>
-          <div class="field"><label class="field-label" for="selfEpoch">执行 epoch</label><input id="selfEpoch" placeholder="执行 epoch（如 1）"></div>
-          <div class="field span-2"><label class="field-label" for="selfTargets">targets（逗号分隔）</label><input id="selfTargets" placeholder="授权绑定了目标时必填，多个用逗号分隔"></div>
+          <div class="field"><label class="field-label" for="selfAuth">${tr('ui.107')}</label><input id="selfAuth" placeholder="${tr('ui.279')}"></div>
+          <div class="field"><label class="field-label" for="selfSession">${tr('ui.108')}</label><input id="selfSession" placeholder="${tr('ui.280')}"></div>
+          <div class="field"><label class="field-label" for="selfEpoch">${tr('ui.109')}</label><input id="selfEpoch" placeholder="${tr('ui.281')}"></div>
+          <div class="field span-2"><label class="field-label" for="selfTargets">${tr('ui.110')}</label><input id="selfTargets" placeholder="${tr('ui.278')}"></div>
         </div>
       </details>
       <div id="selfLayerCards" class="viz-cards"></div>
@@ -1989,103 +2063,109 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
   </section>
 
   <section class="tab-panel" id="panel-timeline" data-panel="timeline" role="tabpanel" aria-labelledby="tab-timeline" hidden>
-    <p class="lead">时间线：AI 写的日记、反思和自状态变化，按时间展示；只读，不会改动任何数据。</p>
+    <p class="lead">${tr('ui.118')}</p>
     <div class="card" id="card-timeline-filter">
-      <div class="card-head"><h2>筛选</h2><span id="timelineTotal" class="hint"></span></div>
+      <div class="card-head"><h2>${tr('ui.078')}</h2><span id="timelineTotal" class="hint"></span></div>
       <div class="btn-row">
-        <button class="btn btn-sm" type="button" data-tlk="all" onclick="setTimelineKind('all')">全部</button>
-        <button class="btn btn-sm" type="button" data-tlk="diary" onclick="setTimelineKind('diary')">日记</button>
-        <button class="btn btn-sm" type="button" data-tlk="reflection" onclick="setTimelineKind('reflection')">反思</button>
-        <button class="btn btn-sm" type="button" data-tlk="sleep" onclick="setTimelineKind('sleep')">整理</button>
-        <button class="btn btn-sm" type="button" onclick="loadTimeline(0, true)">刷新时间线</button>
+        <button class="btn btn-sm" type="button" data-tlk="all" onclick="setTimelineKind('all')">${tr('ui.075')}</button>
+        <button class="btn btn-sm" type="button" data-tlk="diary" onclick="setTimelineKind('diary')">${tr('ui.119')}</button>
+        <button class="btn btn-sm" type="button" data-tlk="reflection" onclick="setTimelineKind('reflection')">${tr('ui.120')}</button>
+        <button class="btn btn-sm" type="button" data-tlk="sleep" onclick="setTimelineKind('sleep')">${tr('ui.121')}</button>
+        <button class="btn btn-sm" type="button" onclick="loadTimeline(0, true)">${tr('ui.122')}</button>
       </div>
       <div id="timelineGrouped" class="viz-cards"></div>
-      <div class="btn-row"><button class="btn btn-sm" id="timelineMore" type="button" onclick="loadTimelineMore()">加载更多</button></div>
+      <div class="btn-row"><button class="btn btn-sm" id="timelineMore" type="button" onclick="loadTimelineMore()">${tr('ui.123')}</button></div>
     </div>
     <div class="card" id="card-timeline">
-      <div class="card-head"><h2>日记 · 反思 · 自状态</h2><button class="btn btn-sm" type="button" onclick="loadTimeline()">刷新时间线</button></div>
+      <div class="card-head"><h2>${tr('ui.124')}</h2><button class="btn btn-sm" type="button" onclick="loadTimeline()">${tr('ui.122')}</button></div>
       <div id="timelineCards" class="viz-cards"></div>
     </div>
   </section>
 
   <section class="tab-panel" id="panel-governance" data-panel="governance" role="tabpanel" aria-labelledby="tab-governance" hidden>
-    <p class="lead">治理：这里区分「AI 表达了什么」和「你明确授权了什么」；生命周期切换和授权创建也在这里。</p>
+    <p class="lead">${tr('ui.125')}</p>
     <div class="card" id="card-governance">
-      <div class="card-head"><h2>主体表达 / 用户授权</h2><button class="btn btn-sm" type="button" onclick="loadExpressions()">刷新列表</button></div>
-      <p class="hint">白话：<b>主体表达</b> = AI 从对话里读到的意愿表达（例如“用户说不要”），它本身不是授权；<b>用户授权</b> = 你（owner）明确签发的授权，高风险操作（删除、恢复、生命周期切换）前必须有它（C-08 授权）。</p>
+      <div class="card-head"><h2>${tr('ui.126')}</h2><button class="btn btn-sm" type="button" onclick="loadExpressions()">${tr('ui.127')}</button></div>
+      <p class="hint">${tr('ui.081')}<b>${tr('ui.128')}</b> ${tr('ui.129')}<b>${tr('ui.130')}</b> ${tr('ui.131')}</p>
       <div id="govCards" class="viz-cards"></div>
     </div>
     <div class="cols">
       <div class="card" id="card-lifecycle">
-        <div class="card-head"><h2>生命周期</h2><span id="govLifecycle" class="badge badge-info">—</span></div>
-        <p class="hint">白话：生命周期决定这个记忆库当前能不能被写入（active 可写，paused 等状态不可写）；<b>epoch</b> = 生命周期代数，每次恢复或切换会变化，用来防止旧请求写进新库。</p>
+        <div class="card-head"><h2>${tr('ui.053')}</h2><span id="govLifecycle" class="badge badge-info">—</span></div>
+        <p class="hint">${tr('ui.132')}<b>epoch</b> ${tr('ui.133')}</p>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="govTo">目标状态</label>
+          <div class="field"><label class="field-label" for="govTo">${tr('ui.134')}</label>
             <select id="govTo">
-              <option value="">请选择</option>
-              <option value="seed">seed（初始种子）</option>
-              <option value="active">active（启用，可写入）</option>
-              <option value="paused">paused（暂停写入）</option>
-              <option value="archived">archived（归档）</option>
-              <option value="retired">retired（停用，高风险）</option>
-              <option value="deleted">deleted（删除，高风险）</option>
+              <option value="">${tr('ui.135')}</option>
+              <option value="seed">${tr('ui.136')}</option>
+              <option value="active">${tr('ui.137')}</option>
+              <option value="paused">${tr('ui.138')}</option>
+              <option value="archived">${tr('ui.139')}</option>
+              <option value="retired">${tr('ui.140')}</option>
+              <option value="deleted">${tr('ui.141')}</option>
             </select></div>
-          <div class="field"><label class="field-label" for="govReason">原因（可选）</label><input id="govReason" placeholder="例如 用户手动暂停"></div>
+          <div class="field"><label class="field-label" for="govReason">${tr('ui.142')}</label><input id="govReason" placeholder="${tr('ui.282')}"></div>
         </div>
-        <details class="raw"><summary>高级：高风险转换需要 owner 授权绑定（必填）</summary>
-          <p class="hint">转回 active（非 seed 状态）、retired 或 deleted 属于高风险操作：必须填写 owner 授权 ref（authorizationRef）、执行会话（sessionRef）和当前 epoch。缺任何一项都不会发送请求，生命周期也不会变。</p>
+        <details class="raw"><summary>${tr('ui.143')}</summary>
+          <p class="hint">${tr('ui.144')}</p>
           <div class="form-grid">
-            <div class="field span-2"><label class="field-label" for="govAuth">owner 授权 ref</label><input id="govAuth" placeholder="owner 授权 ref（authorizationRef）"></div>
-            <div class="field"><label class="field-label" for="govSession">执行会话</label><input id="govSession" placeholder="执行会话 sessionRef（高风险转换必须显式）"></div>
-            <div class="field"><label class="field-label" for="govEpoch">执行 epoch</label><input id="govEpoch" placeholder="执行 epoch（当前生命周期 epoch，如 1）"></div>
+            <div class="field span-2"><label class="field-label" for="govAuth">${tr('ui.107')}</label><input id="govAuth" placeholder="${tr('ui.283')}"></div>
+            <div class="field"><label class="field-label" for="govSession">${tr('ui.108')}</label><input id="govSession" placeholder="${tr('ui.284')}"></div>
+            <div class="field"><label class="field-label" for="govEpoch">${tr('ui.109')}</label><input id="govEpoch" placeholder="${tr('ui.285')}"></div>
           </div>
         </details>
-        <div class="btn-row"><button class="btn" type="button" onclick="transitionLifecycle()">切换生命周期</button></div>
-        <div class="hint">错误会显示 code 与「下一步」提示；失败时生命周期不会变。</div>
+        <div class="btn-row"><button class="btn" type="button" onclick="transitionLifecycle()">${tr('ui.145')}</button></div>
+        <div class="hint">${tr('ui.146')}</div>
       </div>
       <div class="card" id="card-authorization">
-        <div class="card-head"><h2>生成 owner 授权</h2><span class="badge badge-muted">C-08 授权</span></div>
-        <p class="hint">白话：<b>C-08 授权</b> = 高风险操作前 owner 的明确授权。删除用 action=deleted，恢复用 action=restore/active，生命周期切换用 action=active 等；UI 不会替你填默认值。</p>
+        <div class="card-head"><h2>${tr('ui.147')}</h2><span class="badge badge-muted">${tr('ui.148')}</span></div>
+        <p class="hint">${tr('ui.081')}<b>${tr('ui.148')}</b> ${tr('ui.149')}</p>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="authAction">动作 action</label><input id="authAction" placeholder="action，如 deleted"></div>
-          <div class="field"><label class="field-label" for="authDecision">decisionCode</label><input id="authDecision" value="owner_request" placeholder="decisionCode，默认 owner_request"></div>
-          <div class="field"><label class="field-label" for="authExpires">过期时间 expiresAt</label><input id="authExpires" placeholder="毫秒时间戳或 ISO 时间"></div>
-          <div class="field"><label class="field-label" for="authSession">签发会话 grantorSessionRef</label><input id="authSession" placeholder="grantorSessionRef（执行会话）"></div>
-          <div class="field"><label class="field-label" for="authEpoch">签发 epoch grantorEpoch</label><input id="authEpoch" placeholder="grantorEpoch（当前 epoch）"></div>
-          <div class="field"><label class="field-label" for="authTargets">targets（逗号分隔）</label><input id="authTargets" placeholder="targets：绑定具体目标时必填；不绑定时留空"></div>
-          <div class="field span-2"><label class="field-label" for="authScope">scope JSON</label><input id="authScope" placeholder='例如 {"action":"deleted"}'></div>
-          <div class="field span-2"><label class="field-label" for="authNote">备注 decisionNote（可选）</label><input id="authNote" placeholder="decisionNote，可选"></div>
+          <div class="field"><label class="field-label" for="authAction">${tr('ui.150')}</label><input id="authAction" placeholder="${tr('ui.286')}"></div>
+          <div class="field"><label class="field-label" for="authDecision">decisionCode</label><input id="authDecision" value="owner_request" placeholder="${tr('ui.287')}"></div>
+          <div class="field"><label class="field-label" for="authExpires">${tr('ui.151')}</label><input id="authExpires" placeholder="${tr('ui.288')}"></div>
+          <div class="field"><label class="field-label" for="authSession">${tr('ui.152')}</label><input id="authSession" placeholder="${tr('ui.289')}"></div>
+          <div class="field"><label class="field-label" for="authEpoch">${tr('ui.153')}</label><input id="authEpoch" placeholder="${tr('ui.290')}"></div>
+          <div class="field"><label class="field-label" for="authTargets">${tr('ui.110')}</label><input id="authTargets" placeholder="${tr('ui.291')}"></div>
+          <div class="field span-2"><label class="field-label" for="authScope">scope JSON</label><input id="authScope" placeholder='${tr('ui.901')}'></div>
+          <div class="field span-2"><label class="field-label" for="authNote">${tr('ui.154')}</label><input id="authNote" placeholder="${tr('ui.292')}"></div>
         </div>
-        <div class="btn-row"><button class="btn btn-primary" type="button" onclick="createAuthorization()">生成 owner 授权</button></div>
-        <div class="hint">必填校验：action、未来的 expiresAt、grantorSessionRef、grantorEpoch、scope（JSON 对象）必须显式填写；targets 字段总是发送（逗号分隔，不绑定任何目标时留空）。缺少时页面会提示具体字段且不会发送请求。</div>
+        <div class="btn-row"><button class="btn btn-primary" type="button" onclick="createAuthorization()">${tr('ui.147')}</button></div>
+        <div class="hint">${tr('ui.155')}</div>
       </div>
     </div>
   </section>
 
   <section class="tab-panel" id="panel-maintenance" data-panel="maintenance" role="tabpanel" aria-labelledby="tab-maintenance" hidden>
-    <p class="lead">维护：备份、校验、恢复和删除都集中在这一栏；每块默认折叠，避免误点，危险操作一律标红。</p>
+    <p class="lead">${tr('ui.156')}</p>
     <div class="card" id="card-backup">
-      <div class="card-head"><h2>加密备份与校验</h2><span class="badge badge-ok">建议先做</span></div>
-      <p class="hint">白话：<b>加密备份</b> = 把整个本地记忆库打包成一个加密并签名的 .life 文件，不会写明文 .db 副本；<b>校验</b>只读，只检查文件有没有被改动、能不能读取。</p>
+      <div class="card-head"><h2>${tr('ui.157')}</h2><span class="badge badge-ok">${tr('ui.158')}</span></div>
+      <p class="hint">${tr('ui.081')}<b>${tr('ui.057')}</b> ${tr('ui.159')}<b>${tr('ui.160')}</b>${tr('ui.161')}</p>
       <div class="btn-row">
-        <button class="btn btn-primary" type="button" onclick="package()">加密备份</button>
-        <button class="btn btn-sm" type="button" onclick="status()">刷新状态</button>
+        <button class="btn btn-primary" type="button" onclick="package()">${tr('ui.057')}</button>
+        <button class="btn btn-sm" type="button" onclick="status()">${tr('ui.162')}</button>
       </div>
+      <div class="field-row">
+        <label class="field-label" for="exportGroup">${tr('ui.163')}</label>
+        <select id="exportGroup" aria-label="${tr('ui.293')}"><option value="">${tr('ui.164')}</option></select>
+        <button class="btn" type="button" onclick="exportGroupPackage()">${tr('ui.165')}</button>
+      </div>
+      <div class="hint">${tr('ui.166')}</div>
       <div class="field">
-        <label class="field-label" for="verifyPath">校验备份文件</label>
-        <div class="field-row"><input id="verifyPath" placeholder="备份文件路径（.life 或 .db）"><button class="btn" type="button" onclick="verify()">校验</button></div>
-        <div class="hint">校验只读：确认文件未被改动、schema 版本可读；不会修改或恢复任何数据。</div>
+        <label class="field-label" for="verifyPath">${tr('ui.167')}</label>
+        <div class="field-row"><input id="verifyPath" placeholder="${tr('ui.294')}"><button class="btn" type="button" onclick="verify()">${tr('ui.160')}</button></div>
+        <div class="hint">${tr('ui.168')}</div>
       </div>
     </div>
 
     <div class="card" id="card-import-preview">
       <div class="card-head"><h2>${tr('import.preview.title')}</h2></div>
-      <p class="hint">导入分两步：先预览（只读，不写任何表），看清会新增/更新/跳过多少条、有哪些冲突；确认时再带 C-08 授权提交。预览绑定本次会话、epoch 与计划摘要，数据有变化就必须重新预览。</p>
+      <p class="hint">${tr('ui.169')}</p>
       <div class="form-grid">
-        <div class="field span-2"><label class="field-label" for="importFile">导入文件（导出的 JSON）</label><input id="importFile" type="file" accept=".json,application/json"></div>
-        <div class="field"><label class="field-label" for="importAuth">确认导入：owner 授权 ref（action=imported）</label><input id="importAuth" placeholder="authorizationRef"></div>
-        <div class="field"><label class="field-label" for="importSession">执行会话 sessionRef</label><input id="importSession" placeholder="sessionRef"></div>
-        <div class="field"><label class="field-label" for="importEpoch">执行 epoch</label><input id="importEpoch" placeholder="epoch"></div>
+        <div class="field span-2"><label class="field-label" for="importFile">${tr('ui.170')}</label><input id="importFile" type="file" accept=".json,application/json"></div>
+        <div class="field"><label class="field-label" for="importAuth">${tr('ui.171')}</label><input id="importAuth" placeholder="authorizationRef"></div>
+        <div class="field"><label class="field-label" for="importSession">${tr('ui.172')}</label><input id="importSession" placeholder="sessionRef"></div>
+        <div class="field"><label class="field-label" for="importEpoch">${tr('ui.109')}</label><input id="importEpoch" placeholder="epoch"></div>
       </div>
       <div class="btn-row">
         <button class="btn" type="button" onclick="previewImport()">${tr('import.preview.button')}</button>
@@ -2095,209 +2175,216 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
     </div>
 
     <details class="fold" id="restoreDetails">
-      <summary>从加密包恢复（恢复到新路径，不覆盖现有库）</summary>
-      <p class="hint">白话：把 .life 加密包解到一个新的 db 路径。必须先在「治理」里生成 owner 授权；高风险绑定（授权 ref / 执行会话 / epoch / 人工锚点确认）放在「高级」里，仍然必填。</p>
+      <summary>${tr('ui.173')}</summary>
+      <p class="hint">${tr('ui.174')}</p>
       <div class="form-grid">
-        <div class="field span-2"><label class="field-label" for="rPackage">LifePackage</label><input id="rPackage" placeholder="LifePackage .life 路径"></div>
-        <div class="field span-2"><label class="field-label" for="rTarget">新目标 db 路径</label><input id="rTarget" placeholder="新目标 db 路径（必须不存在）"></div>
-        <div class="field"><label class="field-label" for="rLedger">治理账本链 entries JSON</label><input id="rLedger" placeholder="治理账本链 entries JSON 路径"></div>
-        <div class="field"><label class="field-label" for="rHwm">HWM anchor</label><input id="rHwm" placeholder="HWM anchor 路径"></div>
+        <div class="field span-2"><label class="field-label" for="rPackage">LifePackage</label><input id="rPackage" placeholder="${tr('ui.295')}"></div>
+        <div class="field span-2"><label class="field-label" for="rTarget">${tr('ui.175')}</label><input id="rTarget" placeholder="${tr('ui.296')}"></div>
+        <div class="field"><label class="field-label" for="rLedger">${tr('ui.176')}</label><input id="rLedger" placeholder="${tr('ui.297')}"></div>
+        <div class="field"><label class="field-label" for="rHwm">HWM anchor</label><input id="rHwm" placeholder="${tr('ui.298')}"></div>
       </div>
       <details class="raw" open>
-        <summary>高级：C-08 授权绑定与人工锚点确认（必填）</summary>
+        <summary>${tr('ui.177')}</summary>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="rAuth">owner 授权 ref</label><input id="rAuth" placeholder="owner 授权 ref（authorizationRef）"></div>
-          <div class="field"><label class="field-label" for="rSession">执行会话</label><input id="rSession" placeholder="执行会话 sessionRef（restore 必须显式）"></div>
-          <div class="field"><label class="field-label" for="rEpoch">执行 epoch</label><input id="rEpoch" placeholder="执行 epoch（当前生命周期 epoch，如 1）"></div>
+          <div class="field"><label class="field-label" for="rAuth">${tr('ui.107')}</label><input id="rAuth" placeholder="${tr('ui.283')}"></div>
+          <div class="field"><label class="field-label" for="rSession">${tr('ui.108')}</label><input id="rSession" placeholder="${tr('ui.299')}"></div>
+          <div class="field"><label class="field-label" for="rEpoch">${tr('ui.109')}</label><input id="rEpoch" placeholder="${tr('ui.285')}"></div>
         </div>
-        <label class="check"><input type="checkbox" id="rAck"> 人工离线审计确认（HWM 锚点为 file / 非可信锚点时恢复必须显式勾选，否则返回 RESTORE_ANCHOR_UNTRUSTED）</label>
+        <label class="check"><input type="checkbox" id="rAck"> ${tr('ui.178')}</label>
       </details>
-      <div class="btn-row"><button class="btn btn-primary" type="button" onclick="restorePackage()">恢复包</button></div>
-      <div class="hint">必填校验：LifePackage、新目标 db 路径、治理账本 entries、HWM anchor、owner 授权 ref、执行会话、执行 epoch 都必须填写；授权需与 sessionRef、epoch 一致，否则服务端拒绝且目标库不会被写入。</div>
+      <div class="btn-row"><button class="btn btn-primary" type="button" onclick="restorePackage()">${tr('ui.179')}</button></div>
+      <div class="hint">${tr('ui.180')}</div>
     </details>
 
     <details class="fold card-danger" id="deleteDetails">
-      <summary>删除（危险区 · 不可撤销）</summary>
-      <p class="hint">白话：删除会先写一条删除记录（tombstone），再清理本机副本；DSH / 模型服务商那边的副本不受本页控制，本页不会宣称已彻底删除。</p>
+      <summary>${tr('ui.181')}</summary>
+      <p class="hint">${tr('ui.182')}</p>
       <div class="form-grid">
-        <div class="field span-2"><label class="field-label" for="del">要删除的 db 路径</label><input id="del" placeholder="要删除的 db 路径"></div>
+        <div class="field span-2"><label class="field-label" for="del">${tr('ui.183')}</label><input id="del" placeholder="${tr('ui.300')}"></div>
       </div>
       <details class="raw" open>
-        <summary>高级：C-08 授权绑定（必填）</summary>
+        <summary>${tr('ui.184')}</summary>
         <div class="form-grid">
-          <div class="field span-2"><label class="field-label" for="dAuth">owner 授权 ref</label><input id="dAuth" placeholder="owner 授权 ref（action=deleted 的 authorizationRef）"></div>
-          <div class="field"><label class="field-label" for="dSession">执行会话</label><input id="dSession" placeholder="执行会话 sessionRef（删除必须显式）"></div>
-          <div class="field"><label class="field-label" for="dEpoch">执行 epoch</label><input id="dEpoch" placeholder="执行 epoch（当前生命周期 epoch，如 1）"></div>
+          <div class="field span-2"><label class="field-label" for="dAuth">${tr('ui.107')}</label><input id="dAuth" placeholder="${tr('ui.301')}"></div>
+          <div class="field"><label class="field-label" for="dSession">${tr('ui.108')}</label><input id="dSession" placeholder="${tr('ui.302')}"></div>
+          <div class="field"><label class="field-label" for="dEpoch">${tr('ui.109')}</label><input id="dEpoch" placeholder="${tr('ui.285')}"></div>
         </div>
       </details>
       <div class="form-grid">
-        <div class="field span-2"><label class="field-label" for="delConfirm">确认文本（输入 DELETE）</label><input id="delConfirm" placeholder="输入 DELETE 确认" autocomplete="off"></div>
+        <div class="field span-2"><label class="field-label" for="delConfirm">${tr('ui.185')}</label><input id="delConfirm" placeholder="${tr('ui.303')}" autocomplete="off"></div>
       </div>
       <div class="btn-row">
-        <button class="btn btn-danger" id="delBtn" type="button" onclick="del()">删除</button>
-        <button class="btn" type="button" onclick="cancelDelete()">取消</button>
+        <button class="btn btn-danger" id="delBtn" type="button" onclick="del()">${tr('ui.186')}</button>
+        <button class="btn" type="button" onclick="cancelDelete()">${tr('ui.187')}</button>
       </div>
-      <div class="hint">必填授权：owner 授权 action=deleted 且 scope 覆盖 {"action":"deleted"}；执行会话与 epoch 必须显式；先在「确认文本」里输入 DELETE，再点「删除」→ 按钮变成「确认删除（不可撤销）」后点第二次才会发送请求；点「取消」不会发送任何请求。失败时显示 code 与「下一步」，数据不会被半删。</div>
+      <div class="hint">${tr('ui.188')}</div>
     </details>
 
     <div class="card" id="card-out">
-      <div class="card-head"><h2>原始输出</h2><button class="btn btn-ghost btn-sm" type="button" onclick="clearOut()">清空</button></div>
-      <details class="raw"><summary>原始 JSON（操作结果 / 技术排查用）</summary><pre id="out" class="out">（操作结果会显示在这里）</pre></details>
-      <details class="raw"><summary>原始只读视图（技术排查用）</summary><pre id="vizOut"></pre></details>
+      <div class="card-head"><h2>${tr('ui.189')}</h2><button class="btn btn-ghost btn-sm" type="button" onclick="clearOut()">${tr('ui.190')}</button></div>
+      <details class="raw"><summary>${tr('ui.191')}</summary><pre id="out" class="out">${tr('ui.192')}</pre></details>
+      <details class="raw"><summary>${tr('ui.193')}</summary><pre id="vizOut"></pre></details>
     </div>
   </section>
 
   <section class="tab-panel" id="panel-settings" data-panel="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
-    <p class="lead">设置：连接、配对和高级说明都在这里，默认折叠；日常使用不用改。</p>
-    <!-- Audit v1.0 UX P1-5 (lead decision): the 3210 interface is Chinese-only
-         for now. The zh/en dictionary and ui-settings.locale stay as an
-         internal capability (POST /api/settings/locale still persists it);
-         no English switch is shown until the full translation lands. -->
+    <p class="lead">${tr('ui.194')}</p>
+    <div class="card" id="card-locale">
+      <div class="card-head"><h2>${tr('settings.locale.title')}</h2></div>
+      <div class="field-row">
+        <label class="field-label" for="uiLocale">${tr('settings.locale.label')}</label>
+        <select id="uiLocale" onchange="changeLocale(this.value)">
+          <option value="zh"${locale === 'zh' ? ' selected' : ''}>${tr('settings.locale.zh')}</option>
+          <option value="en"${locale === 'en' ? ' selected' : ''}>${tr('settings.locale.en')}</option>
+        </select>
+      </div>
+      <p class="hint">${tr('settings.locale.hint')}</p>
+    </div>
     <div class="card" id="card-quiet-organize">
-      <div class="card-head"><h2>安静整理与语义索引</h2><button class="btn btn-sm" type="button" onclick="refreshSettings()">刷新</button></div>
+      <div class="card-head"><h2>${tr('ui.195')}</h2><button class="btn btn-sm" type="button" onclick="refreshSettings()">${tr('ui.051')}</button></div>
       <div class="notice" id="quietNotice" hidden>
-        <b>安静整理知情提示</b>
-        <p>安静整理偶尔会把最近的摘要交给云端模型；语义索引只在本机做；可随时一键关闭。</p>
+        <b>${tr('ui.196')}</b>
+        <p>${tr('ui.197')}</p>
         <div class="btn-row">
-          <button class="btn btn-primary btn-sm" type="button" onclick="enableQuietOrganize()">开启安静整理</button>
-          <button class="btn btn-sm" type="button" onclick="quietOffFromNotice()">一键关闭</button>
+          <button class="btn btn-primary btn-sm" type="button" onclick="enableQuietOrganize()">${tr('ui.198')}</button>
+          <button class="btn btn-sm" type="button" onclick="quietOffFromNotice()">${tr('ui.199')}</button>
         </div>
       </div>
       <details class="fold" id="quietNoticeArchive">
-        <summary>回看「安静整理」知情告知</summary>
-        <p class="hint">安静整理偶尔会把最近的摘要交给云端模型；语义索引只在本机做；可随时一键关闭。点「开启安静整理」即记下你已读过这份告知并同时开启。</p>
+        <summary>${tr('ui.200')}</summary>
+        <p class="hint">${tr('ui.201')}</p>
       </details>
       <div class="field-row">
-        <label class="check"><input type="checkbox" id="quietEnabled" disabled onchange="saveQuietOrganize(this.checked)"> 开启安静整理</label>
-        <button class="btn btn-sm" type="button" onclick="quietOffFromNotice()">一键关闭</button>
+        <label class="check"><input type="checkbox" id="quietEnabled" disabled onchange="saveQuietOrganize(this.checked)"> ${tr('ui.198')}</label>
+        <button class="btn btn-sm" type="button" onclick="quietOffFromNotice()">${tr('ui.199')}</button>
       </div>
-      <div class="hint" id="quietStatus">尚未读取状态。</div>
+      <div class="hint" id="quietStatus">${tr('ui.202')}</div>
       <div class="field-row">
-        <label class="check"><input type="checkbox" id="embedEnabled" onchange="saveEmbedEnabled(this.checked)"> 开启语义索引</label>
-        <button class="btn btn-sm" type="button" onclick="quietDryRun()">试运行</button>
-        <button class="btn btn-sm" type="button" onclick="quietRunNow()">立即整理一次</button>
-        <button class="btn btn-sm" type="button" onclick="rebuildIndex()">重建索引</button>
+        <label class="check"><input type="checkbox" id="embedEnabled" onchange="saveEmbedEnabled(this.checked)"> ${tr('ui.203')}</label>
+        <button class="btn btn-sm" type="button" onclick="quietDryRun()">${tr('ui.204')}</button>
+        <button class="btn btn-sm" type="button" onclick="quietRunNow()">${tr('ui.205')}</button>
+        <button class="btn btn-sm" type="button" onclick="rebuildIndex()">${tr('ui.206')}</button>
       </div>
-      <div class="hint">试运行不会改动任何数据。</div>
-      <div class="hint" id="embedStatus">语义索引：未知</div>
+      <div class="hint">${tr('ui.207')}</div>
+      <div class="hint" id="embedStatus">${tr('ui.208')}</div>
       <div class="field-row">
-        <label class="field-label" for="turnTailMode">回合记忆栏</label>
-        <select id="turnTailMode" aria-label="回合记忆栏显示方式" onchange="saveTurnTailMode()">
-          <option value="silent">静默（默认，不显示）</option>
-          <option value="transparent">显示“带入了 N 条旧记忆”</option>
-          <option value="off">关闭</option>
+        <label class="field-label" for="turnTailMode">${tr('ui.209')}</label>
+        <select id="turnTailMode" aria-label="${tr('ui.304')}" onchange="saveTurnTailMode()">
+          <option value="silent">${tr('ui.210')}</option>
+          <option value="transparent">${tr('ui.211')}</option>
+          <option value="off">${tr('ui.212')}</option>
         </select>
       </div>
       <div class="hint" id="turnTailStatus"></div>
     </div>
     <div class="card" id="card-context">
-      <div class="card-head"><h2>情境激活</h2><button class="btn btn-sm" type="button" onclick="refreshContextCard()">刷新</button></div>
-      <p class="hint">白话：每条记忆可以带几个轻量标签（话题 / 对象 / 场景 / 状态 / 时段）。每轮它会和你说的话对一对，对得上就排得靠前一点——<b>只加分，不扣分，也从不把哪条记忆藏起来</b>。关掉这个开关就走回旧办法，效果和以前一样。</p>
+      <div class="card-head"><h2>${tr('ui.213')}</h2><button class="btn btn-sm" type="button" onclick="refreshContextCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.214')}<b>${tr('ui.215')}</b>${tr('ui.216')}</p>
       <div class="field-row">
-        <label class="check"><input type="checkbox" id="contextEnabled" onchange="saveContextSwitch('enabled', this.checked)"> 开启情境激活（按标签微调“想起”的顺序）</label>
-        <label class="check"><input type="checkbox" id="contextAutotag" onchange="saveContextSwitch('autotag', this.checked)"> 开启自动打标（只用规则，不调模型）</label>
+        <label class="check"><input type="checkbox" id="contextEnabled" onchange="saveContextSwitch('enabled', this.checked)"> ${tr('ui.217')}</label>
+        <label class="check"><input type="checkbox" id="contextAutotag" onchange="saveContextSwitch('autotag', this.checked)"> ${tr('ui.218')}</label>
       </div>
       <div class="notice" id="contextNotice" hidden>
-        <b>关于自动打标的一次性告知</b>
-        <p>自动打标只做四件事：从你写过的话里认出词表里的话题、已确认的对象名、明确的场景，以及写下时的时段（早晨/上午/下午/晚上/深夜）。它<b>不调用模型、不联网</b>，只是在本机给记忆加一个小标签。每条的标签来源会标出来（“你加的”或“自动标记”），你随时可以一键去掉。</p>
-        <p>你点了下面的「我知道了」之前，不会写任何自动标签；关掉开关后自动打标立即停止，已经写下的自动标签会保留，也可以在这里一键清除（只清自动标签，不删原文，留审计）。</p>
-        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackContextNotice()">我知道了</button></div>
+        <b>${tr('ui.219')}</b>
+        <p>${tr('ui.220')}<b>${tr('ui.221')}</b>${tr('ui.222')}</p>
+        <p>${tr('ui.223')}</p>
+        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackContextNotice()">${tr('ui.224')}</button></div>
       </div>
       <div class="hint" id="contextWeights"></div>
-      <div class="hint" id="contextStatus">尚未读取状态。</div>
+      <div class="hint" id="contextStatus">${tr('ui.202')}</div>
       <div class="field-row">
-        <button class="btn btn-sm" type="button" onclick="clearAutoContextTags()">清除自动标签</button>
+        <button class="btn btn-sm" type="button" onclick="clearAutoContextTags()">${tr('ui.225')}</button>
       </div>
       <details class="fold">
-        <summary>「不再提起 / 隐私」清单（唯一会真正拦下回忆的标记）</summary>
-        <p class="hint">只影响回忆与导出，<b>不删原文</b>：设了「不再主动提起」的记忆不会再被自动带入对话（仍保留，随导出）；设了「隐私隐藏」的记忆默认不随导出。解除需要 C-08 授权（在「维护」页「删除（危险区）」的「高级：C-08 授权绑定」里填 owner 授权 ref、执行会话与 epoch，action=deleted）。</p>
-        <div id="guardItems" class="hint">尚未读取。</div>
+        <summary>${tr('ui.226')}</summary>
+        <p class="hint">${tr('ui.227')}<b>${tr('ui.228')}</b>${tr('ui.229')}</p>
+        <div id="guardItems" class="hint">${tr('ui.230')}</div>
       </details>
     </div>
     <div class="card" id="card-graph-extraction">
-      <div class="card-head"><h2>图谱抽取（LLM，默认关闭）</h2><button class="btn btn-sm" type="button" onclick="refreshGraphCard()">刷新</button></div>
-      <p class="hint">开启后，后台每 5 分钟最多看一次新内容，把最近的经历与资料摘录发给云端模型，<b>只产出待确认的候选</b>；不会自动入图、不会自动确认或合并。它不在对话/回忆主路径里。关掉开关后下一轮立即 0 调用。</p>
+      <div class="card-head"><h2>${tr('ui.231')}</h2><button class="btn btn-sm" type="button" onclick="refreshGraphCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.232')}<b>${tr('ui.233')}</b>${tr('ui.234')}</p>
       <div class="notice" id="graphNotice" hidden>
-        <b>一次性披露（按当前 provider / 模型）</b>
+        <b>${tr('ui.235')}</b>
         <p id="graphNoticeText"></p>
-        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackGraphNotice()">我已读过，开启图谱抽取</button></div>
+        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackGraphNotice()">${tr('ui.236')}</button></div>
       </div>
       <div class="field-row">
-        <label class="check"><input type="checkbox" id="graphExtractionEnabled" disabled onchange="saveGraphExtractionSwitch(this.checked)"> 开启图谱抽取（受 EgressGate / 每日 ≤2 次预算 / 一次性披露约束）</label>
-        <button class="btn btn-sm" type="button" onclick="runGraphExtractNow()">立即抽取一次</button>
+        <label class="check"><input type="checkbox" id="graphExtractionEnabled" disabled onchange="saveGraphExtractionSwitch(this.checked)"> ${tr('ui.237')}</label>
+        <button class="btn btn-sm" type="button" onclick="runGraphExtractNow()">${tr('ui.238')}</button>
       </div>
-      <div class="hint" id="graphExtractionStatus">尚未读取状态。</div>
+      <div class="hint" id="graphExtractionStatus">${tr('ui.202')}</div>
       <div class="hint" id="graphExtractionGates"></div>
     </div>
     <div class="card" id="card-processes">
-      <div class="card-head"><h2>关于我的推断</h2><button class="btn btn-sm" type="button" onclick="refreshProcessSettings()">刷新</button></div>
+      <div class="card-head"><h2>${tr('ui.239')}</h2><button class="btn btn-sm" type="button" onclick="refreshProcessSettings()">${tr('ui.051')}</button></div>
       <div class="notice" id="processesNotice">
-        <b>先读这段，再决定要不要开启</b>
-        <p>系统会根据你的对话做几件很轻的“推断”：记下此刻的情绪标记、对某些关系的印象，以及“此刻与近来的我”的三层自我状态。它们只写在本机的这本记忆库里，不会发给模型服务商，也不改动你亲口说过的事实记忆。</p>
-        <p>写在哪里：本机的「情绪标记」「关系与证据」「自我状态」三处；你可以在这页随时一键关闭，或在下面「清除全部推断」一键清掉。关闭只停未来，不撤销已经写下的；清除会留下一条审计记录（不保存原文）。</p>
+        <b>${tr('ui.240')}</b>
+        <p>${tr('ui.241')}</p>
+        <p>${tr('ui.242')}</p>
         <div class="btn-row">
-          <button class="btn btn-primary btn-sm" type="button" id="processEnableBtn" onclick="enableProcesses()">开启</button>
-          <button class="btn btn-sm" type="button" onclick="disableProcesses()">一键关闭</button>
+          <button class="btn btn-primary btn-sm" type="button" id="processEnableBtn" onclick="enableProcesses()">${tr('ui.243')}</button>
+          <button class="btn btn-sm" type="button" onclick="disableProcesses()">${tr('ui.199')}</button>
         </div>
       </div>
       <details class="fold" id="processesNoticeArchive">
-        <summary>回看「关于我的推断」告知</summary>
-        <p class="hint">系统会根据你的对话做几件很轻的“推断”：记下此刻的情绪标记、对某些关系的印象，以及“此刻与近来的我”的三层自我状态。它们只写在本机的这本记忆库里，不会发给模型服务商，也不改动你亲口说过的事实记忆。</p>
-        <p class="hint">写在哪里：本机的「情绪标记」「关系与证据」「自我状态」三处；你可以在这页随时一键关闭，或在下面「清除全部推断」一键清掉。关闭只停未来，不撤销已经写下的；清除会留下一条审计记录（不保存原文）。</p>
+        <summary>${tr('ui.244')}</summary>
+        <p class="hint">${tr('ui.241')}</p>
+        <p class="hint">${tr('ui.242')}</p>
       </details>
       <div class="field-row">
-        <label class="check"><input type="checkbox" id="processesEnabled" disabled onchange="saveProcessesSwitch(this.checked)"> 开启情绪/关系/元认知/叙事/习惯这些轻量整理</label>
-        <label class="check"><input type="checkbox" id="heartbeatEnabled" disabled onchange="saveHeartbeatSwitch(this.checked)"> 开启定时牵挂（心跳）</label>
-        <label class="check"><input type="checkbox" id="usedWritebackEnabled" onchange="saveUsedWriteback(this.checked)"> 记录“旧记忆被提到过”（弱信号，独立开关）</label>
+        <label class="check"><input type="checkbox" id="processesEnabled" disabled onchange="saveProcessesSwitch(this.checked)"> ${tr('ui.245')}</label>
+        <label class="check"><input type="checkbox" id="heartbeatEnabled" disabled onchange="saveHeartbeatSwitch(this.checked)"> ${tr('ui.246')}</label>
+        <label class="check"><input type="checkbox" id="usedWritebackEnabled" onchange="saveUsedWriteback(this.checked)"> ${tr('ui.247')}</label>
       </div>
-      <div class="hint" id="processStatus">尚未读取状态。</div>
+      <div class="hint" id="processStatus">${tr('ui.202')}</div>
       <div id="processItems" class="hint"></div>
       <details class="fold">
-        <summary>清除全部推断（不可撤销）</summary>
-        <p class="hint">清除会删掉本机的情绪标记、关系证据、过程回执/队列、习惯影子行，并把关系摘要清空、三层自我状态清掉（旧日记/反思等叙述保留）；已清除的推断不会再被旧包导入带回。需要 C-08 授权（action=deleted）。</p>
+        <summary>${tr('ui.248')}</summary>
+        <p class="hint">${tr('ui.249')}</p>
         <div class="form-grid">
-          <div class="field"><label class="field-label" for="pAuth">owner 授权 ref</label><input id="pAuth" placeholder="owner 授权 ref（action=deleted）"></div>
-          <div class="field"><label class="field-label" for="pSession">执行会话</label><input id="pSession" placeholder="执行会话 sessionRef"></div>
-          <div class="field"><label class="field-label" for="pEpoch">执行 epoch</label><input id="pEpoch" placeholder="执行 epoch（如 1）"></div>
-          <div class="field span-2"><label class="field-label" for="pTargets">targets（逗号分隔）</label><input id="pTargets" placeholder="授权绑定了目标时必填，多个用逗号分隔"></div>
+          <div class="field"><label class="field-label" for="pAuth">${tr('ui.107')}</label><input id="pAuth" placeholder="${tr('ui.279')}"></div>
+          <div class="field"><label class="field-label" for="pSession">${tr('ui.108')}</label><input id="pSession" placeholder="${tr('ui.280')}"></div>
+          <div class="field"><label class="field-label" for="pEpoch">${tr('ui.109')}</label><input id="pEpoch" placeholder="${tr('ui.281')}"></div>
+          <div class="field span-2"><label class="field-label" for="pTargets">${tr('ui.110')}</label><input id="pTargets" placeholder="${tr('ui.278')}"></div>
         </div>
         <div class="field-row">
-          <button class="btn btn-danger btn-sm" type="button" onclick="purgeInferencesFromUi()">清除全部推断</button>
+          <button class="btn btn-danger btn-sm" type="button" onclick="purgeInferencesFromUi()">${tr('ui.250')}</button>
         </div>
       </details>
     </div>
     <div class="card" id="card-habit-shadows">
-      <div class="card-head"><h2>影子习惯（仅记录）</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">刷新</button></div>
-      <p class="hint">这些只是记录下来的固定模式（触发 → 做法），不参与决策、排序、注入或授权，也不会自动执行；可以在 DSH「生命记忆」面板里清除。</p>
-      <div id="habitShadows" class="hint">尚未读取。</div>
+      <div class="card-head"><h2>${tr('ui.251')}</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.252')}</p>
+      <div id="habitShadows" class="hint">${tr('ui.230')}</div>
     </div>
     <details class="fold" id="settingsToken">
-      <summary>本地能力 token（配对用）</summary>
-      <p class="hint">API 需要本地能力 token；本页已自动携带，不用手动输入。DSH「生命记忆」面板在本机会自动配对（服务端只对回环来源发放 token）；只有自动配对失败时，才需要从本页复制后粘贴过去。</p>
+      <summary>${tr('ui.253')}</summary>
+      <p class="hint">${tr('ui.254')}</p>
       <div class="token-row">
-        <span class="token-label">本地能力 token</span>
+        <span class="token-label">${tr('ui.255')}</span>
         <code id="tokenText" class="token"></code>
-        <button class="btn" type="button" onclick="copyToken()">复制 token</button>
+        <button class="btn" type="button" onclick="copyToken()">${tr('ui.256')}</button>
       </div>
-      <p class="hint">配对说明：打开 DSH 设置里的「生命记忆」面板 →「连接」→ 粘贴这个 token → 点「配对并连接」。token 只保存在该浏览器的 localStorage，请求带 x-life-ui-token；没有免 token 模式。</p>
+      <p class="hint">${tr('ui.257')}</p>
     </details>
     <details class="fold">
-      <summary>服务地址与端口</summary>
-      <p class="hint">本页只监听本机回环地址 127.0.0.1:3210，外部机器访问不到。非浏览器调用：启动时用 <code>--token &lt;token，至少16字符&gt;</code> 或环境变量 <code>LIFE_UI_TOKEN</code> 指定 token，请求带 <code>x-life-ui-token</code> 头；未指定时每个进程随机生成并在启动日志打印。</p>
+      <summary>${tr('ui.258')}</summary>
+      <p class="hint">${tr('ui.259')} <code>${tr('ui.260')}</code> ${tr('ui.261')} <code>LIFE_UI_TOKEN</code> ${tr('ui.262')} <code>x-life-ui-token</code> ${tr('ui.263')}</p>
     </details>
     <details class="fold">
-      <summary>数据库路径</summary>
-      <p class="hint">当前数据库：<code id="settingsDb">—</code>（同一路径也显示在「概览」的数据库状态卡里）。备份与恢复写入的路径以每次操作的输入为准。</p>
+      <summary>${tr('ui.264')}</summary>
+      <p class="hint">${tr('ui.265')}<code id="settingsDb">—</code>${tr('ui.266')}</p>
     </details>
     <details class="fold">
-      <summary>刷新与重试策略</summary>
-      <p class="hint">页面不会自动轮询，点「刷新」或切换分栏时重新读取状态。后台反思/整合失败会记录「反思待重试」，候选会保留，下次自动重试，不需要你操作。</p>
+      <summary>${tr('ui.267')}</summary>
+      <p class="hint">${tr('ui.268')}</p>
     </details>
     <details class="fold">
-      <summary>危险操作与 C-08 授权</summary>
-      <p class="hint">删除、恢复、生命周期切换属于高风险操作：需要 owner 的明确授权（C-08 授权），并显式提供 authorizationRef、sessionRef 与当前 epoch。页面不会代填默认值；缺少任何一项都会被拒绝且数据不变。</p>
+      <summary>${tr('ui.269')}</summary>
+      <p class="hint">${tr('ui.270')}</p>
     </details>
-  </section>${docsPanelMarkup}${graphPanelMarkup}
+  </section>${docsPanelMarkup(locale)}${graphPanelMarkup(locale)}
   <div class="modal-backdrop" id="importDialog" role="dialog" aria-modal="true" aria-labelledby="importDialogTitle" hidden>
     <div class="modal">
       <h2 id="importDialogTitle">${tr('import.preview.confirm')}</h2>
@@ -2310,11 +2397,22 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
   </div>
 </main>
 <script>
+const I18N_LOCALE = ${JSON.stringify(pageLocale)};
+const I18N = ${JSON.stringify(pageMessages).replace(/</g, '\\u003c')};
+function T(key, params) {
+  let text = Object.prototype.hasOwnProperty.call(I18N, key) ? I18N[key] : key;
+  if (params && typeof params === 'object') {
+    text = String(text).replace(/\{(\w+)\}/g, function (match, name) {
+      return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
+    });
+  }
+  return text;
+}
 const TOKEN = ${tokenLiteral};
 // v1.0 FR-43 / audit UX P1-2: enum → Chinese maps come from context.mjs so
 // the page and the API share one source of truth (state / time_band values).
-const CONTEXT_STATE_LABELS = ${JSON.stringify(STATE_LABELS)};
-const CONTEXT_TIME_BAND_LABELS = ${JSON.stringify(TIME_BAND_LABELS)};
+const CONTEXT_STATE_LABELS = ${JSON.stringify(pageStateLabels)};
+const CONTEXT_TIME_BAND_LABELS = ${JSON.stringify(pageTimeBandLabels)};
 const out = document.getElementById('out');
 const vizOut = document.getElementById('vizOut');
 const vizCards = document.getElementById('vizCards');
@@ -2337,7 +2435,7 @@ function clearFlash() {
   flashBox.textContent = '';
 }
 function show(v) { out.textContent = typeof v === 'string' ? v : JSON.stringify(v, null, 2) }
-function clearOut() { out.textContent = '（操作结果会显示在这里）' }
+function clearOut() { out.textContent = T('ui.305') }
 const vizShow = (text) => { vizOut.textContent = text };
 const fmtTime = (ms) => { const n = Number(ms); return Number.isFinite(n) ? new Date(n).toLocaleString() : String(ms) };
 function el(tag, cls, text) {
@@ -2351,14 +2449,14 @@ function badge(text, kind) { return el('span', 'badge badge-' + (kind || 'muted'
 function errorText(error) {
   return (error && error.message ? error.message : String(error))
     + (error && error.code ? ' [' + error.code + ']' : '')
-    + (error && error.hint ? ' ｜ 下一步：' + error.hint : '');
+    + (error && error.hint ? T('ui.306') + error.hint : '');
 }
 document.getElementById('tokenText').textContent = TOKEN;
 async function copyToken() {
   // Receipt is the toast only: a copied-token note must not sit forever in the
   // raw JSON result box (it is not an operation result), and the toast fades.
-  try { await navigator.clipboard.writeText(TOKEN); flash('token 已复制，可直接粘贴到「生命记忆」面板的「连接」里', 'ok') }
-  catch (error) { show('自动复制失败，请手动选择 token 文本'); flash('自动复制失败，请手动选择 token 文本后复制', 'danger') }
+  try { await navigator.clipboard.writeText(TOKEN); flash(T('ui.307'), 'ok') }
+  catch (error) { show(T('ui.308')); flash(T('ui.309'), 'danger') }
 }
 async function call(path, method = 'GET', payload) {
   try {
@@ -2375,19 +2473,19 @@ async function call(path, method = 'GET', payload) {
     if (!r.ok) {
       const message = data && data.error ? data.error : ('HTTP ' + r.status);
       const code = data && data.code ? ' [' + data.code + ']' : '';
-      flash('失败：' + message + code + (data && data.hint ? ' ｜ 下一步：' + data.hint : ''), 'danger');
+      flash(T('ui.310') + message + code + (data && data.hint ? T('ui.306') + data.hint : ''), 'danger');
     } else {
-      flash('已完成：' + path, 'ok');
+      flash(T('ui.311') + path, 'ok');
     }
     return data;
   } catch (error) {
-    flash('无法连接本地 life 服务（127.0.0.1:3210）；请确认服务已启动后重试。', 'danger');
+    flash(T('ui.312'), 'danger');
     // Audit v1.0 (UX P2-10): raw network/SyntaxError messages can carry paths
     // or internals — log them, show fixed Chinese copy to the owner.
     if (typeof console !== 'undefined' && typeof console.error === 'function') {
       console.error('life-ui request failed:', error);
     }
-    show('请求失败：连接本地 life 服务失败，请确认服务已启动后重试。');
+    show(T('ui.313'));
   }
 }
 const value = (id) => document.getElementById(id).value.trim();
@@ -2411,8 +2509,8 @@ async function getJson(path) {
 function renderStatus(s, lifecycle) {
   if (!s || typeof s !== 'object') return;
   const conn = document.getElementById('connBadge');
-  if (s.ok === false) { conn.className = 'badge badge-danger'; conn.textContent = '服务异常' }
-  else { conn.className = 'badge badge-ok'; conn.textContent = '已连接' }
+  if (s.ok === false) { conn.className = 'badge badge-danger'; conn.textContent = T('ui.314') }
+  else { conn.className = 'badge badge-ok'; conn.textContent = T('ui.315') }
   const dbNode = document.getElementById('statDb');
   dbNode.textContent = s.db || '—'; dbNode.title = s.db || '';
   const dbSetting = document.getElementById('settingsDb');
@@ -2428,9 +2526,9 @@ function renderStatus(s, lifecycle) {
   }
   const counts = s.counts || {};
   const labels = [
-    ['episodes', '经历'], ['encoding_candidates', '候选'], ['diary_entries', '日记'],
-    ['reflections', '反思'], ['self_state_versions', '自状态'], ['prospective_items', '前瞻'], ['recall_traces', '召回'],
-    ['relationships', '关系'], ['affect_markers', '情绪'], ['relationship_evidence', '关系证据'], ['process_runs', '过程回执'],
+    ['episodes', T('ui.316')], ['encoding_candidates', T('ui.317')], ['diary_entries', T('ui.318')],
+    ['reflections', T('ui.319')], ['self_state_versions', T('ui.320')], ['prospective_items', T('ui.321')], ['recall_traces', T('ui.322')],
+    ['relationships', T('ui.323')], ['affect_markers', T('ui.324')], ['relationship_evidence', T('ui.325')], ['process_runs', T('ui.326')],
   ];
   const chips = document.getElementById('statCounts');
   clearNode(chips);
@@ -2441,16 +2539,16 @@ function renderStatus(s, lifecycle) {
     chip.appendChild(document.createTextNode(' ' + pair[1]));
     chips.appendChild(chip);
   }
-  if (chips.childNodes.length === 0) chips.appendChild(el('span', 'muted small', '（无计数）'));
-  document.getElementById('statSelf').textContent = s.selfState ? s.selfState : '（暂无自状态）';
+  if (chips.childNodes.length === 0) chips.appendChild(el('span', 'muted small', T('ui.327')));
+  document.getElementById('statSelf').textContent = s.selfState ? s.selfState : T('ui.328');
   const pending = s.retryPending && typeof s.retryPending === 'object'
     ? Number(s.retryPending.count || 0) : Number(s.retryPending || 0);
   const retryBadge = document.getElementById('retryBadge');
   if (pending > 0) {
     retryBadge.hidden = false;
-    retryBadge.textContent = '反思待重试：' + pending;
-    const chip = el('span', 'chip chip-warn', '反思待重试：' + pending);
-    chip.title = '后台反思/整合上一轮未完成，候选已保留，下次自动重试';
+    retryBadge.textContent = T('ui.329') + pending;
+    const chip = el('span', 'chip chip-warn', T('ui.329') + pending);
+    chip.title = T('ui.330');
     chips.appendChild(chip);
   } else {
     retryBadge.hidden = true;
@@ -2461,11 +2559,11 @@ let currentTimelineKind = 'all';
 let currentTimelineCount = 0;
 let peekCandidatesOpen = false;
 function quietStatusText(status) {
-  if (status === 'succeeded') return '已完成';
-  if (status === 'failed') return '上次未完成，下次会自动再试';
-  if (status === 'fallback') return '已完成（保守模式）';
-  if (status === 'running') return '正在整理';
-  return status ? String(status) : '还没有整理记录';
+  if (status === 'succeeded') return T('ui.331');
+  if (status === 'failed') return T('ui.332');
+  if (status === 'fallback') return T('ui.333');
+  if (status === 'running') return T('ui.334');
+  return status ? String(status) : T('ui.335');
 }
 // B9 (v0.8 audit): "昨晚" is only true when the last receipt finished on the
 // local calendar day before today; otherwise show the actual date (or hide).
@@ -2477,16 +2575,16 @@ function localDateKey(ts) {
 }
 function quietRunLabel(ts) {
   const at = Number(ts);
-  if (!Number.isFinite(at) || at <= 0) return '上次安静整理';
+  if (!Number.isFinite(at) || at <= 0) return T('ui.336');
   const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  return localDateKey(at) === localDateKey(yesterday.getTime()) ? '昨晚安静整理' : '上次安静整理：' + localDateKey(at);
+  return localDateKey(at) === localDateKey(yesterday.getTime()) ? T('ui.337') : T('ui.338') + localDateKey(at);
 }
 function embedStatusText(status) {
-  if (status === 'ready') return '可用';
-  if (status === 'rebuilding') return '正在重建';
-  if (status === 'rebuild_required') return '需要重建索引';
-  if (status === 'disabled') return '未启用';
-  return status ? String(status) : '未知';
+  if (status === 'ready') return T('ui.339');
+  if (status === 'rebuilding') return T('ui.340');
+  if (status === 'rebuild_required') return T('ui.341');
+  if (status === 'disabled') return T('ui.342');
+  return status ? String(status) : T('ui.343');
 }
 async function loadObservability() {
   const strip = document.getElementById('healthStrip');
@@ -2505,15 +2603,15 @@ async function loadObservability() {
     const usageSignal = data.usageSignal || {};
     const coverage = embed.coverage === null || embed.coverage === undefined ? null : Math.round(Number(embed.coverage) * 100) + '%';
     const cells = [
-      ['上次备份', backup.lastAt ? fmtTime(backup.lastAt) + (backup.ok === false ? '（未完成）' : '') : '未知'],
-      ['24h 预算余量', budget.calls === null || budget.calls === undefined ? '未知' : ('已用 ' + budget.calls + ' / ' + (budget.cap === null || budget.cap === undefined ? '未知' : budget.cap) + ' 次')],
-      ['自状态 token', selfState.tokens === null || selfState.tokens === undefined ? ('— / ' + (selfState.cap || '未知')) : (selfState.tokens + ' / ' + selfState.cap)],
-      ['反思待重试', traces.pendingAudit === null || traces.pendingAudit === undefined ? '未知' : String(traces.pendingAudit)],
-      ['安静整理', quiet.lastStatus ? quietStatusText(quiet.lastStatus) : '还没有整理记录'],
-      ['过程运行', typeof processes.enabled === 'boolean' ? (processes.enabled ? '已开启' : '已关闭') : '未知'],
-      ['心跳', heartbeat.lastTickAt ? fmtTime(heartbeat.lastTickAt) + (heartbeat.ok === false ? '（异常）' : '') + (heartbeat.nextBucket ? ' · 下次 ' + fmtTime(heartbeat.nextBucket) : '') : '未知'],
-      ['使用信号（今日）', usageSignal.signalsToday === null || usageSignal.signalsToday === undefined ? '未知' : String(usageSignal.signalsToday)],
-      ['语义索引：' + (coverage === null ? '未知' : coverage), embed.status ? embedStatusText(embed.status) : '未知'],
+      [T('ui.344'), backup.lastAt ? fmtTime(backup.lastAt) + (backup.ok === false ? T('ui.345') : '') : T('ui.343')],
+      [T('ui.346'), budget.calls === null || budget.calls === undefined ? T('ui.343') : (T('ui.347') + budget.calls + ' / ' + (budget.cap === null || budget.cap === undefined ? T('ui.343') : budget.cap) + T('ui.348'))],
+      [T('ui.349'), selfState.tokens === null || selfState.tokens === undefined ? ('— / ' + (selfState.cap || T('ui.343'))) : (selfState.tokens + ' / ' + selfState.cap)],
+      [T('ui.350'), traces.pendingAudit === null || traces.pendingAudit === undefined ? T('ui.343') : String(traces.pendingAudit)],
+      [T('ui.351'), quiet.lastStatus ? quietStatusText(quiet.lastStatus) : T('ui.335')],
+      [T('ui.352'), typeof processes.enabled === 'boolean' ? (processes.enabled ? T('ui.353') : T('ui.354')) : T('ui.343')],
+      [T('ui.355'), heartbeat.lastTickAt ? fmtTime(heartbeat.lastTickAt) + (heartbeat.ok === false ? T('ui.356') : '') + (heartbeat.nextBucket ? T('ui.357') + fmtTime(heartbeat.nextBucket) : '') : T('ui.343')],
+      [T('ui.358'), usageSignal.signalsToday === null || usageSignal.signalsToday === undefined ? T('ui.343') : String(usageSignal.signalsToday)],
+      [T('ui.359') + (coverage === null ? T('ui.343') : coverage), embed.status ? embedStatusText(embed.status) : T('ui.343')],
     ];
     for (let i = 0; i < cells.length; i++) {
       const cell = el('div', 'stat');
@@ -2526,9 +2624,9 @@ async function loadObservability() {
       clearNode(quietBox);
       let quietLine = null;
       if (quiet.lastStatus === 'failed') {
-        quietLine = '上次安静整理未完成，下次会自动再试';
+        quietLine = T('ui.360');
       } else if (quiet.newKept !== null && quiet.newKept !== undefined && data.sleep && data.sleep.receipt) {
-        quietLine = quietRunLabel(quiet.lastRunAt) + '：新留下 ' + quiet.newKept + ' 条，归档 ' + (quiet.archived === null || quiet.archived === undefined ? 0 : quiet.archived) + ' 条';
+        quietLine = quietRunLabel(quiet.lastRunAt) + T('ui.361') + quiet.newKept + T('ui.362') + (quiet.archived === null || quiet.archived === undefined ? 0 : quiet.archived) + T('ui.363');
       }
       if (quietLine === null) {
         quietBox.hidden = true;
@@ -2540,7 +2638,7 @@ async function loadObservability() {
         const quietOffBtn = document.createElement('button');
         quietOffBtn.type = 'button';
         quietOffBtn.className = 'btn btn-sm';
-        quietOffBtn.textContent = '直接关';
+        quietOffBtn.textContent = T('ui.364');
         quietOffBtn.onclick = function () { quietOffFromNotice(); };
         quietBox.appendChild(quietOffBtn);
       }
@@ -2550,7 +2648,7 @@ async function loadObservability() {
       clearNode(goalsBox);
       const goals = data.goals && Array.isArray(data.goals.items) ? data.goals.items : [];
       if (goals.length > 0) {
-        goalsBox.appendChild(el('b', null, '未完的愿望：'));
+        goalsBox.appendChild(el('b', null, T('ui.365')));
         goalsBox.appendChild(document.createTextNode(goals.map(function (g) { return g.content; }).join('；')));
       }
     }
@@ -2562,7 +2660,7 @@ async function loadObservability() {
       // hide it just because quiet organize is currently off).
       if (!seen) {
         noticeBox.hidden = false;
-        noticeBox.textContent = '安静整理偶尔会把最近的摘要交给云端模型；语义索引只在本机做；可随时一键关闭。';
+        noticeBox.textContent = T('ui.366');
       } else {
         noticeBox.hidden = true;
         noticeBox.textContent = '';
@@ -2570,7 +2668,7 @@ async function loadObservability() {
     }
   } catch (error) {
     clearNode(strip);
-    strip.appendChild(el('span', 'muted small', '健康摘要暂时不可用：' + errorText(error)));
+    strip.appendChild(el('span', 'muted small', T('ui.367') + errorText(error)));
     // Stale notices from the last successful read would otherwise stay on
     // screen under the error line (e.g. an already-acknowledged 安静整理 notice).
     for (const id of ['healthQuiet', 'healthNotice', 'healthGoals']) {
@@ -2597,39 +2695,43 @@ async function loadTimelineMore() {
   return loadTimelinePage(currentTimelineCount);
 }
 function entrySourceText(item) {
-  if (item.type === 'memory_entry') return item.tier === 'core' ? '核心记忆' : '长期记忆';
-  return '原始片段';
+  if (item.type === 'memory_entry') return item.tier === 'core' ? T('ui.368') : T('ui.369');
+  return T('ui.370');
 }
 // Audit v1.0 UX P1-2: an evidence/source row shows a Chinese kind, not the
 // stored role / enum token (user, episode, ...).
 function sourceKindLabel(kind) {
   const map = {
-    user: '你', assistant: 'AI', system: '系统', episode: '对话片段', diary: '日记',
-    reflection: '反思', sleep: '安静整理', import: '导入', memory_entry: '长期记忆',
+    user: T('ui.371'), assistant: 'AI', system: T('ui.372'), episode: T('ui.373'), diary: T('ui.318'),
+    reflection: T('ui.319'), sleep: T('ui.351'), import: T('ui.374'), memory_entry: T('ui.369'),
   };
-  return map[kind] || '片段';
+  return map[kind] || T('ui.375');
 }
 function renderEntryCard(item, box) {
   const card = el('article', 'item');
   const meta = el('div', 'item-meta');
   meta.appendChild(el('span', 'item-id', entrySourceText(item)));
-  meta.appendChild(el('span', null, (item.kind || '记忆') + ' · ' + fmtTime(item.created_at)));
-  if (item.core) meta.appendChild(badge('核心', 'info'));
+  meta.appendChild(el('span', null, (item.kind || T('ui.376')) + ' · ' + fmtTime(item.created_at)));
+  if (item.core) meta.appendChild(badge(T('ui.377'), 'info'));
   // v1.0 batch 2: neutral guard badge (never the internal policy name).
   // Audit v1.0 UX P2-13: private and never_mention are different promises
   // — say which one the owner actually chose.
   if (item.guard_policy) {
-    meta.appendChild(badge(item.guard_policy === 'private' ? '已设为隐私隐藏' : '已设为不再提起', 'muted'));
+    meta.appendChild(badge(item.guard_policy === 'private' ? T('ui.378') : T('ui.379'), 'muted'));
+  }
+  // FR-46: group names are a display label only (never a recall gate).
+  if (Array.isArray(item.groups)) {
+    for (const group of item.groups) meta.appendChild(badge(T('ui.380') + group.name, 'muted'));
   }
   card.appendChild(meta);
   card.appendChild(el('div', 'item-content', item.content));
   if (item.type === 'memory_entry') {
     const sources = Number(item.source_count || 0);
     const strength = Math.max(0, Math.min(1, Number(item.strength || 0)));
-    const bar = el('div', 'hint', '来源 ' + sources + ' 处 · 强度 ' + '▮'.repeat(Math.round(strength * 8)) + '▯'.repeat(8 - Math.round(strength * 8)));
+    const bar = el('div', 'hint', T('ui.381') + sources + T('ui.382') + '▮'.repeat(Math.round(strength * 8)) + '▯'.repeat(8 - Math.round(strength * 8)));
     card.appendChild(bar);
     const actions = el('div', 'item-actions');
-    const detailBtn = el('button', 'btn btn-sm', '查看详情');
+    const detailBtn = el('button', 'btn btn-sm', T('ui.383'));
     detailBtn.type = 'button';
     detailBtn.addEventListener('click', function () { showEntryDetail(item.id, card) });
     actions.appendChild(detailBtn);
@@ -2637,13 +2739,13 @@ function renderEntryCard(item, box) {
   } else {
     for (const c of item.corrections || []) {
       const corr = el('div', 'correction');
-      corr.appendChild(badge(c.source === 'external' ? '外部修订' : '内部修订', c.source === 'external' ? 'info' : 'muted'));
+      corr.appendChild(badge(c.source === 'external' ? T('ui.384') : T('ui.385'), c.source === 'external' ? 'info' : 'muted'));
       corr.appendChild(document.createTextNode(' ' + correctionLine(c)));
       card.appendChild(corr);
     }
     if ((item.corrections || []).length > 0) {
       const actions = el('div', 'item-actions');
-      const revertBtn = el('button', 'btn btn-sm', '恢复原值');
+      const revertBtn = el('button', 'btn btn-sm', T('ui.386'));
       revertBtn.type = 'button';
       revertBtn.addEventListener('click', function () { revertCorrection(item.id, revertBtn) });
       actions.appendChild(revertBtn);
@@ -2682,34 +2784,34 @@ async function showEntryDetail(id, card) {
     const holder = el('div', 'hint entry-detail');
     const chain = data.revision_chain || [];
     if (chain.length > 0) {
-      holder.appendChild(el('b', null, '修订链：'));
+      holder.appendChild(el('b', null, T('ui.387')));
       for (const rev of chain) {
-        holder.appendChild(el('div', null, '原：' + rev.content + ' → 现：' + (data.entry ? data.entry.content : '') + '（' + fmtTime(rev.superseded_at) + '）'));
+        holder.appendChild(el('div', null, T('ui.388') + rev.content + T('ui.389') + (data.entry ? data.entry.content : '') + '（' + fmtTime(rev.superseded_at) + '）'));
       }
     }
     const change = data.change || {};
-    if (change.previous_redacted) holder.appendChild(el('div', null, '前值已随来源删除'));
-    else if (change.previous) holder.appendChild(el('div', null, '以前记作：' + change.previous.content + ' → 现在改为：' + (change.current ? change.current.content : '') + '（基于 ' + (change.evidence_count || 0) + ' 条新对话）'));
-    if ((data.revision_chain || []).length === 0 && !change.previous && !change.previous_redacted) holder.appendChild(el('div', null, '暂无修订记录。'));
+    if (change.previous_redacted) holder.appendChild(el('div', null, T('ui.390')));
+    else if (change.previous) holder.appendChild(el('div', null, T('ui.391') + change.previous.content + T('ui.392') + (change.current ? change.current.content : '') + T('ui.393') + (change.evidence_count || 0) + T('ui.394')));
+    if ((data.revision_chain || []).length === 0 && !change.previous && !change.previous_redacted) holder.appendChild(el('div', null, T('ui.395')));
     const sources = Array.isArray(data.sources) ? data.sources : [];
-    holder.appendChild(el('div', null, '来源：' + sources.length + ' 处' + (data.derivation === 'derived_summary' ? ' · 整理摘要（不自动带入）' : '')));
+    holder.appendChild(el('div', null, T('ui.396') + sources.length + T('ui.397') + (data.derivation === 'derived_summary' ? T('ui.398') : '')));
     // v0.9 FR-35 owner source panel: collapsed by default; click to expand the
     // original text. Source kinds/dates only — no bare ids are rendered.
     for (const src of sources) {
       const box = el('details', 'hint');
-      const label = sourceKindLabel(src.kind) + ' · ' + fmtTime(src.date) + (src.corrected ? ' · 已纠正' : '');
+      const label = sourceKindLabel(src.kind) + ' · ' + fmtTime(src.date) + (src.corrected ? T('ui.399') : '');
       box.appendChild(el('summary', null, label));
-      box.appendChild(el('div', null, src.content === null || src.content === undefined ? '原文已不可用' : String(src.content)));
+      box.appendChild(el('div', null, src.content === null || src.content === undefined ? T('ui.400') : String(src.content)));
       holder.appendChild(box);
     }
     const entry = data.entry || {};
     if (Number(entry.usage_signal_count || 0) > 0) {
-      holder.appendChild(el('div', null, '被提到过（弱信号）· ' + Number(entry.usage_signal_count) + ' 次' + (entry.last_usage_signal_at ? ' · 最近 ' + fmtTime(entry.last_usage_signal_at) : '')));
+      holder.appendChild(el('div', null, T('ui.401') + Number(entry.usage_signal_count) + T('ui.348') + (entry.last_usage_signal_at ? T('ui.402') + fmtTime(entry.last_usage_signal_at) : '')));
     }
     // v1.0 batch 2 (FR-41/43/44/45): tags, "为什么想起", guard, correction.
     const tags = Array.isArray(data.tags) ? data.tags : [];
     const tagBox = el('div', 'hint');
-    tagBox.appendChild(el('b', null, '情境标签'));
+    tagBox.appendChild(el('b', null, T('ui.403')));
     // FR-43 / audit v1.0 UX P1-3: only when the context switch is on AND this
     // entry was actually hit by a recall trace (contextScore + dims). No trace
     // hit means no explanation line at all.
@@ -2718,15 +2820,15 @@ async function showEntryDetail(id, card) {
       ? data.context.hit : null;
     if (contextHit) {
       const why = contextWhyText(contextHit);
-      if (why) tagBox.appendChild(el('div', null, '为什么想起：' + why));
+      if (why) tagBox.appendChild(el('div', null, T('ui.404') + why));
     }
-    if (tags.length === 0) tagBox.appendChild(el('div', null, '还没有标签（标签不是必填，没有也能正常想起）。'));
+    if (tags.length === 0) tagBox.appendChild(el('div', null, T('ui.405')));
     for (const tag of tags) {
       const row = el('div', null);
       row.appendChild(document.createTextNode(contextDimLabel(tag.dim) + '：' + contextTagValueLabel(tag) + ' '));
       row.appendChild(badge(contextTagSourceLabel(tag.source), tag.source === 'owner' ? 'info' : 'muted'));
       row.appendChild(document.createTextNode(' '));
-      const btn = el('button', 'btn btn-sm', tag.state === 'active' ? '去掉' : '恢复');
+      const btn = el('button', 'btn btn-sm', tag.state === 'active' ? T('ui.406') : T('ui.407'));
       btn.type = 'button';
       btn.addEventListener('click', function () {
         btn.disabled = true;
@@ -2741,9 +2843,9 @@ async function showEntryDetail(id, card) {
     }
     const addRow = el('div', null);
     const tagFormSafe = String(id).replace(/[^a-zA-Z0-9_-]/g, '_');
-    const dimLabel = el('label', 'field-label', '标签维度');
+    const dimLabel = el('label', 'field-label', T('ui.408'));
     dimLabel.htmlFor = 'tagDim-' + tagFormSafe;
-    const valLabel = el('label', 'field-label', '标签值');
+    const valLabel = el('label', 'field-label', T('ui.409'));
     valLabel.htmlFor = 'tagVal-' + tagFormSafe;
     const dimSel = el('select');
     dimSel.id = 'tagDim-' + tagFormSafe;
@@ -2754,13 +2856,13 @@ async function showEntryDetail(id, card) {
     }
     const valInput = el('input');
     valInput.id = 'tagVal-' + tagFormSafe;
-    valInput.placeholder = '标签值（如：部署）';
+    valInput.placeholder = T('ui.410');
     valInput.maxLength = 40;
-    const addBtn = el('button', 'btn btn-sm', '加标签');
+    const addBtn = el('button', 'btn btn-sm', T('ui.411'));
     addBtn.type = 'button';
     addBtn.addEventListener('click', function () {
       const v = String(valInput.value || '').trim();
-      if (!v) { flash('请先填写标签值。', 'danger'); return; }
+      if (!v) { flash(T('ui.412'), 'danger'); return; }
       addBtn.disabled = true;
       call('/api/context/tags', 'POST', { ownerKind: 'memory_entry', ownerId: id, dim: dimSel.value, value: v }).then(function (res) {
         addBtn.disabled = false;
@@ -2776,22 +2878,22 @@ async function showEntryDetail(id, card) {
     addRow.appendChild(addBtn);
     tagBox.appendChild(addRow);
     const scoreDetails = el('details');
-    scoreDetails.appendChild(el('summary', null, '分数怎么算（折起来）'));
-    scoreDetails.appendChild(el('div', null, '话题 0.30 · 对象 0.25 · 场景 0.20 · 状态 0.15 · 时段 0.10；同一维只取最高的一项；每轮最多加 0.20 分，加到原来的分数上，封顶 1.00。'));
+    scoreDetails.appendChild(el('summary', null, T('ui.413')));
+    scoreDetails.appendChild(el('div', null, T('ui.414')));
     tagBox.appendChild(scoreDetails);
     holder.appendChild(tagBox);
     const guardBox = el('div', 'hint');
-    guardBox.appendChild(el('b', null, '不再提起'));
+    guardBox.appendChild(el('b', null, T('ui.415')));
     if (data.guard) {
-      guardBox.appendChild(el('div', null, '已设为「' + (data.guard.policy === 'private' ? '隐私隐藏（保留，导出默认跳过）' : '不再主动提起（保留，随导出）') + '」——不会自动带进对话，原文一直保留。'));
+      guardBox.appendChild(el('div', null, T('ui.416') + (data.guard.policy === 'private' ? T('ui.417') : T('ui.418')) + T('ui.419')));
     } else {
       // FR-45 / audit v1.0 UX P1-1: setting a guard is a light confirmation.
       // The first click only arms the button (no request) and the confirm
       // label says 「不删原文」; the second click sends confirmed:true.
       // Revoking a guard still goes through C-08 (revokeGuardFromUi).
       const guardChoices = [
-        { policy: 'never_mention', idle: '不再主动提起（保留，随导出）', confirm: '确认设为不再主动提起（不删原文）', done: '已设为不再主动提起：不删原文；解除需要 C-08 授权。' },
-        { policy: 'private', idle: '隐私隐藏（保留，导出默认跳过）', confirm: '确认设为隐私隐藏（不删原文）', done: '已设为隐私隐藏：不删原文；解除需要 C-08 授权。' },
+        { policy: 'never_mention', idle: T('ui.418'), confirm: T('ui.420'), done: T('ui.421') },
+        { policy: 'private', idle: T('ui.417'), confirm: T('ui.422'), done: T('ui.423') },
       ];
       for (const choice of guardChoices) {
         const setGuardBtn = el('button', 'btn btn-sm', choice.idle);
@@ -2812,24 +2914,24 @@ async function showEntryDetail(id, card) {
         guardBox.appendChild(document.createTextNode(' '));
       }
     }
-    guardBox.appendChild(el('div', null, '这两项只影响回忆与导出，不删原文；第一次点击只是准备，再点一次才生效；解除需要 C-08 授权。'));
+    guardBox.appendChild(el('div', null, T('ui.424')));
     holder.appendChild(guardBox);
     const corrBox = el('div', 'hint');
-    corrBox.appendChild(el('b', null, '本轮纠偏'));
+    corrBox.appendChild(el('b', null, T('ui.425')));
     const corrInput = el('textarea');
     corrInput.value = String(entry.content || '');
     corrInput.rows = 2;
     corrInput.style.width = '100%';
-    const corrBtn = el('button', 'btn btn-sm', '提交纠偏');
+    const corrBtn = el('button', 'btn btn-sm', T('ui.426'));
     corrBtn.type = 'button';
     corrBtn.addEventListener('click', function () {
       const next = String(corrInput.value || '').trim();
-      if (!next) { flash('纠偏后的内容不能为空。', 'danger'); return; }
+      if (!next) { flash(T('ui.427'), 'danger'); return; }
       corrBtn.disabled = true;
-      call('/api/memory-entries/' + encodeURIComponent(id) + '/correct', 'POST', { content: next, reason: '本轮纠偏' }).then(function (res) {
+      call('/api/memory-entries/' + encodeURIComponent(id) + '/correct', 'POST', { content: next, reason: T('ui.425') }).then(function (res) {
         corrBtn.disabled = false;
         if (res && res.ok) {
-          flash('已纠偏：下一轮就按新内容用；旧版本留在修订记录里。', 'ok');
+          flash(T('ui.428'), 'ok');
           showEntryDetail(id, card);
         }
       });
@@ -2844,7 +2946,7 @@ async function showEntryDetail(id, card) {
   } catch (error) {
     if (card.__entryDetailSeq !== seq) return;
     clearEntryDetail(card);
-    const failed = el('div', 'hint entry-detail', '详情加载失败：' + errorText(error));
+    const failed = el('div', 'hint entry-detail', T('ui.429') + errorText(error));
     card.__entryDetail = failed;
     card.appendChild(failed);
   }
@@ -2853,16 +2955,16 @@ async function peekCandidates() {
   const empty = document.getElementById('entryEmpty');
   if (!empty) return;
   clearNode(empty);
-  empty.appendChild(el('div', 'hint', '正在读取高可信候选…'));
+  empty.appendChild(el('div', 'hint', T('ui.430')));
   try {
     const data = await getJson('/api/candidates?status=candidate&limit=10&sort=confidence');
     clearNode(empty);
-    empty.appendChild(el('div', 'hint', '只读浏览：点“通过”才会写入记忆；不点不会改动任何数据。'));
+    empty.appendChild(el('div', 'hint', T('ui.431')));
     for (const item of (data.items || [])) {
       const card = el('article', 'item');
       card.appendChild(el('div', 'item-content', item.content));
-      card.appendChild(el('div', 'hint', '可信度 ' + (item.confidence ?? '—') + ' · 类型 ' + (kindLabel(item.kind) || '记忆') + ' · ' + fmtTime(item.created_at)));
-      const btn = el('button', 'btn btn-sm', '通过');
+      card.appendChild(el('div', 'hint', T('ui.432') + (item.confidence ?? '—') + T('ui.433') + (kindLabel(item.kind) || T('ui.376')) + ' · ' + fmtTime(item.created_at)));
+      const btn = el('button', 'btn btn-sm', T('ui.434'));
       btn.type = 'button';
       btn.addEventListener('click', function () {
         call('/api/candidate/status', 'POST', { id: item.id, status: 'promoted' }).then(function () { loadEntries(); });
@@ -2870,48 +2972,200 @@ async function peekCandidates() {
       card.appendChild(btn);
       empty.appendChild(card);
     }
-    if (!data.items || data.items.length === 0) empty.appendChild(el('div', 'hint', '暂时没有待判候选。'));
+    if (!data.items || data.items.length === 0) empty.appendChild(el('div', 'hint', T('ui.435')));
     peekCandidatesOpen = true;
   } catch (error) {
     clearNode(empty);
-    empty.appendChild(el('div', 'hint', '候选暂时不可用：' + errorText(error)));
+    empty.appendChild(el('div', 'hint', T('ui.436') + errorText(error)));
   }
 }
 async function loadEntries() {
   const box = document.getElementById('entryCards');
   const empty = document.getElementById('entryEmpty');
   const filter = document.getElementById('entryFilter');
+  const groupFilter = document.getElementById('entryGroupFilter');
   if (!box) return;
   const kind = filter ? filter.value : 'all';
+  const group = groupFilter ? groupFilter.value : '';
+  const groupQuery = group ? '&group=' + encodeURIComponent(group) : '';
   clearNode(box);
   if (empty) clearNode(empty);
   let loadFailure = null;
   try {
     let items = [];
     if (kind === 'memory_entry' || kind === 'all') {
-      const data = await getJson('/api/memory-entries?limit=20&offset=0').catch(function (error) { loadFailure = error; return null; });
+      const data = await getJson('/api/memory-entries?limit=20&offset=0' + groupQuery).catch(function (error) { loadFailure = error; return null; });
       if (data && Array.isArray(data.items)) items = items.concat(data.items.map(function (e) { return Object.assign({ type: 'memory_entry' }, e); }));
     }
     if (kind === 'episode' || kind === 'all') {
-      const data = await getJson('/api/memories?limit=10&offset=0').catch(function (error) { loadFailure = error; return null; });
-      if (data && Array.isArray(data.items)) items = items.concat(data.items.map(function (e) { return { type: 'episode', id: e.id, content: e.content, created_at: e.created_at, corrections: e.corrections || [] }; }));
+      const data = await getJson('/api/memories?limit=10&offset=0' + groupQuery).catch(function (error) { loadFailure = error; return null; });
+      if (data && Array.isArray(data.items)) items = items.concat(data.items.map(function (e) { return { type: 'episode', id: e.id, content: e.content, created_at: e.created_at, corrections: e.corrections || [], groups: e.groups || [] }; }));
     }
     for (const item of items) renderEntryCard(item, box);
     // A failed read must not masquerade as "这里还没有长期记忆" — keep the
     // partial rows (if any) and say the load failed.
-    if (loadFailure && empty) empty.appendChild(el('div', null, '加载失败：' + errorText(loadFailure)));
+    if (loadFailure && empty) empty.appendChild(el('div', null, T('ui.437') + errorText(loadFailure)));
     if (loadFailure) return;
     if (kind !== 'episode' && items.filter(function (i) { return i.type === 'memory_entry'; }).length === 0 && empty) {
-      empty.appendChild(el('div', null, '这里还没有长期记忆；候选审核通过后会出现在这里。'));
-      const peek = el('button', 'btn btn-sm', '先挑 10 条高可信候选看看');
+      empty.appendChild(el('div', null, T('ui.438')));
+      const peek = el('button', 'btn btn-sm', T('ui.439'));
       peek.type = 'button';
       peek.addEventListener('click', peekCandidates);
       empty.appendChild(peek);
     }
-    if (kind === 'all' && items.length === 0 && empty) empty.appendChild(el('div', null, '还没有任何记忆片段。'));
+    if (kind === 'all' && items.length === 0 && empty) empty.appendChild(el('div', null, T('ui.440')));
   } catch (error) {
-    if (empty) empty.appendChild(el('div', null, '加载失败：' + errorText(error)));
+    if (empty) empty.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
+}
+/* ---- FR-46 / C-20: management groups (list filter / export scope / delete
+   unit only; never a recall gate, no active switch) ---- */
+let groupListCache = [];
+let groupEntryChoices = [];
+function syncGroupSelects() {
+  for (const id of ['entryGroupFilter', 'memoryGroupFilter', 'exportGroup']) {
+    const select = document.getElementById(id);
+    if (!select) continue;
+    const current = select.value;
+    clearNode(select);
+    const all = el('option', null, id === 'exportGroup' ? T('ui.441') : T('ui.442'));
+    all.value = '';
+    select.appendChild(all);
+    for (const group of groupListCache) {
+      const option = el('option', null, group.name + '（' + (Number(group.member_count) || 0) + T('ui.443'));
+      option.value = group.id;
+      select.appendChild(option);
+    }
+    select.value = groupListCache.some(function (group) { return group.id === current; }) ? current : '';
+  }
+}
+function groupMemberLabel(member) {
+  const kind = member.owner_kind === 'memory_entry' ? T('ui.369') : (member.owner_kind === 'episode' ? T('ui.370') : T('ui.444'));
+  return kind + ' · ' + (member.preview ? String(member.preview) : T('ui.445')) + (member.live === false ? T('ui.446') : '');
+}
+function groupAuthFields() {
+  const epochRaw = value('groupEpoch');
+  const payload = { authorizationRef: value('groupAuth'), sessionRef: value('groupSession'), epoch: epochRaw === '' ? null : Number(epochRaw) };
+  const targetsRaw = value('groupTargets');
+  if (targetsRaw) payload.targets = targetsRaw.split(',').map(function (s) { return s.trim() }).filter(Boolean);
+  return payload;
+}
+function renderGroups() {
+  const box = document.getElementById('groupCards');
+  if (!box) return;
+  clearNode(box);
+  if (groupListCache.length === 0) {
+    box.appendChild(el('div', 'hint', T('ui.447')));
+    return;
+  }
+  for (const group of groupListCache) {
+    const card = el('article', 'item');
+    const meta = el('div', 'item-meta');
+    meta.appendChild(el('span', 'item-id', group.name));
+    meta.appendChild(el('span', null, T('ui.448') + (Number(group.member_count) || 0) + T('ui.363')));
+    card.appendChild(meta);
+    for (const member of (group.members || [])) {
+      const row = el('div', 'hint', groupMemberLabel(member));
+      if (member.live !== false) {
+        row.appendChild(document.createTextNode(' '));
+        const rm = el('button', 'btn btn-sm', T('ui.449'));
+        rm.type = 'button';
+        rm.addEventListener('click', function () { removeGroupItem(group.id, member.owner_kind, member.owner_id); });
+        row.appendChild(rm);
+      }
+      card.appendChild(row);
+    }
+    if (groupEntryChoices.length > 0) {
+      const addRow = el('div', 'field-row');
+      const select = el('select');
+      select.setAttribute('aria-label', T('ui.450') + group.name + T('ui.451'));
+      for (const entry of groupEntryChoices) {
+        const option = el('option', null, (String(entry.content || '').slice(0, 60) || entry.id));
+        option.value = entry.id;
+        select.appendChild(option);
+      }
+      const add = el('button', 'btn btn-sm', T('ui.452'));
+      add.type = 'button';
+      add.addEventListener('click', function () { addGroupItem(group.id, select.value); });
+      addRow.appendChild(select);
+      addRow.appendChild(add);
+      card.appendChild(addRow);
+    }
+    const delRow = el('div', 'field-row');
+    const del = el('button', 'btn btn-sm btn-danger', T('ui.453'));
+    del.type = 'button';
+    del.addEventListener('click', function () { groupDeleteArmed(group, del); });
+    delRow.appendChild(del);
+    card.appendChild(delRow);
+    box.appendChild(card);
+  }
+}
+function groupDeleteArmed(group, button) {
+  if (button.getAttribute('data-armed') !== '1') {
+    button.setAttribute('data-armed', '1');
+    button.textContent = T('ui.454');
+    return;
+  }
+  const fields = groupAuthFields();
+  if (!fields.authorizationRef || !fields.sessionRef || fields.epoch === null || !Number.isFinite(fields.epoch)) {
+    flash(T('ui.455'), 'danger');
+    return;
+  }
+  button.disabled = true;
+  call('/api/groups/' + encodeURIComponent(group.id), 'DELETE', fields).then(function (data) {
+    if (data && data.ok) {
+      loadEntries(); loadMemories(); loadGroups();
+    } else {
+      button.disabled = false;
+      button.removeAttribute('data-armed');
+      button.textContent = T('ui.453');
+    }
+  }).catch(function () { button.disabled = false; });
+}
+async function loadGroups() {
+  try {
+    const data = await getJson('/api/groups');
+    groupListCache = (data && Array.isArray(data.items)) ? data.items : [];
+  } catch (error) {
+    groupListCache = [];
+    flash(T('ui.456') + errorText(error), 'danger');
+  }
+  try {
+    const entries = await getJson('/api/memory-entries?limit=100');
+    groupEntryChoices = (entries && Array.isArray(entries.items)) ? entries.items : [];
+  } catch (error) { groupEntryChoices = []; }
+  syncGroupSelects();
+  renderGroups();
+}
+function createGroupUi() {
+  const name = value('groupName');
+  if (!name) { flash(T('ui.457'), 'danger'); return; }
+  call('/api/groups', 'POST', { name: name }).then(function (data) {
+    if (data && data.ok) {
+      const input = document.getElementById('groupName');
+      if (input) input.value = '';
+      loadGroups();
+    }
+  });
+}
+function addGroupItem(groupId, entryId) {
+  if (!entryId) { flash(T('ui.458'), 'danger'); return; }
+  call('/api/groups/' + encodeURIComponent(groupId) + '/items', 'POST', { ownerKind: 'memory_entry', ownerId: entryId }).then(function (data) {
+    if (data && data.ok) { loadGroups(); loadEntries(); loadMemories(); }
+  });
+}
+function removeGroupItem(groupId, ownerKind, ownerId) {
+  call('/api/groups/' + encodeURIComponent(groupId) + '/items', 'DELETE', { ownerKind: ownerKind, ownerId: ownerId }).then(function (data) {
+    if (data && data.ok) { loadGroups(); loadEntries(); loadMemories(); }
+  });
+}
+function exportGroupPackage() {
+  const group = value('exportGroup');
+  call('/api/export/package', 'POST', group ? { group: group } : {}).then(function (data) {
+    if (data && data.ok) {
+      flash(T('ui.459') + (data.destination || T('ui.460')) + T('ui.461') + (data.group ? data.group.name : T('ui.462')) + '）', 'ok');
+    }
+  });
 }
 async function loadHabitShadows() {
   const box = document.getElementById('habitShadows');
@@ -2920,19 +3174,19 @@ async function loadHabitShadows() {
     const data = await getJson('/api/habit-shadows');
     const items = Array.isArray(data && data.items) ? data.items : [];
     clearNode(box);
-    if (items.length === 0) { box.appendChild(el('div', null, '还没有记录到习惯影子（仅记录，不参与决策）。')); return; }
+    if (items.length === 0) { box.appendChild(el('div', null, T('ui.463'))); return; }
     for (const item of items) {
       const strength = Math.round(Number(item.strength || 0) * 100);
       const line = el('div', 'hint',
-        (item.label || '（模式）') + ' · 强度 ' + strength + '%'
-        + ' · 成功 ' + (Number(item.successCount) || 0) + ' 次'
-        + ' · 纠正 ' + (Number(item.correctedCount) || 0) + ' 次'
-        + (item.lastUsedAt ? ' · 最近 ' + fmtTime(item.lastUsedAt) : ''));
+        (item.label || T('ui.464')) + T('ui.465') + strength + '%'
+        + T('ui.466') + (Number(item.successCount) || 0) + T('ui.348')
+        + T('ui.467') + (Number(item.correctedCount) || 0) + T('ui.348')
+        + (item.lastUsedAt ? T('ui.402') + fmtTime(item.lastUsedAt) : ''));
       box.appendChild(line);
     }
   } catch (error) {
     clearNode(box);
-    box.appendChild(el('div', null, '加载失败：' + errorText(error)));
+    box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
 }
 function processAuthFields(prefix) {
@@ -2949,42 +3203,42 @@ function processAuthFields(prefix) {
 }
 function selfSourceLabel(source) {
   const map = {
-    narrative: '反思叙述', sentiment: '情绪信号', metacognition: '元认知',
-    habit: '习惯', relationship: '关系', diary: '日记',
+    narrative: T('ui.468'), sentiment: T('ui.469'), metacognition: T('ui.470'),
+    habit: T('ui.471'), relationship: T('ui.323'), diary: T('ui.318'),
   };
   if (!source) return '—';
-  return map[String(source)] || '其他来源';
+  return map[String(source)] || T('ui.472');
 }
 function affectKindLabel(kind) {
-  const map = { warmth: '温暖', frustration: '挫败', worry: '担忧', relief: '放松', uncertain: '不确定' };
+  const map = { warmth: T('ui.473'), frustration: T('ui.474'), worry: T('ui.475'), relief: T('ui.476'), uncertain: T('ui.477') };
   if (!kind) return '—';
-  return map[String(kind)] || '其他';
+  return map[String(kind)] || T('ui.478');
 }
 function processStatusText(status) {
   const map = {
-    succeeded: '已完成', failed: '未完成，会自动再试',
-    skipped_disabled: '未开启', skipped_notice: '未确认告知', skipped_lifecycle: '主体未处于 active',
-    skipped_paused: '已暂停', skipped_epoch: '写入权限已变更', skipped_lease: '另一个写入者正在写',
-    skipped_budget: '超出预算', skipped_rate_limit: '超出今日次数', skipped_no_work: '没有新内容',
+    succeeded: T('ui.331'), failed: T('ui.479'),
+    skipped_disabled: T('ui.480'), skipped_notice: T('ui.481'), skipped_lifecycle: T('ui.482'),
+    skipped_paused: T('ui.483'), skipped_epoch: T('ui.484'), skipped_lease: T('ui.485'),
+    skipped_budget: T('ui.486'), skipped_rate_limit: T('ui.487'), skipped_no_work: T('ui.488'),
   };
   if (status === undefined || status === null || status === '') return '—';
-  return map[String(status)] || '其他状态';
+  return map[String(status)] || T('ui.489');
 }
 function polarityLabel(polarity) {
-  return polarity === 'conflict' ? '不同说法' : (polarity === 'support' ? '支持' : String(polarity || '—'));
+  return polarity === 'conflict' ? T('ui.490') : (polarity === 'support' ? T('ui.491') : String(polarity || '—'));
 }
 function roleLabel(role) {
-  const map = { user: '用户', assistant: '助手', memory: '记忆', system: '系统' };
-  return map[String(role || '')] || '记忆';
+  const map = { user: T('ui.492'), assistant: T('ui.493'), memory: T('ui.376'), system: T('ui.372') };
+  return map[String(role || '')] || T('ui.376');
 }
 function kindLabel(kind) {
-  const map = { fact: '事实', preference: '偏好', constraint: '约束', goal: '目标', relation: '关系', decision: '决定', episode_summary: '对话摘要', other: '其他' };
+  const map = { fact: T('ui.494'), preference: T('ui.495'), constraint: T('ui.496'), goal: T('ui.497'), relation: T('ui.323'), decision: T('ui.498'), episode_summary: T('ui.499'), other: T('ui.478') };
   if (!kind) return '';
-  return map[String(kind)] || '其他';
+  return map[String(kind)] || T('ui.478');
 }
 function conflictStatusText(status) {
-  const map = { open: '待处理', resolved: '已处理', unresolved: '未解决', dismissed: '已忽略' };
-  return map[String(status || '')] || '其他状态';
+  const map = { open: T('ui.500'), resolved: T('ui.501'), unresolved: T('ui.502'), dismissed: T('ui.503') };
+  return map[String(status || '')] || T('ui.489');
 }
 async function loadRelationships() {
   const box = document.getElementById('relationshipCards');
@@ -2994,29 +3248,29 @@ async function loadRelationships() {
     const items = Array.isArray(data.items) ? data.items : [];
     clearNode(box);
     if (items.length === 0) {
-      box.appendChild(el('div', 'empty', '还没有关系印象。开启「关于我的推断」后，系统才会从对话里慢慢归纳。'));
+      box.appendChild(el('div', 'empty', T('ui.504')));
       return;
     }
     for (const rel of items) {
       const card = el('article', 'item');
       const meta = el('div', 'item-meta');
-      meta.appendChild(el('b', null, String(rel.target || '（未命名对象）')));
-      meta.appendChild(badge('依据 ' + (Number(rel.evidenceCount) || 0) + ' 条', 'info'));
-      if (Number(rel.reviewNeeded) === 1) meta.appendChild(badge('存在不同说法', 'warn'));
+      meta.appendChild(el('b', null, String(rel.target || T('ui.505'))));
+      meta.appendChild(badge(T('ui.506') + (Number(rel.evidenceCount) || 0) + T('ui.363'), 'info'));
+      if (Number(rel.reviewNeeded) === 1) meta.appendChild(badge(T('ui.507'), 'warn'));
       meta.appendChild(el('span', 'hint', 'v' + (Number(rel.version) || 1)));
       card.appendChild(meta);
-      card.appendChild(el('div', 'item-content', rel.summary || '（摘要为空）'));
-      if (rel.reviewNote) card.appendChild(el('div', 'hint', '复核提示：' + String(rel.reviewNote)));
+      card.appendChild(el('div', 'item-content', rel.summary || T('ui.508')));
+      if (rel.reviewNote) card.appendChild(el('div', 'hint', T('ui.509') + String(rel.reviewNote)));
       const evidence = Array.isArray(rel.evidence) ? rel.evidence : [];
       for (const ev of evidence) {
         const row = el('div', 'hint',
-          '证据 · ' + (ev.kind === 'episode_mention' ? '对话提到' : String(ev.kind || '证据'))
+          T('ui.510') + (ev.kind === 'episode_mention' ? T('ui.511') : String(ev.kind || T('ui.512')))
           + ' · ' + fmtTime(ev.observedAt) + ' · ' + polarityLabel(ev.polarity));
-        const delBtn = el('button', 'btn btn-sm', '删这条');
+        const delBtn = el('button', 'btn btn-sm', T('ui.513'));
         delBtn.type = 'button';
         delBtn.onclick = async function () {
           const auth = processAuthFields('rel');
-          if (!auth) { flash('删除证据需要先在「高级：C-08 授权」里填写授权 ref、会话与 epoch；未发送请求。', 'danger'); return; }
+          if (!auth) { flash(T('ui.514'), 'danger'); return; }
           const res = await call('/api/relationship-evidence/delete', 'POST', Object.assign({ handle: ev.handle }, auth));
           if (res && res.ok !== false) loadRelationships();
         };
@@ -3025,7 +3279,7 @@ async function loadRelationships() {
         card.appendChild(row);
       }
       const actions = el('div', 'btn-row');
-      const rebuild = el('button', 'btn btn-primary btn-sm', '按现存证据重建摘要');
+      const rebuild = el('button', 'btn btn-primary btn-sm', T('ui.515'));
       rebuild.type = 'button';
       rebuild.onclick = async function () {
         const res = await call('/api/relationships/' + encodeURIComponent(rel.relationship) + '/rebuild-summary', 'POST', {});
@@ -3033,7 +3287,7 @@ async function loadRelationships() {
       };
       actions.appendChild(rebuild);
       if (Number(rel.reviewNeeded) === 1) {
-        const clear = el('button', 'btn btn-sm', '先这样（清掉“存在不同说法”）');
+        const clear = el('button', 'btn btn-sm', T('ui.516'));
         clear.type = 'button';
         clear.onclick = async function () {
           const res = await call('/api/relationships/' + encodeURIComponent(rel.relationship) + '/clear-review', 'POST', {});
@@ -3041,11 +3295,11 @@ async function loadRelationships() {
         };
         actions.appendChild(clear);
       }
-      const delRel = el('button', 'btn btn-sm', '删除整条关系');
+      const delRel = el('button', 'btn btn-sm', T('ui.517'));
       delRel.type = 'button';
       delRel.onclick = async function () {
         const auth = processAuthFields('rel');
-        if (!auth) { flash('删除关系需要先在「高级：C-08 授权」里填写授权 ref、会话与 epoch；未发送请求。', 'danger'); return; }
+        if (!auth) { flash(T('ui.518'), 'danger'); return; }
         const res = await call('/api/relationships/' + encodeURIComponent(rel.relationship), 'DELETE', auth);
         if (res && res.ok !== false) loadRelationships();
       };
@@ -3055,7 +3309,7 @@ async function loadRelationships() {
     }
   } catch (error) {
     clearNode(box);
-    box.appendChild(el('div', null, '加载失败：' + errorText(error)));
+    box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
 }
 async function loadSelfLayers() {
@@ -3072,24 +3326,24 @@ async function loadSelfLayers() {
       const meta = el('div', 'item-meta');
       meta.appendChild(badge(String(layer.label || layer.layer), 'info'));
       if (layer.present) {
-        meta.appendChild(el('span', 'hint', '版本 v' + (layer.version || 1) + ' · 来源 ' + selfSourceLabel(layer.source) + ' · 依据 ' + (Number(layer.sourceCount) || 0) + ' 条' + (layer.updatedAt ? ' · ' + fmtTime(layer.updatedAt) : '')));
+        meta.appendChild(el('span', 'hint', T('ui.519') + (layer.version || 1) + T('ui.520') + selfSourceLabel(layer.source) + T('ui.521') + (Number(layer.sourceCount) || 0) + T('ui.363') + (layer.updatedAt ? ' · ' + fmtTime(layer.updatedAt) : '')));
         card.appendChild(meta);
         card.appendChild(el('div', 'item-content', LayerText(layer)));
         any = true;
       } else {
-        meta.appendChild(el('span', 'hint', '这一层目前没有内容'));
+        meta.appendChild(el('span', 'hint', T('ui.522')));
         card.appendChild(meta);
       }
       box.appendChild(card);
     }
     for (const item of affects) {
       any = true;
-      const row = el('div', 'hint', '此刻情绪标记 · ' + affectKindLabel(item.kind) + ' · 强度 ' + Math.round(Number(item.intensity || 0) * 100) + '%' + (item.createdAt ? ' · ' + fmtTime(item.createdAt) : ''));
-      const del = el('button', 'btn btn-sm', '删这个');
+      const row = el('div', 'hint', T('ui.523') + affectKindLabel(item.kind) + T('ui.465') + Math.round(Number(item.intensity || 0) * 100) + '%' + (item.createdAt ? ' · ' + fmtTime(item.createdAt) : ''));
+      const del = el('button', 'btn btn-sm', T('ui.524'));
       del.type = 'button';
       del.onclick = async function () {
         const auth = processAuthFields('self');
-        if (!auth) { flash('删除情绪标记需要先在「高级：C-08 授权」里填写授权 ref、会话与 epoch；未发送请求。', 'danger'); return; }
+        if (!auth) { flash(T('ui.525'), 'danger'); return; }
         const res = await call('/api/affect/delete', 'POST', Object.assign({ handle: item.handle }, auth));
         if (res && res.ok !== false) loadSelfLayers();
       };
@@ -3097,14 +3351,14 @@ async function loadSelfLayers() {
       row.appendChild(del);
       box.appendChild(row);
     }
-    if (!any) box.appendChild(el('div', 'empty', '三层自我状态目前都还没有内容。它们会在开启「关于我的推断」并积累了足够证据后出现。'));
+    if (!any) box.appendChild(el('div', 'empty', T('ui.526')));
   } catch (error) {
     clearNode(box);
-    box.appendChild(el('div', null, '加载失败：' + errorText(error)));
+    box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
 }
 function LayerText(layer) {
-  return layer && typeof layer.text === 'string' && layer.text.length > 0 ? layer.text : '（这一层目前没有文字）';
+  return layer && typeof layer.text === 'string' && layer.text.length > 0 ? layer.text : T('ui.527');
 }
 async function refreshProcessSettings() {
   const statusEl = document.getElementById('processStatus');
@@ -3115,7 +3369,7 @@ async function refreshProcessSettings() {
     const sw = data.switches || {};
     const notice = data.notice || {};
     if (data.ok === false) {
-      if (statusEl) statusEl.textContent = '状态暂时不可用：' + String(data.error || '未知原因');
+      if (statusEl) statusEl.textContent = T('ui.528') + String(data.error || T('ui.529'));
       if (itemsEl) clearNode(itemsEl);
       return;
     }
@@ -3132,25 +3386,25 @@ async function refreshProcessSettings() {
     const archiveEl = document.getElementById('processesNoticeArchive');
     if (archiveEl) archiveEl.hidden = notice.seen !== true;
     if (statusEl) {
-      const flag = function (v) { return v === true ? '已开启' : (v === false ? '已关闭' : '未知'); };
-      statusEl.textContent = '轻量整理：' + flag(sw.processes) + ' · 定时牵挂：' + flag(sw.heartbeat)
-        + ' · 使用信号回写：' + flag(sw.usedWriteback)
-        + ' · 告知：' + (notice.seen === true ? '已确认' : '未确认')
-        + (data.purgeAt ? ' · 上次清除：' + fmtTime(data.purgeAt) : '');
+      const flag = function (v) { return v === true ? T('ui.353') : (v === false ? T('ui.354') : T('ui.343')); };
+      statusEl.textContent = T('ui.530') + flag(sw.processes) + T('ui.531') + flag(sw.heartbeat)
+        + T('ui.532') + flag(sw.usedWriteback)
+        + T('ui.533') + (notice.seen === true ? T('ui.534') : T('ui.535'))
+        + (data.purgeAt ? T('ui.536') + fmtTime(data.purgeAt) : '');
     }
     if (itemsEl) {
       clearNode(itemsEl);
-      const names = { sentiment: '情绪', relationship: '关系', metacognition: '元认知', narrative: '叙事', habit: '习惯' };
+      const names = { sentiment: T('ui.324'), relationship: T('ui.323'), metacognition: T('ui.470'), narrative: T('ui.537'), habit: T('ui.471') };
       const items = Array.isArray(data.processes) ? data.processes : [];
-      if (items.length === 0) itemsEl.appendChild(el('div', null, '还没有过程记录。'));
+      if (items.length === 0) itemsEl.appendChild(el('div', null, T('ui.538')));
       for (const item of items) {
         itemsEl.appendChild(el('div', null,
           (names[item.process] || item.process) + '：'
-          + (item.lastRunAt ? fmtTime(item.lastRunAt) + ' · ' + processStatusText(item.lastStatus) + (item.paused ? ' · 已暂停' : '') : '还没有运行记录')));
+          + (item.lastRunAt ? fmtTime(item.lastRunAt) + ' · ' + processStatusText(item.lastStatus) + (item.paused ? T('ui.539') : '') : T('ui.540'))));
       }
     }
   } catch (error) {
-    if (statusEl) statusEl.textContent = '状态暂时不可用：' + errorText(error);
+    if (statusEl) statusEl.textContent = T('ui.528') + errorText(error);
     // Do not leave yesterday's process rows under an error line.
     if (itemsEl) clearNode(itemsEl);
   }
@@ -3181,7 +3435,7 @@ async function saveUsedWriteback(checked) {
 }
 async function purgeInferencesFromUi() {
   const auth = processAuthFields('p');
-  if (!auth) { flash('清除全部推断需要先填写 owner 授权 ref、执行会话和 epoch；未发送请求。', 'danger'); return; }
+  if (!auth) { flash(T('ui.541'), 'danger'); return; }
   const res = await call('/api/processes/purge', 'POST', auth);
   if (res && res.ok !== false) {
     refreshProcessSettings(); loadRelationships(); loadSelfLayers();
@@ -3219,23 +3473,23 @@ async function refreshSettings() {
     const obs = await getJson('/api/observability').catch(function () { return null; });
     if (obs) {
       const embed = obs.embed || {};
-      const pct = embed.coverage === null || embed.coverage === undefined ? '未知' : Math.round(Number(embed.coverage) * 100) + '%';
+      const pct = embed.coverage === null || embed.coverage === undefined ? T('ui.343') : Math.round(Number(embed.coverage) * 100) + '%';
       const es = document.getElementById('embedStatus');
-      if (es) es.textContent = '语义索引：' + pct + ' · 模型：' + (embed.model || '未知') + ' · 维度：' + (embed.dim === null || embed.dim === undefined ? '未知' : embed.dim) + ' · 状态：' + embedStatusText(embed.status);
+      if (es) es.textContent = T('ui.359') + pct + T('ui.542') + (embed.model || T('ui.343')) + T('ui.543') + (embed.dim === null || embed.dim === undefined ? T('ui.343') : embed.dim) + T('ui.544') + embedStatusText(embed.status);
       const qs = document.getElementById('quietStatus');
       // B3 (v0.8 audit): three states. Only an explicit true is 已开启;
       // unset must not read as enabled when the default is off.
       const quietFlag = obs.quietOrganize ? obs.quietOrganize.enabled : null;
-      const quietFlagText = quietFlag === true ? '已开启' : (quietFlag === false ? '已关闭' : '未设置（默认关闭）');
-      if (qs) qs.textContent = '安静整理：' + quietFlagText + (obs.quietOrganize && obs.quietOrganize.lastStatus ? ' · 上次：' + quietStatusText(obs.quietOrganize.lastStatus) : ' · 还没有整理记录。今晚安静时会第一次整理。');
+      const quietFlagText = quietFlag === true ? T('ui.353') : (quietFlag === false ? T('ui.354') : T('ui.545'));
+      if (qs) qs.textContent = T('ui.546') + quietFlagText + (obs.quietOrganize && obs.quietOrganize.lastStatus ? T('ui.547') + quietStatusText(obs.quietOrganize.lastStatus) : T('ui.548'));
       const ts = document.getElementById('turnTailStatus');
-      if (ts) ts.textContent = '回合记忆栏：' + (obs.turnTail && obs.turnTail.mode === 'transparent' ? '显示带入条数' : (obs.turnTail && obs.turnTail.mode === 'off' ? '关闭' : '静默（不显示）'));
+      if (ts) ts.textContent = T('ui.549') + (obs.turnTail && obs.turnTail.mode === 'transparent' ? T('ui.550') : (obs.turnTail && obs.turnTail.mode === 'off' ? T('ui.551') : T('ui.552')));
     }
     await loadHabitShadows();
     await refreshProcessSettings();
   } catch (error) {
     const qs = document.getElementById('quietStatus');
-    if (qs) qs.textContent = '设置暂时不可用：' + errorText(error);
+    if (qs) qs.textContent = T('ui.553') + errorText(error);
   }
 }
 async function saveQuietOrganize(enabled, acknowledge) {
@@ -3258,11 +3512,11 @@ async function saveEmbedEnabled(enabled) {
 }
 /* ---- v1.0 batch 2: 情境激活 card / tag editor / guards ---- */
 function contextDimLabel(dim) {
-  const map = { topic: '话题', entity: '对象', scene: '场景', state: '状态', time_band: '时段' };
+  const map = { topic: T('ui.554'), entity: T('ui.555'), scene: T('ui.556'), state: T('ui.557'), time_band: T('ui.558') };
   return map[dim] || dim;
 }
 function contextTagSourceLabel(source) {
-  return source === 'owner' ? '你加的' : (source === 'rule' || source === 'process' ? '自动标记' : '导入');
+  return source === 'owner' ? T('ui.559') : (source === 'rule' || source === 'process' ? T('ui.560') : T('ui.374'));
 }
 // FR-43: one sentence built from the dims a recall trace actually recorded
 // for this entry (never from the entry's tags alone, and never a promise
@@ -3274,7 +3528,7 @@ function contextWhyText(hit) {
     if (label && dims.indexOf(label) === -1) dims.push(label);
   }
   if (dims.length === 0) return '';
-  return '这轮它和你的消息在「' + dims.join('、') + '」上对得上，所以排得靠前了一点。';
+  return T('ui.561') + dims.join('、') + T('ui.562');
 }
 function renderContextCard(data) {
   const c = (data && data.context) || {};
@@ -3290,13 +3544,13 @@ function renderContextCard(data) {
     const parts = ['topic', 'entity', 'scene', 'state', 'time_band'].map(function (dim) {
       return contextDimLabel(dim) + ' ' + Number(dims[dim] || 0).toFixed(2);
     });
-    weights.textContent = '只读权重（改了就换版本）：' + parts.join(' · ') + '；每轮最多加 ' + Number(c.beta || 0.2).toFixed(2) + ' 分（只加到已有分数上，上限 1）。';
+    weights.textContent = T('ui.563') + parts.join(' · ') + T('ui.564') + Number(c.beta || 0.2).toFixed(2) + T('ui.565');
   }
   const status = document.getElementById('contextStatus');
   if (status) {
-    status.textContent = '情境激活：' + (c.enabled === true ? '已开启' : '已关闭（走旧办法）')
-      + ' · 自动打标：' + (c.autotag === true ? '已开启' : '已关闭')
-      + (c.noticeSeen === true ? ' · 已确认首次告知' : ' · 首次告知尚未确认（确认前不写自动标签）');
+    status.textContent = T('ui.566') + (c.enabled === true ? T('ui.353') : T('ui.567'))
+      + T('ui.568') + (c.autotag === true ? T('ui.353') : T('ui.354'))
+      + (c.noticeSeen === true ? T('ui.569') : T('ui.570'));
   }
 }
 async function refreshContextCard() {
@@ -3325,75 +3579,75 @@ async function ackContextNotice() {
 }
 async function clearAutoContextTags() {
   const res = await call('/api/context/tags/clear', 'POST', { sources: ['rule', 'process'] });
-  if (res && res.ok) flash('已清除自动标签（你手动加的标签不动；原文一直保留）。', 'ok');
+  if (res && res.ok) flash(T('ui.571'), 'ok');
   await refreshContextCard();
 }
 /* ---- v1.0 batch 4: 关联 tab (FR-48) + 图谱抽取 card (FR-54) ---- */
 function graphKindLabel(kind) {
-  return kind === 'entity' ? '实体' : (kind === 'relation' ? '关系' : (kind === 'merge' ? '合并' : '候选'));
+  return kind === 'entity' ? T('ui.444') : (kind === 'relation' ? T('ui.323') : (kind === 'merge' ? T('ui.572') : T('ui.317')));
 }
 // Audit v1.0 UX P1-2: entity types, evidence kinds and the common relation
 // kinds are internal enum words — never show them raw in the visible text
 // (the raw value stays available in a collapsed <details> for troubleshooting).
 function graphEntityTypeLabel(type) {
-  const map = { person: '人物', project: '项目', topic: '话题', org: '组织' };
-  return map[type] || '话题';
+  const map = { person: T('ui.573'), project: T('ui.574'), topic: T('ui.554'), org: T('ui.575') };
+  return map[type] || T('ui.554');
 }
 function graphRelationKindLabel(kind) {
   const raw = String(kind === undefined || kind === null ? '' : kind).trim();
   const map = {
-    related_to: '相关', relates_to: '相关', relation: '相关', uses: '使用', use: '使用',
-    works_on: '参与', works_at: '任职于', belongs_to: '属于', part_of: '属于', member_of: '成员',
-    located_in: '位于', lives_in: '住在', likes: '喜欢', loves: '喜欢', knows: '认识',
-    friend: '朋友', friends: '朋友', colleague: '同事', family: '家人', owns: '拥有',
-    created_by: '由…创建', mentions: '提到', depends_on: '依赖', prefers: '偏好', supports: '支持',
-    helps: '帮助', studies: '学习', interested_in: '感兴趣', participant_of: '参与',
+    related_to: T('ui.576'), relates_to: T('ui.576'), relation: T('ui.576'), uses: T('ui.577'), use: T('ui.577'),
+    works_on: T('ui.578'), works_at: T('ui.579'), belongs_to: T('ui.580'), part_of: T('ui.580'), member_of: T('ui.581'),
+    located_in: T('ui.582'), lives_in: T('ui.583'), likes: T('ui.584'), loves: T('ui.584'), knows: T('ui.585'),
+    friend: T('ui.586'), friends: T('ui.586'), colleague: T('ui.587'), family: T('ui.588'), owns: T('ui.589'),
+    created_by: T('ui.590'), mentions: T('ui.591'), depends_on: T('ui.592'), prefers: T('ui.495'), supports: T('ui.491'),
+    helps: T('ui.593'), studies: T('ui.594'), interested_in: T('ui.595'), participant_of: T('ui.578'),
   };
-  if (!raw) return '关联';
+  if (!raw) return T('ui.596');
   if (map[raw.toLowerCase()]) return map[raw.toLowerCase()];
   if (/[\\u4e00-\\u9fff]/.test(raw)) return raw;
-  return '关联';
+  return T('ui.596');
 }
 function graphRawDetails(raw) {
   const value = String(raw === undefined || raw === null ? '' : raw);
   if (!value) return null;
   const box = el('details');
-  box.appendChild(el('summary', null, '原文（技术排查）'));
+  box.appendChild(el('summary', null, T('ui.597')));
   box.appendChild(el('div', null, value));
   return box;
 }
 function graphNameOf(map, id) {
-  return map[id] ? map[id].canonicalName : '（对象 ' + String(id || '').slice(0, 12) + '…）';
+  return map[id] ? map[id].canonicalName : T('ui.598') + String(id || '').slice(0, 12) + '…）';
 }
 function graphCandidateSummary(c) {
   const p = (c && c.payload) || {};
   if (c.kind === 'entity') {
-    return (p.name || '（未命名实体）') + ' · ' + graphEntityTypeLabel(p.type)
-      + ((p.aliases && p.aliases.length) ? ' · 别名：' + p.aliases.join('、') : '')
-      + (p.linkToEntityId ? ' · 关联既有实体' : '');
+    return (p.name || T('ui.599')) + ' · ' + graphEntityTypeLabel(p.type)
+      + ((p.aliases && p.aliases.length) ? T('ui.600') + p.aliases.join('、') : '')
+      + (p.linkToEntityId ? T('ui.601') : '');
   }
   if (c.kind === 'relation') {
     return (p.fromName || p.fromEntityId || '?') + ' → ' + (p.toName || p.toEntityId || '?') + ' · ' + graphRelationKindLabel(p.kind)
-      + (p.conflictWithConfirmed ? ' · 与已确认边冲突（仅待确认，不改写既有边）' : '');
+      + (p.conflictWithConfirmed ? T('ui.602') : '');
   }
   if (c.kind === 'merge') {
     const ids = Array.isArray(p.candidateEntityIds) ? p.candidateEntityIds.join(' / ') : '';
-    return (p.sourceName || ids || p.alias || '?') + ' → ' + (p.targetName || '取其一')
-      + (p.reason === 'ambiguous_alias' ? '（别名有歧义）' : '');
+    return (p.sourceName || ids || p.alias || '?') + ' → ' + (p.targetName || T('ui.603'))
+      + (p.reason === 'ambiguous_alias' ? T('ui.604') : '');
   }
-  return '（未知候选类型）';
+  return T('ui.605');
 }
 function graphEvidenceText(entry) {
   const kind = typeof entry === 'string' ? '' : (entry.evidenceKind || entry.evidence_kind || '');
-  const map = { episode: '对话片段', episode_mention: '对话提到', document: '资料', document_version: '资料版本' };
-  return map[kind] || '证据';
+  const map = { episode: T('ui.373'), episode_mention: T('ui.511'), document: T('ui.606'), document_version: T('ui.607') };
+  return map[kind] || T('ui.512');
 }
 function graphEvidenceRaw(entry) {
   if (typeof entry === 'string') return entry;
   return String(entry.evidenceKind || entry.evidence_kind || '') + ' · ' + String(entry.evidenceRef || entry.evidence_ref || '');
 }
 function graphEvidenceRow(entry) {
-  const row = el('div', 'hint', '证据：' + graphEvidenceText(entry));
+  const row = el('div', 'hint', T('ui.608') + graphEvidenceText(entry));
   const raw = graphEvidenceRaw(entry);
   if (raw && raw !== ' · ') {
     const detail = graphRawDetails(raw);
@@ -3406,7 +3660,7 @@ async function loadGraph() {
     const data = await getJson('/api/graph');
     renderGraph(data);
     renderGraphCard(data);
-  } catch (error) { flash('读取关联失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.609') + errorText(error), 'danger'); }
 }
 function renderGraph(data) {
   const entities = (data && data.entities) || [];
@@ -3416,22 +3670,22 @@ function renderGraph(data) {
   for (let i = 0; i < entities.length; i++) map[entities[i].id] = entities[i];
   const status = document.getElementById('graphStatus');
   if (status) {
-    status.textContent = '已确认实体 ' + entities.length + ' · 已确认关系 ' + relations.length
-      + ' · 待确认候选 ' + ((data && data.pending) === null || (data && data.pending) === undefined ? candidates.length : data.pending)
-      + '（只显示已确认；候选要你确认才会入图）';
+    status.textContent = T('ui.610') + entities.length + T('ui.611') + relations.length
+      + T('ui.612') + ((data && data.pending) === null || (data && data.pending) === undefined ? candidates.length : data.pending)
+      + T('ui.613');
   }
   const entBox = document.getElementById('graphEntities');
   if (entBox) {
     clearNode(entBox);
     if (entities.length === 0) {
-      entBox.appendChild(el('div', 'empty', '还没有已确认的实体。模型提出的候选在下面「待确认候选」里，确认之后才会出现在这里。'));
+      entBox.appendChild(el('div', 'empty', T('ui.614')));
     } else {
       for (let i = 0; i < entities.length; i++) {
         const e = entities[i];
         const row = el('div', 'item');
         row.appendChild(badge(graphEntityTypeLabel(e.type), 'info'));
         row.appendChild(document.createTextNode(' ' + e.canonicalName
-          + ((e.aliases && e.aliases.length) ? '（别名：' + e.aliases.join('、') + '）' : '')));
+          + ((e.aliases && e.aliases.length) ? T('ui.615') + e.aliases.join('、') + '）' : '')));
         entBox.appendChild(row);
       }
     }
@@ -3440,7 +3694,7 @@ function renderGraph(data) {
   if (relBox) {
     clearNode(relBox);
     if (relations.length === 0) {
-      relBox.appendChild(el('div', 'empty', '还没有已确认的关系。'));
+      relBox.appendChild(el('div', 'empty', T('ui.616')));
     } else {
       for (let i = 0; i < relations.length; i++) {
         const r = relations[i];
@@ -3453,7 +3707,7 @@ function renderGraph(data) {
         }
         const evidence = Array.isArray(r.evidence) ? r.evidence : [];
         if (evidence.length === 0) {
-          card.appendChild(el('div', 'hint', '（没有有效证据：这条边不会用于展示或查询）'));
+          card.appendChild(el('div', 'hint', T('ui.617')));
         } else {
           for (let j = 0; j < evidence.length; j++) {
             card.appendChild(graphEvidenceRow(evidence[j]));
@@ -3469,7 +3723,7 @@ function renderGraph(data) {
   if (candBox) {
     clearNode(candBox);
     if (candidates.length === 0) {
-      candBox.appendChild(el('div', 'empty', '还没有待确认候选。开启图谱抽取后，模型提出的候选会出现在这里（默认关闭）。'));
+      candBox.appendChild(el('div', 'empty', T('ui.618')));
     } else {
       for (let i = 0; i < candidates.length; i++) {
         const c = candidates[i];
@@ -3485,14 +3739,14 @@ function renderGraph(data) {
         }
         const refs = Array.isArray(c.evidenceRefs) ? c.evidenceRefs : [];
         for (let j = 0; j < refs.length; j++) card.appendChild(graphEvidenceRow(refs[j]));
-        if (refs.length === 0) card.appendChild(el('div', 'hint', '没有有效证据：不可确认。'));
-        card.appendChild(el('div', 'hint', '来源：模型推断（派生），需你确认；不会自动入图。'));
+        if (refs.length === 0) card.appendChild(el('div', 'hint', T('ui.619')));
+        card.appendChild(el('div', 'hint', T('ui.620')));
         const row = el('div', 'field-row');
-        const okBtn = el('button', 'btn btn-primary btn-sm', '确认');
+        const okBtn = el('button', 'btn btn-primary btn-sm', T('ui.621'));
         okBtn.type = 'button';
         okBtn.disabled = refs.length === 0;
         okBtn.addEventListener('click', function () { acceptGraphCandidate(c.id); });
-        const noBtn = el('button', 'btn btn-sm', '拒绝');
+        const noBtn = el('button', 'btn btn-sm', T('ui.622'));
         noBtn.type = 'button';
         noBtn.addEventListener('click', function () { rejectGraphCandidate(c.id); });
         row.appendChild(okBtn); row.appendChild(noBtn);
@@ -3516,11 +3770,11 @@ function renderGraph(data) {
 }
 async function acceptGraphCandidate(id) {
   const res = await call('/api/graph/candidates/accept', 'POST', { id: id });
-  if (res && res.ok) { flash('已确认，已入图（留审计）。', 'ok'); await loadGraph(); }
+  if (res && res.ok) { flash(T('ui.623'), 'ok'); await loadGraph(); }
 }
 async function rejectGraphCandidate(id) {
   const res = await call('/api/graph/candidates/reject', 'POST', { id: id, reason: 'owner_rejected' });
-  if (res && res.ok) { flash('已拒绝该候选（留档，不入图）。', 'ok'); await loadGraph(); }
+  if (res && res.ok) { flash(T('ui.624'), 'ok'); await loadGraph(); }
 }
 async function mergeSelectedGraphEntities() {
   const src = document.getElementById('graphMergeSource');
@@ -3528,10 +3782,10 @@ async function mergeSelectedGraphEntities() {
   const sourceEntityId = src ? src.value : '';
   const targetEntityId = tgt ? tgt.value : '';
   if (!sourceEntityId || !targetEntityId || sourceEntityId === targetEntityId) {
-    flash('请选择两个不同的已确认实体再合并。', 'danger'); return;
+    flash(T('ui.625'), 'danger'); return;
   }
   const res = await call('/api/graph/entities/merge', 'POST', { sourceEntityId: sourceEntityId, targetEntityId: targetEntityId });
-  if (res && res.ok) { flash('已合并（别名迁移、旧证据保留、留审计）。', 'ok'); await loadGraph(); }
+  if (res && res.ok) { flash(T('ui.626'), 'ok'); await loadGraph(); }
 }
 function renderGraphCard(data) {
   const s = (data && data.settings) || {};
@@ -3546,12 +3800,12 @@ function renderGraphCard(data) {
   if (status) {
     const budget = s.budget || {};
     const last = s.lastRun;
-    const used = budget.used === null || budget.used === undefined ? '未知' : budget.used;
-    const cap = budget.cap === null || budget.cap === undefined ? '未知' : budget.cap;
-    status.textContent = '图谱抽取：' + (s.enabled === true ? '已开启' : '已关闭')
-      + ' · 待确认候选：' + ((data && data.pending) === null || (data && data.pending) === undefined ? '未知' : data.pending)
-      + ' · 今日预算：' + used + ' / ' + cap
-      + (last ? ' · 上次运行：' + (last.status || '未知') + (last.startedAt ? '（' + fmtTime(last.startedAt) + '）' : '') : ' · 上次运行：还没有');
+    const used = budget.used === null || budget.used === undefined ? T('ui.343') : budget.used;
+    const cap = budget.cap === null || budget.cap === undefined ? T('ui.343') : budget.cap;
+    status.textContent = T('ui.627') + (s.enabled === true ? T('ui.353') : T('ui.354'))
+      + T('ui.628') + ((data && data.pending) === null || (data && data.pending) === undefined ? T('ui.343') : data.pending)
+      + T('ui.629') + used + ' / ' + cap
+      + (last ? T('ui.630') + (last.status || T('ui.343')) + (last.startedAt ? '（' + fmtTime(last.startedAt) + '）' : '') : T('ui.631'));
   }
   const gates = document.getElementById('graphExtractionGates');
   if (gates) {
@@ -3559,11 +3813,11 @@ function renderGraphCard(data) {
     // keep the technical values under a collapsed details.
     const rawSurface = s.egressSurface || 'graph_extraction';
     const rawPhase = s.budgetPhase || 'graph_extract';
-    gates.textContent = '前置：一次性披露 ' + (seen ? '已确认' : '未确认')
-      + ' · 外发前必须通过外发闸门（只发往你确认过的模型）'
-      + ' · 每日抽取预算单独计数'
-      + ' · 数据范围：' + (s.dataScope || '未知');
-    const raw = graphRawDetails('surface=' + rawSurface + ' · 预算相位 ' + rawPhase);
+    gates.textContent = T('ui.632') + (seen ? T('ui.534') : T('ui.535'))
+      + T('ui.633')
+      + T('ui.634')
+      + T('ui.635') + (s.dataScope || T('ui.343'));
+    const raw = graphRawDetails('surface=' + rawSurface + T('ui.636') + rawPhase);
     if (raw) gates.appendChild(raw);
   }
 }
@@ -3572,27 +3826,27 @@ async function refreshGraphCard() {
     const data = await getJson('/api/graph');
     renderGraphCard(data);
     renderGraph(data);
-  } catch (error) { flash('读取图谱抽取状态失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.637') + errorText(error), 'danger'); }
 }
 async function saveGraphExtractionSwitch(checked) {
   const res = await call('/api/settings/graph-extraction', 'POST', { enabled: checked === true });
   if (res && res.code === 'GRAPH_EXTRACTION_NOTICE_REQUIRED') {
     const notice = document.getElementById('graphNotice');
     if (notice) notice.hidden = false;
-    flash('开启前需要先读一次披露（provider / 数据范围 / 上限 / 可关）。', 'danger');
+    flash(T('ui.638'), 'danger');
   }
   await refreshGraphCard();
 }
 async function ackGraphNotice() {
   const res = await call('/api/settings/graph-extraction', 'POST', { enabled: true, acknowledgeNotice: true });
-  if (res && res.ok) flash('已记下披露并开启图谱抽取。', 'ok');
+  if (res && res.ok) flash(T('ui.639'), 'ok');
   await refreshGraphCard();
 }
 async function runGraphExtractNow() {
   const res = await call('/api/graph/extract', 'POST', {});
   if (res) {
-    const note = res.skipped ? ('跳过：' + res.skipped) : (res.status || '完成');
-    flash('抽取结果：' + note + (res.written !== undefined ? ' · 新候选 ' + res.written + ' 条' : ''), 'ok');
+    const note = res.skipped ? (T('ui.640') + res.skipped) : (res.status || T('ui.641'));
+    flash(T('ui.642') + note + (res.written !== undefined ? T('ui.643') + res.written + T('ui.363') : ''), 'ok');
   }
   await refreshGraphCard();
 }
@@ -3603,13 +3857,13 @@ async function loadGuards() {
     const data = await getJson('/api/guards');
     clearNode(box);
     const items = Array.isArray(data && data.items) ? data.items : [];
-    if (items.length === 0) { box.appendChild(el('div', null, '还没有设置过「不再提起 / 隐私」的记忆。')); return; }
+    if (items.length === 0) { box.appendChild(el('div', null, T('ui.644'))); return; }
     for (const guard of items) {
       const row = el('div', null);
-      const label = guard.policy === 'private' ? '隐私隐藏（保留，导出默认跳过）' : '不再主动提起（保留，随导出）';
+      const label = guard.policy === 'private' ? T('ui.417') : T('ui.418');
       row.appendChild(badge(label, 'muted'));
-      row.appendChild(document.createTextNode(' ' + (guard.target_kind === 'memory_entry' ? '一条长期记忆' : (guard.target_kind === 'episode' ? '一段经历' : '一个对象')) + ' · ' + fmtTime(guard.updated_at || guard.created_at)));
-      const btn = el('button', 'btn btn-sm', '解除（需 C-08 授权）');
+      row.appendChild(document.createTextNode(' ' + (guard.target_kind === 'memory_entry' ? T('ui.645') : (guard.target_kind === 'episode' ? T('ui.646') : T('ui.647'))) + ' · ' + fmtTime(guard.updated_at || guard.created_at)));
+      const btn = el('button', 'btn btn-sm', T('ui.648'));
       btn.type = 'button';
       btn.addEventListener('click', function () { revokeGuardFromUi(guard.id); });
       row.appendChild(document.createTextNode(' '));
@@ -3618,7 +3872,7 @@ async function loadGuards() {
     }
   } catch (error) {
     clearNode(box);
-    box.appendChild(el('div', null, '加载失败：' + errorText(error)));
+    box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
 }
 async function revokeGuardFromUi(id) {
@@ -3626,10 +3880,10 @@ async function revokeGuardFromUi(id) {
   // Audit v1.0 UX P2-11: the fields this reads live in the 维护 tab's
   // 「删除（危险区）」→「高级：C-08 授权绑定」 (dAuth / dSession / dEpoch);
   // there is no separate 「高级授权栏」.
-  if (!auth) { flash('解除需要 C-08 授权：请先在「维护」页「删除（危险区）」的「高级：C-08 授权绑定」里填写 owner 授权 ref、执行会话与 epoch（action=deleted）。本次未改动任何数据。', 'danger'); return; }
+  if (!auth) { flash(T('ui.649'), 'danger'); return; }
   const res = await call('/api/guards/' + encodeURIComponent(id) + '/revoke', 'POST', auth);
   if (res && res.ok === false) return;
-  flash('已解除；记忆原文一直保留。', 'ok');
+  flash(T('ui.650'), 'ok');
   await loadGuards();
 }
 async function quietDryRun() {
@@ -3639,7 +3893,7 @@ async function quietDryRun() {
     const input = plan.input || {};
     const candidates = Array.isArray(input.candidates) ? input.candidates.length : (Number(input.candidateCount) || 0);
     const calls = Number(plan.modelCalls ?? plan.budget?.maxModelCallsPerRun ?? 2);
-    flash('试运行：将处理 ' + candidates + ' 条候选、预计 ' + calls + ' 次模型调用（试运行不会改动任何数据。）', 'ok');
+    flash(T('ui.651') + candidates + T('ui.652') + calls + T('ui.653'), 'ok');
   }
 }
 async function quietRunNow() {
@@ -3649,7 +3903,7 @@ async function quietRunNow() {
 }
 async function rebuildIndex() {
   const res = await call('/api/embeddings/rebuild', 'POST', {});
-  if (res && res.ok) flash('已开始重建语义索引（后台进行，可稍后刷新查看进度）。', 'ok');
+  if (res && res.ok) flash(T('ui.654'), 'ok');
 }
 async function status() {
   try {
@@ -3662,14 +3916,14 @@ async function status() {
     loadObservability();
   } catch (error) {
     const conn = document.getElementById('connBadge');
-    conn.className = 'badge badge-danger'; conn.textContent = '未连接';
+    conn.className = 'badge badge-danger'; conn.textContent = T('ui.655');
     // Audit v1.0 UX P2-10 (same class as call()): never echo raw error.message
     // (paths / internal sentences) to the page; details go to the server log.
     if (typeof console !== 'undefined' && typeof console.error === 'function') {
       console.error('life-ui status failed:', error);
     }
-    flash('无法连接本地 life 服务（127.0.0.1:3210）；请确认服务已启动后重试。', 'danger');
-    show('状态读取失败：请确认本地 life 服务已启动后重试。');
+    flash(T('ui.312'), 'danger');
+    show(T('ui.656'));
   }
 }
 function showTab(name) {
@@ -3682,7 +3936,7 @@ function showTab(name) {
   if (delArmed) {
     delArmed = false;
     const armedBtn = document.getElementById('delBtn');
-    if (armedBtn) armedBtn.textContent = '删除';
+    if (armedBtn) armedBtn.textContent = T('ui.657');
   }
   const tabs = document.querySelectorAll('[data-tab]');
   for (let i = 0; i < tabs.length; i++) {
@@ -3696,10 +3950,10 @@ function showTab(name) {
     panels[i].hidden = panels[i].getAttribute('data-panel') !== name;
   }
   if (name === 'overview') status();
-  else if (name === 'memories') { loadMemories(); loadEntries(); loadRelationships(); loadSelfLayers(); }
+  else if (name === 'memories') { loadMemories(); loadEntries(); loadGroups(); loadRelationships(); loadSelfLayers(); }
   else if (name === 'timeline') loadTimeline();
   else if (name === 'governance') { status(); loadExpressions(); }
-  else if (name === 'maintenance') status();
+  else if (name === 'maintenance') { status(); loadGroups(); }
   else if (name === 'settings') { refreshSettings(); refreshGraphCard(); }
   else if (name === 'docs') { loadDocs(); loadDocProposals(); }
   else if (name === 'graph') loadGraph();
@@ -3735,7 +3989,7 @@ async function changeLocale(locale) {
       document.documentElement.lang = data.locale === 'en' ? 'en' : 'zh-CN';
       location.reload();
     }
-  } catch (error) { flash('切换语言失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.658') + errorText(error), 'danger'); }
 }
 
 /* ---- FR-49/FR-51: two-step import with a bound preview (keyboard path) ---- */
@@ -3745,13 +3999,13 @@ function readImportFile() {
   return new Promise(function (resolve, reject) {
     const input = document.getElementById('importFile');
     const file = input && input.files && input.files[0];
-    if (!file) { reject(new Error('请先选择一个导入文件（导出的 JSON）')); return; }
+    if (!file) { reject(new Error(T('ui.659'))); return; }
     const reader = new FileReader();
     reader.onload = function () {
       try { resolve(JSON.parse(String(reader.result))); }
-      catch (error) { reject(new Error('文件不是合法的 JSON：' + error.message)); }
+      catch (error) { reject(new Error(T('ui.660') + error.message)); }
     };
-    reader.onerror = function () { reject(new Error('读取文件失败')); };
+    reader.onerror = function () { reject(new Error(T('ui.661'))); };
     reader.readAsText(file);
   });
 }
@@ -3761,25 +4015,25 @@ function readImportFile() {
 // <details> for troubleshooting.
 function importTableLabel(key) {
   const map = {
-    episodes: '对话片段', candidates: '候选', diary: '日记', reflections: '反思', selfStates: '自状态',
-    memoryEntries: '长期记忆', relationships: '关系', relationshipEvidence: '关系证据',
-    affectMarkers: '情绪标记', habitPatterns: '习惯', processRuns: '过程运行', processQueue: '过程队列',
-    processState: '过程状态', contextTags: '情境标签', contextVocab: '情境词表', groups: '分组',
-    itemGroups: '分组归属', recallGuards: '不再提起/隐私标记', documents: '资料', documentVersions: '资料版本',
-    documentsFts: '资料搜索索引', documentProposals: '资料提议', entities: '实体', entityAliases: '别名',
-    relations: '关系边', relationEvidence: '关系证据', graphExtractionCandidates: '图谱候选',
-    graphExtractionRuns: '图谱抽取记录',
+    episodes: T('ui.373'), candidates: T('ui.317'), diary: T('ui.318'), reflections: T('ui.319'), selfStates: T('ui.320'),
+    memoryEntries: T('ui.369'), relationships: T('ui.323'), relationshipEvidence: T('ui.325'),
+    affectMarkers: T('ui.662'), habitPatterns: T('ui.471'), processRuns: T('ui.352'), processQueue: T('ui.663'),
+    processState: T('ui.664'), contextTags: T('ui.403'), contextVocab: T('ui.665'), groups: T('ui.666'),
+    itemGroups: T('ui.667'), recallGuards: T('ui.668'), documents: T('ui.606'), documentVersions: T('ui.607'),
+    documentsFts: T('ui.669'), documentProposals: T('ui.670'), entities: T('ui.444'), entityAliases: T('ui.671'),
+    relations: T('ui.672'), relationEvidence: T('ui.325'), graphExtractionCandidates: T('ui.673'),
+    graphExtractionRuns: T('ui.674'),
   };
-  return map[key] || '其他数据';
+  return map[key] || T('ui.675');
 }
 function importSummaryLineText(line) {
   const raw = String(line === undefined || line === null ? '' : line);
   let m = /^schema\\s+(\\d+)\\s*→\\s*(\\d+)\\s*$/.exec(raw);
-  if (m) return '数据结构版本 v' + m[1] + ' → v' + m[2];
+  if (m) return T('ui.676') + m[1] + ' → v' + m[2];
   m = /^add\\s+(\\d+)\\s*·\\s*update\\s+(\\d+)\\s*·\\s*conflict\\s+(\\d+)\\s*$/.exec(raw);
-  if (m) return '新增 ' + m[1] + ' 条 · 更新 ' + m[2] + ' 条 · 冲突 ' + m[3] + ' 条';
-  m = /^guard\\s+(\\d+)\\s*条$/.exec(raw);
-  if (m) return '不再提起/隐私标记 ' + m[1] + ' 条';
+  if (m) return T('ui.677') + m[1] + T('ui.678') + m[2] + T('ui.679') + m[3] + T('ui.363');
+  m = /^guard\\s+(\\d+)\\s*\\u6761$/.exec(raw);
+  if (m) return T('ui.680') + m[1] + T('ui.363');
   return raw;
 }
 function renderImportSummary(data) {
@@ -3787,9 +4041,9 @@ function renderImportSummary(data) {
   if (!box) return;
   const lines = (data.summary && data.summary.lines) ? data.summary.lines : [];
   box.textContent = '';
-  const title = el('div', null, '新增 ' + data.add + ' · 更新/合并 ' + data.update
-    + ' · 已删不恢复 ' + data.skip_tombstoned + ' · 已清除不恢复 ' + data.skip_purged
-    + ' · 冲突 ' + data.conflicts + ' · 不再提起/隐私标记 ' + data.guards);
+  const title = el('div', null, T('ui.677') + data.add + T('ui.681') + data.update
+    + T('ui.682') + data.skip_tombstoned + T('ui.683') + data.skip_purged
+    + T('ui.684') + data.conflicts + T('ui.685') + data.guards);
   box.appendChild(title);
   const rawLines = [];
   for (const line of lines) {
@@ -3799,17 +4053,17 @@ function renderImportSummary(data) {
   }
   if (rawLines.length > 0) {
     const rawBox = el('details');
-    rawBox.appendChild(el('summary', null, '原文（技术排查）'));
+    rawBox.appendChild(el('summary', null, T('ui.597')));
     rawBox.appendChild(el('div', null, rawLines.join('；')));
     box.appendChild(rawBox);
   }
   if (Array.isArray(data.summary && data.summary.conflicts)) {
     for (const conflict of data.summary.conflicts.slice(0, 8)) {
-      box.appendChild(el('div', null, (conflict.title || '（隐私条目）') + ' · ' + importTableLabel(conflict.table)
+      box.appendChild(el('div', null, (conflict.title || T('ui.686')) + ' · ' + importTableLabel(conflict.table)
         + (conflict.at ? ' · ' + fmtTime(conflict.at) : '')));
     }
   }
-  if (data.conflicts > 0) box.appendChild(el('div', null, '有冲突时提交仍不会写入冲突条目；可先处理后重新预览。'));
+  if (data.conflicts > 0) box.appendChild(el('div', null, T('ui.687')));
   if (liveRegion) liveRegion.textContent = title.textContent;
 }
 async function previewImport() {
@@ -3817,35 +4071,35 @@ async function previewImport() {
     const data = await readImportFile();
     const sessionRef = value('importSession');
     const epochRaw = value('importEpoch');
-    if (!sessionRef) { flash('预览需要执行会话 sessionRef（与 C-08 授权一致）', 'danger'); return; }
-    if (epochRaw === '' || !Number.isFinite(Number(epochRaw))) { flash('预览需要执行 epoch', 'danger'); return; }
+    if (!sessionRef) { flash(T('ui.688'), 'danger'); return; }
+    if (epochRaw === '' || !Number.isFinite(Number(epochRaw))) { flash(T('ui.689'), 'danger'); return; }
     const view = await call('/api/import/preview', 'POST', { data: data, sessionRef: sessionRef, epoch: Number(epochRaw) });
     const confirmBtn = document.getElementById('importPreviewConfirm');
     if (view && view.ok && view.previewId) {
       importPreviewState = { data: data, previewId: view.previewId, fileSha256: view.fileSha256, sessionRef: sessionRef, epoch: Number(epochRaw) };
       renderImportSummary(view);
       if (confirmBtn) { confirmBtn.disabled = false; confirmBtn.focus(); }
-      flash('预览完成（未写入任何数据）：确认前请核对摘要', 'ok');
+      flash(T('ui.690'), 'ok');
     } else {
       importPreviewState = null;
       if (confirmBtn) confirmBtn.disabled = true;
-      flash('预览未完成：' + ((view && view.code) || '数据有变化，请重新预览'), 'danger');
+      flash(T('ui.691') + ((view && view.code) || T('ui.692')), 'danger');
     }
   } catch (error) {
     importPreviewState = null;
     const confirmBtn = document.getElementById('importPreviewConfirm');
     if (confirmBtn) confirmBtn.disabled = true;
-    flash('预览失败：' + errorText(error), 'danger');
+    flash(T('ui.693') + errorText(error), 'danger');
   }
 }
 function openImportDialog() {
-  if (!importPreviewState) { flash('请先预览并确认摘要，再确认导入', 'danger'); return; }
+  if (!importPreviewState) { flash(T('ui.694'), 'danger'); return; }
   const dialog = document.getElementById('importDialog');
   if (!dialog) return;
   importDialogReturnFocus = document.activeElement;
   const body = document.getElementById('importDialogBody');
-  if (body) body.textContent = '将按预览计划导入 ' + importPreviewState.previewId
-    + '。提交时会重新核对 C-08 授权、墓碑、purge 水位、guard、epoch 与计划摘要；任一变化会拒绝且不写入。';
+  if (body) body.textContent = T('ui.695') + importPreviewState.previewId
+    + T('ui.696');
   dialog.hidden = false;
   const confirm = document.getElementById('importDialogConfirm');
   if (confirm) confirm.focus();
@@ -3857,9 +4111,9 @@ function closeImportDialog() {
   importDialogReturnFocus = null;
 }
 async function commitImport() {
-  if (!importPreviewState) { closeImportDialog(); flash('预览已失效，请重新预览', 'danger'); return; }
+  if (!importPreviewState) { closeImportDialog(); flash(T('ui.697'), 'danger'); return; }
   const authRef = value('importAuth');
-  if (!authRef) { flash('确认导入需要 owner 的 C-08 授权 ref（action=imported），未发送请求', 'danger'); return; }
+  if (!authRef) { flash(T('ui.698'), 'danger'); return; }
   const state = importPreviewState;
   try {
     const result = await call('/api/import/commit', 'POST', {
@@ -3871,20 +4125,20 @@ async function commitImport() {
       importPreviewState = null;
       if (confirmBtn) confirmBtn.disabled = true;
       closeImportDialog();
-      flash('导入完成：' + (result.counts ? JSON.stringify(result.counts) : 'ok'), 'ok');
+      flash(T('ui.699') + (result.counts ? JSON.stringify(result.counts) : 'ok'), 'ok');
     } else {
       // PREVIEW_STALE / PREVIEW_HASH_MISMATCH / PREVIEW_CONSUMED: require a re-preview.
       importPreviewState = null;
       if (confirmBtn) confirmBtn.disabled = true;
       closeImportDialog();
-      flash('未导入：' + ((result && result.code) || 'preview stale') + '，请重新预览', 'danger');
+      flash(T('ui.700') + ((result && result.code) || 'preview stale') + T('ui.701'), 'danger');
     }
   } catch (error) {
     importPreviewState = null;
     const confirmBtn = document.getElementById('importPreviewConfirm');
     if (confirmBtn) confirmBtn.disabled = true;
     closeImportDialog();
-    flash('导入失败：' + errorText(error), 'danger');
+    flash(T('ui.702') + errorText(error), 'danger');
   }
 }
 // FR-51: dialog focus containment + Escape to close.
@@ -3911,7 +4165,7 @@ function filterMemories() {
   }
 }
 function correctionLine(c) {
-  return '原：' + c.oldContent + ' → 现：' + c.newContent + '（' + (c.source === 'external' ? '外部修订' : '内部修订') + (c.reason ? '，理由：' + c.reason : '') + '，' + fmtTime(c.createdAt) + '）';
+  return T('ui.388') + c.oldContent + T('ui.389') + c.newContent + '（' + (c.source === 'external' ? T('ui.384') : T('ui.385')) + (c.reason ? T('ui.703') + c.reason : '') + '，' + fmtTime(c.createdAt) + '）';
 }
 function setVizTab(name) {
   const tabs = document.querySelectorAll('[data-viz]');
@@ -3930,53 +4184,58 @@ function vizError(label, error, box) {
 async function loadMemories() {
   setVizTab('memories');
   try {
-    const data = await getJson('/api/memories?limit=20');
+    const groupSelect = document.getElementById('memoryGroupFilter');
+    const group = groupSelect ? groupSelect.value : '';
+    const data = await getJson('/api/memories?limit=20' + (group ? '&group=' + encodeURIComponent(group) : ''));
     const lines = [];
     const items = data.items || [];
     const quarantine = (data.quarantine && data.quarantine.diaryIds) || [];
     clearNode(vizCards);
     if (quarantine.length > 0) {
-      lines.push('隔离标识（legacy_diary_quarantined）：' + quarantine.join(', '));
+      lines.push(T('ui.704') + quarantine.join(', '));
       const note = el('div', 'notice');
-      note.appendChild(badge('已隔离', 'warn'));
-      note.appendChild(el('span', null, '隔离标识（legacy_diary_quarantined）：' + quarantine.join(', ')));
+      note.appendChild(badge(T('ui.705'), 'warn'));
+      note.appendChild(el('span', null, T('ui.704') + quarantine.join(', ')));
       vizCards.appendChild(note);
     }
     for (const item of items) {
       const badges = [];
-      if (item.quarantined) badges.push('已隔离');
-      if (!item.source_id) badges.push('无来源');
-      if (item.uncertain) badges.push('不确定/存在未解决冲突');
+      if (item.quarantined) badges.push(T('ui.705'));
+      if (!item.source_id) badges.push(T('ui.706'));
+      if (item.uncertain) badges.push(T('ui.707'));
       lines.push('· ' + item.id + ' · ' + (item.role || 'memory') + ' · ' + fmtTime(item.created_at) + (badges.length ? ' [' + badges.join(' | ') + ']' : ''));
-      lines.push('  现：' + item.content);
+      lines.push(T('ui.708') + item.content);
       const card = el('article', 'item');
       card.setAttribute('data-search', item.id + ' ' + (item.content || '') + ' ' + (item.role || '') + ' ' + badges.join(' '));
       const meta = el('div', 'item-meta');
       meta.appendChild(el('span', 'item-id', item.id));
       meta.appendChild(el('span', null, roleLabel(item.role) + (item.kind ? ' / ' + kindLabel(item.kind) : '') + ' · ' + fmtTime(item.created_at)));
-      if (item.quarantined) meta.appendChild(badge('已隔离', 'warn'));
-      if (!item.source_id) meta.appendChild(badge('无来源', 'muted'));
-      if (item.uncertain) meta.appendChild(badge('不确定（存在未解决冲突）', 'warn'));
+      if (item.quarantined) meta.appendChild(badge(T('ui.705'), 'warn'));
+      if (!item.source_id) meta.appendChild(badge(T('ui.706'), 'muted'));
+      if (item.uncertain) meta.appendChild(badge(T('ui.709'), 'warn'));
+      if (Array.isArray(item.groups)) {
+        for (const group of item.groups) meta.appendChild(badge(T('ui.380') + group.name, 'muted'));
+      }
       card.appendChild(meta);
       card.appendChild(el('div', 'item-content', item.content));
       for (const c of item.corrections || []) {
         const text = correctionLine(c);
         lines.push('  ' + text);
         const corr = el('div', 'correction');
-        corr.appendChild(badge(c.source === 'external' ? '外部修订' : '内部修订', c.source === 'external' ? 'info' : 'muted'));
+        corr.appendChild(badge(c.source === 'external' ? T('ui.384') : T('ui.385'), c.source === 'external' ? 'info' : 'muted'));
         corr.appendChild(document.createTextNode(' ' + text));
         card.appendChild(corr);
       }
       for (const conflict of item.conflicts || []) {
-        const text = '冲突：' + conflict.id + ' 状态=' + conflictStatusText(conflict.status) + (conflict.reason ? ' 理由=' + conflict.reason : '');
+        const text = T('ui.710') + conflict.id + T('ui.711') + conflictStatusText(conflict.status) + (conflict.reason ? T('ui.712') + conflict.reason : '');
         lines.push('  ' + text);
         card.appendChild(el('div', 'conflict', text));
       }
       const actions = el('div', 'item-actions');
-      const editBtn = el('button', 'btn btn-sm', '编辑');
+      const editBtn = el('button', 'btn btn-sm', T('ui.713'));
       editBtn.type = 'button';
       editBtn.addEventListener('click', function () { editMemory(item.id, item.content, card) });
-      const removeBtn = el('button', 'btn btn-sm btn-danger', '删除');
+      const removeBtn = el('button', 'btn btn-sm btn-danger', T('ui.657'));
       removeBtn.type = 'button';
       removeBtn.addEventListener('click', function () { deleteMemory(item.id, card, removeBtn) });
       actions.appendChild(editBtn);
@@ -3985,12 +4244,12 @@ async function loadMemories() {
       vizCards.appendChild(card);
     }
     if (items.length === 0) {
-      lines.push('（暂无记忆）');
-      vizCards.appendChild(el('div', 'empty', '还没有记忆。你和 AI 对话后，这里会出现记忆片段；也可以点右上角「刷新记忆」重新加载。'));
+      lines.push(T('ui.714'));
+      vizCards.appendChild(el('div', 'empty', T('ui.715')));
     }
     filterMemories();
     vizShow(lines.join('\\n'));
-  } catch (error) { vizError('加载记忆失败', error, vizCards) }
+  } catch (error) { vizError(T('ui.716'), error, vizCards) }
 }
 async function loadTimelinePage(offset) {
   setVizTab('timeline');
@@ -4006,91 +4265,91 @@ async function loadTimelinePage(offset) {
       const feedItems = Array.isArray(data.items) ? data.items : [];
       let lastDay = null;
       for (const item of feedItems) {
-        const day = item.createdAt ? new Date(Number(item.createdAt)).toLocaleDateString() : (item.day || '未知日期');
+        const day = item.createdAt ? new Date(Number(item.createdAt)).toLocaleDateString() : (item.day || T('ui.717'));
         if (day !== lastDay) { groupedBox.appendChild(el('div', 'viz-h', day)); lastDay = day; }
         const card = el('article', 'item');
         if (item.type === 'sleep') {
-          card.appendChild(el('div', 'item-meta', '整理回执 · ' + fmtTime(item.createdAt) + ' · ' + processStatusText(item.status)));
-          card.appendChild(el('div', 'item-content', '新留下 ' + (item.newKept === null || item.newKept === undefined ? 0 : item.newKept) + ' 条，归档 ' + (item.archived === null || item.archived === undefined ? 0 : item.archived) + ' 条'));
-          const expand = el('button', 'btn btn-sm', '展开回执');
+          card.appendChild(el('div', 'item-meta', T('ui.718') + fmtTime(item.createdAt) + ' · ' + processStatusText(item.status)));
+          card.appendChild(el('div', 'item-content', T('ui.719') + (item.newKept === null || item.newKept === undefined ? 0 : item.newKept) + T('ui.362') + (item.archived === null || item.archived === undefined ? 0 : item.archived) + T('ui.363')));
+          const expand = el('button', 'btn btn-sm', T('ui.720'));
           expand.type = 'button';
           expand.addEventListener('click', function () {
             getJson('/api/sleep/runs?limit=1').then(function (r) {
               const receipt = (r.items || [])[0] || {};
-              card.appendChild(el('div', 'hint', '状态：' + processStatusText(receipt.status) + ' · 开始：' + fmtTime(receipt.startedAt) + ' · 结束：' + fmtTime(receipt.finishedAt)));
+              card.appendChild(el('div', 'hint', T('ui.721') + processStatusText(receipt.status) + T('ui.722') + fmtTime(receipt.startedAt) + T('ui.723') + fmtTime(receipt.finishedAt)));
             }).catch(function () {});
           });
           card.appendChild(expand);
         } else {
-          card.appendChild(el('div', 'item-meta', (item.type === 'diary' ? '日记' : '反思') + ' · ' + (item.day || fmtTime(item.createdAt))));
+          card.appendChild(el('div', 'item-meta', (item.type === 'diary' ? T('ui.318') : T('ui.319')) + ' · ' + (item.day || fmtTime(item.createdAt))));
           card.appendChild(el('div', 'item-content', item.text || ''));
         }
         groupedBox.appendChild(card);
       }
       if (feedItems.length === 0) {
-        groupedBox.appendChild(el('div', 'empty', currentTimelineKind === 'sleep' ? '还没有整理记录。今晚安静时会第一次整理。' : '还没有日记或反思。'));
+        groupedBox.appendChild(el('div', 'empty', currentTimelineKind === 'sleep' ? T('ui.724') : T('ui.725')));
       }
       currentTimelineCount = start + feedItems.length;
       const totalNode = document.getElementById('timelineTotal');
-      if (totalNode) totalNode.textContent = '共 ' + (data.total === null || data.total === undefined ? feedItems.length : data.total) + ' 条';
+      if (totalNode) totalNode.textContent = T('ui.726') + (data.total === null || data.total === undefined ? feedItems.length : data.total) + T('ui.363');
       const moreBtn = document.getElementById('timelineMore');
       if (moreBtn) moreBtn.hidden = !(Number(data.total || 0) > currentTimelineCount);
     }
     const quarantine = (data.quarantine && data.quarantine.diaryIds) || [];
     clearNode(box);
-    box.appendChild(el('div', 'viz-h', '日记（来源 / 隔离 / 反思引用）'));
-    lines.push('日记（来源 / 隔离 / 反思引用）：');
+    box.appendChild(el('div', 'viz-h', T('ui.727')));
+    lines.push(T('ui.728'));
     for (const d of data.diary || []) {
       const tags = [];
-      if (d.quarantined) tags.push('已隔离');
-      tags.push((d.sourceRefs && d.sourceRefs.length) ? '来源: ' + d.sourceRefs.join(', ') : '无来源');
-      if (d.referencedByReflections && d.referencedByReflections.length) tags.push('被反思引用: ' + d.referencedByReflections.join(', '));
+      if (d.quarantined) tags.push(T('ui.705'));
+      tags.push((d.sourceRefs && d.sourceRefs.length) ? T('ui.729') + d.sourceRefs.join(', ') : T('ui.706'));
+      if (d.referencedByReflections && d.referencedByReflections.length) tags.push(T('ui.730') + d.referencedByReflections.join(', '));
       lines.push('· ' + d.day + ' · ' + d.id + ' [' + tags.join(' | ') + ']');
       lines.push('  ' + d.text);
       const card = el('article', 'item');
       const meta = el('div', 'item-meta');
       meta.appendChild(el('span', 'item-id', d.id));
       meta.appendChild(el('span', null, d.day));
-      if (d.quarantined) meta.appendChild(badge('已隔离', 'warn'));
-      if (d.sourceRefs && d.sourceRefs.length) meta.appendChild(badge('来源: ' + d.sourceRefs.join(', '), 'info'));
-      else meta.appendChild(badge('无来源', 'muted'));
-      if (d.referencedByReflections && d.referencedByReflections.length) meta.appendChild(badge('被反思引用: ' + d.referencedByReflections.join(', '), 'muted'));
+      if (d.quarantined) meta.appendChild(badge(T('ui.705'), 'warn'));
+      if (d.sourceRefs && d.sourceRefs.length) meta.appendChild(badge(T('ui.729') + d.sourceRefs.join(', '), 'info'));
+      else meta.appendChild(badge(T('ui.706'), 'muted'));
+      if (d.referencedByReflections && d.referencedByReflections.length) meta.appendChild(badge(T('ui.730') + d.referencedByReflections.join(', '), 'muted'));
       card.appendChild(meta);
       card.appendChild(el('div', 'item-content', d.text));
       box.appendChild(card);
     }
     if ((data.diary || []).length === 0) {
-      box.appendChild(el('div', 'empty', '还没有日记。AI 每天可能写一篇日记，写好后会出现在这里。'));
+      box.appendChild(el('div', 'empty', T('ui.731')));
     }
     if (quarantine.length > 0) {
-      lines.push('隔离标识（legacy_diary_quarantined）：' + quarantine.join(', '));
+      lines.push(T('ui.704') + quarantine.join(', '));
       const note = el('div', 'notice');
-      note.appendChild(badge('已隔离', 'warn'));
-      note.appendChild(el('span', null, '隔离标识（legacy_diary_quarantined）：' + quarantine.join(', ')));
+      note.appendChild(badge(T('ui.705'), 'warn'));
+      note.appendChild(el('span', null, T('ui.704') + quarantine.join(', ')));
       box.appendChild(note);
     }
-    box.appendChild(el('div', 'viz-h', '反思（含证据）'));
-    lines.push('反思（含证据）：');
+    box.appendChild(el('div', 'viz-h', T('ui.732')));
+    lines.push(T('ui.733'));
     for (const r of data.reflections || []) {
-      const evidence = (r.evidenceRefs && r.evidenceRefs.length) ? r.evidenceRefs.join(', ') : (r.evidenceSource === 'unavailable' ? '无证据记录' : '—');
-      lines.push('· ' + r.day + ' · ' + r.id + ' [证据: ' + evidence + ']');
+      const evidence = (r.evidenceRefs && r.evidenceRefs.length) ? r.evidenceRefs.join(', ') : (r.evidenceSource === 'unavailable' ? T('ui.734') : '—');
+      lines.push('· ' + r.day + ' · ' + r.id + T('ui.735') + evidence + ']');
       lines.push('  ' + r.text);
       const card = el('article', 'item');
       const meta = el('div', 'item-meta');
       meta.appendChild(el('span', 'item-id', r.id));
       meta.appendChild(el('span', null, r.day));
-      meta.appendChild(badge('证据: ' + evidence, r.evidenceSource === 'unavailable' ? 'muted' : 'info'));
+      meta.appendChild(badge(T('ui.736') + evidence, r.evidenceSource === 'unavailable' ? 'muted' : 'info'));
       card.appendChild(meta);
       card.appendChild(el('div', 'item-content', r.text));
       box.appendChild(card);
     }
     if ((data.reflections || []).length === 0) {
-      box.appendChild(el('div', 'empty', '还没有反思。系统整理完记忆后，反思会出现在这里。'));
+      box.appendChild(el('div', 'empty', T('ui.737')));
     }
     const selfStates = data.selfStates || [];
     if (selfStates.length > 0) {
-      box.appendChild(el('div', 'viz-h', '自状态'));
-      lines.push('自状态：');
+      box.appendChild(el('div', 'viz-h', T('ui.320')));
+      lines.push(T('ui.738'));
       for (const x of selfStates) {
         lines.push('· v' + x.version + ' · ' + fmtTime(x.created_at));
         lines.push('  ' + x.text);
@@ -4105,14 +4364,14 @@ async function loadTimelinePage(offset) {
     }
     const pending = data.retryPending && typeof data.retryPending === 'object' ? Number(data.retryPending.count || 0) : Number(data.retryPending || 0);
     if (pending > 0) {
-      lines.push('反思待重试：' + pending);
+      lines.push(T('ui.329') + pending);
       const note = el('div', 'notice');
-      note.appendChild(badge('反思待重试：' + pending, 'warn'));
-      note.appendChild(el('span', null, '后台反思/整合上一轮没有完成，候选已保留；无需操作，下次会自动重试。'));
+      note.appendChild(badge(T('ui.329') + pending, 'warn'));
+      note.appendChild(el('span', null, T('ui.739')));
       box.appendChild(note);
     }
     vizShow(lines.join('\\n'));
-  } catch (error) { vizError('加载时间线失败', error, box) }
+  } catch (error) { vizError(T('ui.740'), error, box) }
 }
 async function loadExpressions() {
   setVizTab('expressions');
@@ -4121,49 +4380,49 @@ async function loadExpressions() {
     const data = await getJson('/api/expressions?limit=20');
     const lines = [];
     clearNode(box);
-    const note = el('div', 'notice', data.note || '主体表达不等于用户授权。');
+    const note = el('div', 'notice', data.note || T('ui.741'));
     box.appendChild(note);
-    lines.push(data.note || '主体表达不等于用户授权。');
-    box.appendChild(el('div', 'viz-h', '主体表达（type: expression）'));
-    lines.push('主体表达（type: expression）：');
+    lines.push(data.note || T('ui.741'));
+    box.appendChild(el('div', 'viz-h', T('ui.742')));
+    lines.push(T('ui.743'));
     const expressions = data.expressions || [];
     for (const x of expressions) {
-      lines.push('· ' + x.id + ' · ' + (x.subjectExpression || '—') + ' · action=' + x.action + ' · 状态=' + x.status + ' · scope=' + JSON.stringify(x.scope || {}) + ' · targets=' + JSON.stringify(x.targets || []));
+      lines.push('· ' + x.id + ' · ' + (x.subjectExpression || '—') + ' · action=' + x.action + T('ui.744') + x.status + ' · scope=' + JSON.stringify(x.scope || {}) + ' · targets=' + JSON.stringify(x.targets || []));
       const card = el('article', 'item');
       const meta = el('div', 'item-meta');
       meta.appendChild(el('span', 'item-id', x.id));
       meta.appendChild(badge(x.subjectExpression || '—', 'info'));
       meta.appendChild(badge('action=' + x.action, 'muted'));
-      meta.appendChild(badge('状态=' + x.status, x.status === 'active' ? 'ok' : 'muted'));
+      meta.appendChild(badge(T('ui.745') + x.status, x.status === 'active' ? 'ok' : 'muted'));
       card.appendChild(meta);
       card.appendChild(el('div', 'item-content', 'scope: ' + JSON.stringify(x.scope || {}) + ' · targets: ' + JSON.stringify(x.targets || [])));
       box.appendChild(card);
     }
     if (expressions.length === 0) {
-      lines.push('（暂无主体表达）');
-      box.appendChild(el('div', 'empty', '还没有主体表达。AI 从对话里读到明确意愿时，会记录在这里。'));
+      lines.push(T('ui.746'));
+      box.appendChild(el('div', 'empty', T('ui.747')));
     }
-    box.appendChild(el('div', 'viz-h', '用户授权（type: authorization）'));
-    lines.push('用户授权（type: authorization）：');
+    box.appendChild(el('div', 'viz-h', T('ui.748')));
+    lines.push(T('ui.749'));
     const authorizations = data.authorizations || [];
     for (const x of authorizations) {
-      lines.push('· ' + x.id + ' · action=' + x.action + ' · 状态=' + x.status + ' · decision=' + (x.decisionCode || '—') + ' · scope=' + JSON.stringify(x.scope || {}) + ' · targets=' + JSON.stringify(x.targets || []) + ' · session=' + (x.grantorSessionRef || '—') + ' epoch=' + (x.grantorEpoch === null || x.grantorEpoch === undefined ? '—' : x.grantorEpoch));
+      lines.push('· ' + x.id + ' · action=' + x.action + T('ui.744') + x.status + ' · decision=' + (x.decisionCode || '—') + ' · scope=' + JSON.stringify(x.scope || {}) + ' · targets=' + JSON.stringify(x.targets || []) + ' · session=' + (x.grantorSessionRef || '—') + ' epoch=' + (x.grantorEpoch === null || x.grantorEpoch === undefined ? '—' : x.grantorEpoch));
       const card = el('article', 'item');
       const meta = el('div', 'item-meta');
       meta.appendChild(el('span', 'item-id', x.id));
       meta.appendChild(badge('action=' + x.action, 'info'));
-      meta.appendChild(badge('状态=' + x.status, x.status === 'active' ? 'ok' : 'muted'));
+      meta.appendChild(badge(T('ui.745') + x.status, x.status === 'active' ? 'ok' : 'muted'));
       meta.appendChild(badge('decision=' + (x.decisionCode || '—'), 'muted'));
       card.appendChild(meta);
       card.appendChild(el('div', 'item-content', 'scope: ' + JSON.stringify(x.scope || {}) + ' · targets: ' + JSON.stringify(x.targets || []) + ' · session: ' + (x.grantorSessionRef || '—') + ' · epoch: ' + (x.grantorEpoch === null || x.grantorEpoch === undefined ? '—' : x.grantorEpoch)));
       box.appendChild(card);
     }
     if (authorizations.length === 0) {
-      lines.push('（暂无用户授权）');
-      box.appendChild(el('div', 'empty', '还没有用户授权。需要做删除、恢复或生命周期切换时，可以在这里生成 owner 授权。'));
+      lines.push(T('ui.750'));
+      box.appendChild(el('div', 'empty', T('ui.751')));
     }
     vizShow(lines.join('\\n'));
-  } catch (error) { vizError('加载主体表达失败', error, box) }
+  } catch (error) { vizError(T('ui.752'), error, box) }
 }
 function package() {
   // The health strip shows "上次备份"; refresh it once the backup returns.
@@ -4172,12 +4431,12 @@ function package() {
 function verify() { call('/api/verify', 'POST', { path: value('verifyPath') }) }
 function restorePackage() {
   const authRef = value('rAuth');
-  if (!authRef) { flash('恢复需要 owner 授权 ref（authorizationRef）；未发送请求。', 'danger'); return; }
+  if (!authRef) { flash(T('ui.753'), 'danger'); return; }
   const sessionRef = value('rSession');
-  if (!sessionRef) { flash('恢复需要显式执行会话 sessionRef；未发送请求。', 'danger'); return; }
+  if (!sessionRef) { flash(T('ui.754'), 'danger'); return; }
   const epoch = parseEpochInput('rEpoch');
-  if (epoch === null) { flash('恢复需要显式 epoch（非负整数，当前生命周期 epoch）；未发送请求。', 'danger'); return; }
-  if (Number.isNaN(epoch)) { flash('epoch 必须是非负整数；未发送请求。', 'danger'); return; }
+  if (epoch === null) { flash(T('ui.755'), 'danger'); return; }
+  if (Number.isNaN(epoch)) { flash(T('ui.756'), 'danger'); return; }
   call('/api/restore-package', 'POST', {
     package: value('rPackage'), target: value('rTarget'), ledger: value('rLedger'),
     hwm: value('rHwm'), authorizationRef: authRef,
@@ -4190,26 +4449,26 @@ function del() {
   const confirmInput = document.getElementById('delConfirm');
   const confirmation = confirmInput ? String(confirmInput.value || '').trim() : '';
   if (confirmation !== 'DELETE') {
-    flash('删除需要先在「确认文本」里输入 DELETE；未发送请求。', 'danger');
+    flash(T('ui.757'), 'danger');
     return;
   }
   const authRef = value('dAuth');
-  if (!authRef) { flash('删除需要 owner 授权 ref（authorizationRef）；未发送请求。', 'danger'); return; }
+  if (!authRef) { flash(T('ui.758'), 'danger'); return; }
   const sessionRef = value('dSession');
-  if (!sessionRef) { flash('删除需要显式执行会话 sessionRef；未发送请求。', 'danger'); return; }
+  if (!sessionRef) { flash(T('ui.759'), 'danger'); return; }
   const epoch = parseEpochInput('dEpoch');
-  if (epoch === null) { flash('删除需要显式 epoch（非负整数，当前生命周期 epoch）；未发送请求。', 'danger'); return; }
-  if (Number.isNaN(epoch)) { flash('epoch 必须是非负整数；未发送请求。', 'danger'); return; }
+  if (epoch === null) { flash(T('ui.760'), 'danger'); return; }
+  if (Number.isNaN(epoch)) { flash(T('ui.756'), 'danger'); return; }
   if (!delArmed) {
     delArmed = true;
     const delBtnNode = document.getElementById('delBtn');
-    if (delBtnNode) delBtnNode.textContent = '确认删除（不可撤销）';
-    flash('再点一次「确认删除（不可撤销）」才会执行；点「取消」可放弃。', 'danger');
+    if (delBtnNode) delBtnNode.textContent = T('ui.761');
+    flash(T('ui.762'), 'danger');
     return;
   }
   delArmed = false;
   const delBtnNode2 = document.getElementById('delBtn');
-  if (delBtnNode2) delBtnNode2.textContent = '删除';
+  if (delBtnNode2) delBtnNode2.textContent = T('ui.657');
   call('/api/delete-inventory', 'POST', {
     db: value('del') || ${JSON.stringify(effectiveDbPath)}, confirm: confirmation,
     authorizationRef: authRef, sessionRef: sessionRef, epoch: epoch,
@@ -4218,8 +4477,8 @@ function del() {
 function cancelDelete() {
   delArmed = false;
   const delBtnNode = document.getElementById('delBtn');
-  if (delBtnNode) delBtnNode.textContent = '删除';
-  flash('已取消删除，未发送请求。', 'ok');
+  if (delBtnNode) delBtnNode.textContent = T('ui.657');
+  flash(T('ui.763'), 'ok');
 }
 function parseEpochInput(id) {
   const raw = value(id);
@@ -4234,25 +4493,25 @@ function splitTargets(raw) {
 }
 async function createAuthorization() {
   const action = value('authAction');
-  if (!action) { flash('请填写授权动作 action（例如 deleted）；未发送请求。', 'danger'); return; }
+  if (!action) { flash(T('ui.764'), 'danger'); return; }
   const expiresRaw = value('authExpires');
   let expiresAt = Number(expiresRaw);
   if (expiresRaw !== '' && !Number.isFinite(expiresAt)) expiresAt = Date.parse(expiresRaw);
   if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
-    flash('请填写未来的 expiresAt（毫秒时间戳或 ISO 时间）；未发送请求。', 'danger');
+    flash(T('ui.765'), 'danger');
     return;
   }
   const grantorSessionRef = value('authSession');
-  if (!grantorSessionRef) { flash('生成 owner 授权需要显式填写 grantorSessionRef（执行会话）；未发送请求。', 'danger'); return; }
+  if (!grantorSessionRef) { flash(T('ui.766'), 'danger'); return; }
   const grantorEpoch = parseEpochInput('authEpoch');
   if (grantorEpoch === null || Number.isNaN(grantorEpoch)) {
-    flash('生成 owner 授权需要显式填写 grantorEpoch（非负整数）；未发送请求。', 'danger');
+    flash(T('ui.767'), 'danger');
     return;
   }
   let scope = null;
   try { scope = JSON.parse(value('authScope') || 'null') } catch (error) { scope = null }
   if (!scope || typeof scope !== 'object' || Array.isArray(scope)) {
-    flash('scope 必须是合法 JSON 对象（例如 {"action":"deleted"}）；未发送请求。', 'danger');
+    flash(T('ui.768'), 'danger');
     return;
   }
   const payload = {
@@ -4275,22 +4534,22 @@ async function createAuthorization() {
 }
 async function transitionLifecycle() {
   const to = value('govTo');
-  if (!to) { flash('请先选择目标生命周期状态；未发送请求。', 'danger'); return; }
+  if (!to) { flash(T('ui.769'), 'danger'); return; }
   const payload = { to: to, reason: value('govReason') || 'ui-transition' };
   const authRef = value('govAuth');
   const highRisk = to === 'retired' || to === 'deleted' || (to === 'active' && currentLifecycleState !== 'seed');
   if (highRisk) {
     if (!authRef) {
-      flash('高风险转换需要 owner 授权 ref（authorizationRef）；生命周期未变更，未发送请求。', 'danger');
+      flash(T('ui.770'), 'danger');
       return;
     }
     if (!value('govSession')) {
-      flash('高风险转换需要显式执行会话 sessionRef；生命周期未变更，未发送请求。', 'danger');
+      flash(T('ui.771'), 'danger');
       return;
     }
     const epoch = parseEpochInput('govEpoch');
     if (epoch === null || Number.isNaN(epoch)) {
-      flash('高风险转换需要显式 epoch（非负整数）；生命周期未变更，未发送请求。', 'danger');
+      flash(T('ui.772'), 'danger');
       return;
     }
     payload.authorizationRef = authRef;
@@ -4308,21 +4567,21 @@ function openMemoryEditor(card, id, current) {
   const input = document.createElement('textarea');
   input.className = 'item-editor-input';
   input.value = current === undefined || current === null ? '' : String(current);
-  input.setAttribute('aria-label', '编辑记忆内容');
+  input.setAttribute('aria-label', T('ui.773'));
   input.rows = 4;
   editor.appendChild(input);
   const actions = el('div', 'item-editor-actions');
-  const save = el('button', 'btn btn-sm btn-primary', '保存');
+  const save = el('button', 'btn btn-sm btn-primary', T('ui.774'));
   save.type = 'button';
-  const cancel = el('button', 'btn btn-sm', '取消');
+  const cancel = el('button', 'btn btn-sm', T('ui.775'));
   cancel.type = 'button';
-  const note = el('span', 'muted small', '保存后原值会保留为纠错记录；取消不会改动数据。');
+  const note = el('span', 'muted small', T('ui.776'));
   const error = el('div', 'item-editor-error');
   error.hidden = true;
   const setSaving = function (saving) {
     save.disabled = saving;
     cancel.disabled = saving;
-    save.textContent = saving ? '保存中…' : '保存';
+    save.textContent = saving ? T('ui.777') : T('ui.774');
   };
   const close = function () { if (editor.parentNode) editor.parentNode.removeChild(editor); };
   cancel.addEventListener('click', function () { close(); });
@@ -4340,11 +4599,11 @@ function openMemoryEditor(card, id, current) {
       if (result && result.ok !== false) { close(); loadMemories(); return; }
       setSaving(false);
       error.hidden = false;
-      error.textContent = '保存失败：服务端未确认成功，数据未改动。';
+      error.textContent = T('ui.778');
     }).catch(function (failure) {
       setSaving(false);
       error.hidden = false;
-      error.textContent = '保存失败：' + (failure && failure.message ? failure.message : String(failure));
+      error.textContent = T('ui.779') + (failure && failure.message ? failure.message : String(failure));
     });
   });
   actions.appendChild(save);
@@ -4362,14 +4621,14 @@ function deleteMemory(id, card, button) {
   if (!button) return;
   if (button.getAttribute('data-armed') !== '1') {
     button.setAttribute('data-armed', '1');
-    button.textContent = '确认删除';
+    button.textContent = T('ui.780');
     const previous = button.parentNode ? button.parentNode.querySelector('.memory-delete-cancel') : null;
     if (previous && previous.parentNode) previous.parentNode.removeChild(previous);
-    const cancel = el('button', 'btn btn-sm memory-delete-cancel', '取消');
+    const cancel = el('button', 'btn btn-sm memory-delete-cancel', T('ui.775'));
     cancel.type = 'button';
     cancel.addEventListener('click', function () {
       button.removeAttribute('data-armed');
-      button.textContent = '删除';
+      button.textContent = T('ui.657');
       if (cancel.parentNode) cancel.parentNode.removeChild(cancel);
     });
     if (button.parentNode) button.parentNode.appendChild(cancel);
@@ -4385,9 +4644,9 @@ status()
 /* ---- v1.0 batch 3: 3210「资料」tab (FR-47; C-23) — owner only, no recall ---- */
 let docEditId = null;
 function docSnippetText(text) { return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120) }
-function docAuthorLabel(author) { return author === 'owner' ? '你写的' : (author === 'agent_proposal' ? '采纳的提议' : (author === 'import' ? '导入' : String(author || ''))) }
-function docStatusLabel(status) { return status === 'archived' ? '已归档' : (status === 'draft' ? '草稿' : '可用') }
-function docOriginLabel(origin) { return origin === 'user_direct' ? '你写的（可信）' : (origin === 'agent_derived' ? '来自提议（信任较低）' : (origin === 'external_untrusted' ? '导入（不可信）' : String(origin || ''))) }
+function docAuthorLabel(author) { return author === 'owner' ? T('ui.781') : (author === 'agent_proposal' ? T('ui.782') : (author === 'import' ? T('ui.374') : String(author || ''))) }
+function docStatusLabel(status) { return status === 'archived' ? T('ui.783') : (status === 'draft' ? T('ui.784') : T('ui.339')) }
+function docOriginLabel(origin) { return origin === 'user_direct' ? T('ui.785') : (origin === 'agent_derived' ? T('ui.786') : (origin === 'external_untrusted' ? T('ui.787') : String(origin || ''))) }
 function docAuthFields() {
   const epochRaw = value('docEpoch');
   const payload = { authorizationRef: value('docAuth'), sessionRef: value('docSession'), epoch: epochRaw === '' ? null : Number(epochRaw) };
@@ -4401,17 +4660,17 @@ function resetDocEditor() {
   document.getElementById('docBaseVersion').value = '';
   document.getElementById('docTitle').value = '';
   document.getElementById('docContent').value = '';
-  document.getElementById('docEditorTitle').textContent = '新建资料';
+  document.getElementById('docEditorTitle').textContent = T('ui.788');
   clearNode(document.getElementById('docVersions'));
 }
 function renderDocVersions(versions) {
   const box = document.getElementById('docVersions'); clearNode(box);
-  box.appendChild(el('div', 'viz-h', '版本历史（旧版只读）'));
-  if (!versions || !versions.length) { box.appendChild(el('div', 'hint', '暂无版本')); return; }
+  box.appendChild(el('div', 'viz-h', T('ui.789')));
+  if (!versions || !versions.length) { box.appendChild(el('div', 'hint', T('ui.790'))); return; }
   versions.forEach(function (v) {
     const row = el('div', 'notice');
     row.appendChild(el('span', null, 'v' + v.version + ' · ' + docAuthorLabel(v.author) + ' · ' + fmtTime(v.createdAt)));
-    const view = el('button', 'btn btn-sm', '看这一版'); view.type = 'button';
+    const view = el('button', 'btn btn-sm', T('ui.791')); view.type = 'button';
     view.addEventListener('click', function () { showDocVersion(docEditId, v.version); });
     row.appendChild(view);
     box.appendChild(row);
@@ -4423,9 +4682,9 @@ async function showDocVersion(id, version) {
     const data = await getJson('/api/documents/' + encodeURIComponent(id) + '/versions/' + encodeURIComponent(version));
     if (data && data.version) {
       document.getElementById('docContent').value = data.version.contentMd || '';
-      flash('已把 v' + version + ' 的正文载入编辑框（只读参考）；要保存为新版本请点「保存资料」。', 'ok');
+      flash(T('ui.792') + version + T('ui.793'), 'ok');
     }
-  } catch (error) { flash('读取版本失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.794') + errorText(error), 'danger'); }
 }
 async function enterDocEdit(id) {
   try {
@@ -4437,15 +4696,15 @@ async function enterDocEdit(id) {
     document.getElementById('docBaseVersion').value = String(d.currentVersion);
     document.getElementById('docTitle').value = d.title;
     document.getElementById('docContent').value = d.contentMd || '';
-    document.getElementById('docEditorTitle').textContent = '编辑资料 · 当前版本 v' + d.currentVersion + ' · ' + docOriginLabel(d.originType);
+    document.getElementById('docEditorTitle').textContent = T('ui.795') + d.currentVersion + ' · ' + docOriginLabel(d.originType);
     renderDocVersions(data.versions || []);
-  } catch (error) { flash('打开资料失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.796') + errorText(error), 'danger'); }
 }
 async function saveDoc() {
   const title = value('docTitle');
   const contentMd = document.getElementById('docContent').value;
-  if (!title) { flash('请先填写标题。', 'danger'); return; }
-  if (!contentMd.trim()) { flash('请先填写正文。', 'danger'); return; }
+  if (!title) { flash(T('ui.797'), 'danger'); return; }
+  if (!contentMd.trim()) { flash(T('ui.798'), 'danger'); return; }
   if (docEditId) {
     const baseVersion = Number(value('docBaseVersion'));
     const data = await call('/api/documents/' + encodeURIComponent(docEditId), 'PUT', { baseVersion: baseVersion, title: title, contentMd: contentMd });
@@ -4462,25 +4721,25 @@ function docCard(item) {
   head.appendChild(el('span', null, ' '));
   head.appendChild(badge(docStatusLabel(item.status), item.status === 'archived' ? 'muted' : 'ok'));
   card.appendChild(head);
-  card.appendChild(el('div', 'conflict', 'v' + item.currentVersion + ' · 更新于 ' + fmtTime(item.updatedAt) + ' · ' + docOriginLabel(item.originType)));
+  card.appendChild(el('div', 'conflict', 'v' + item.currentVersion + T('ui.799') + fmtTime(item.updatedAt) + ' · ' + docOriginLabel(item.originType)));
   const actions = el('div', 'btn-row');
-  const open = el('button', 'btn btn-sm', '打开 / 编辑'); open.type = 'button';
+  const open = el('button', 'btn btn-sm', T('ui.800')); open.type = 'button';
   open.addEventListener('click', function () { enterDocEdit(item.id); });
   actions.appendChild(open);
   if (item.status === 'archived') {
-    const restore = el('button', 'btn btn-sm', '恢复'); restore.type = 'button';
+    const restore = el('button', 'btn btn-sm', T('ui.407')); restore.type = 'button';
     restore.addEventListener('click', function () {
       call('/api/documents/' + encodeURIComponent(item.id) + '/restore', 'POST', {}).then(function (data) { if (data && data.ok) loadDocs(); });
     });
     actions.appendChild(restore);
   } else {
-    const archive = el('button', 'btn btn-sm', '归档'); archive.type = 'button';
+    const archive = el('button', 'btn btn-sm', T('ui.801')); archive.type = 'button';
     archive.addEventListener('click', function () {
       call('/api/documents/' + encodeURIComponent(item.id) + '/archive', 'POST', {}).then(function (data) { if (data && data.ok) loadDocs(); });
     });
     actions.appendChild(archive);
   }
-  const del = el('button', 'btn btn-danger btn-sm', '删除'); del.type = 'button';
+  const del = el('button', 'btn btn-danger btn-sm', T('ui.657')); del.type = 'button';
   del.addEventListener('click', function () { deleteDoc(item.id, del); });
   actions.appendChild(del);
   card.appendChild(actions);
@@ -4490,12 +4749,12 @@ function deleteDoc(id, button) {
   if (!button) return;
   if (button.getAttribute('data-armed') !== '1') {
     button.setAttribute('data-armed', '1');
-    button.textContent = '确认删除（不可撤销）';
+    button.textContent = T('ui.761');
     return;
   }
   const fields = docAuthFields();
   if (!fields.authorizationRef || !fields.sessionRef || fields.epoch === null || !Number.isFinite(fields.epoch)) {
-    flash('删除需要 C-08 授权：请先在下方「删除资料」里填 owner 授权 ref、执行会话与 epoch；本次没有发送请求。', 'danger');
+    flash(T('ui.802'), 'danger');
     return;
   }
   call('/api/documents/' + encodeURIComponent(id), 'DELETE', fields).then(function (data) {
@@ -4510,31 +4769,31 @@ async function loadDocs() {
     const items = (data && data.items) || [];
     clearNode(box);
     const empty = document.getElementById('docEmpty');
-    if (empty) empty.textContent = items.length ? '' : '还没有资料。在下面「新建资料」里写好标题和正文，再点「保存资料」；也可以从别处导入。资料只在这里由你自己查，不会自动带进对话。';
+    if (empty) empty.textContent = items.length ? '' : T('ui.803');
     items.forEach(function (item) { box.appendChild(docCard(item)); });
-  } catch (error) { flash('读取资料失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.804') + errorText(error), 'danger'); }
 }
 async function searchDocs() {
   const q = value('docSearchInput');
   const box = document.getElementById('docSearchResults');
   if (!box) return;
   clearNode(box);
-  if (!q) { flash('请输入要搜索的关键词。', 'danger'); return; }
+  if (!q) { flash(T('ui.805'), 'danger'); return; }
   try {
     const data = await getJson('/api/documents/search?q=' + encodeURIComponent(q));
     const items = (data && data.items) || [];
-    if (!items.length) { box.appendChild(el('div', 'hint', '没有找到匹配「' + q + '」的资料（只搜你当前可用的资料）。')); return; }
+    if (!items.length) { box.appendChild(el('div', 'hint', T('ui.806') + q + T('ui.807'))); return; }
     items.forEach(function (item) {
       const card = el('article', 'item');
       card.appendChild(el('b', null, item.title));
       card.appendChild(el('div', 'conflict', 'v' + item.currentVersion + ' · ' + fmtTime(item.updatedAt) + ' · ' + docOriginLabel(item.originType)));
-      card.appendChild(el('div', 'hint', item.snippet || '（无摘要）'));
-      const open = el('button', 'btn btn-sm', '打开 / 编辑'); open.type = 'button';
+      card.appendChild(el('div', 'hint', item.snippet || T('ui.808')));
+      const open = el('button', 'btn btn-sm', T('ui.800')); open.type = 'button';
       open.addEventListener('click', function () { enterDocEdit(item.id); });
       card.appendChild(open);
       box.appendChild(card);
     });
-  } catch (error) { flash('搜索资料失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.809') + errorText(error), 'danger'); }
 }
 function clearDocSearch() {
   const input = document.getElementById('docSearchInput');
@@ -4550,20 +4809,20 @@ async function loadDocProposals() {
     const items = (data && data.items) || [];
     clearNode(box);
     const empty = document.getElementById('docProposalEmpty');
-    if (empty) empty.textContent = items.length ? '' : '没有待审核的提议。AI 提交的修改会先出现在这里，等你决定。';
+    if (empty) empty.textContent = items.length ? '' : T('ui.810');
     items.forEach(function (p) {
       const card = el('article', 'item');
-      card.appendChild(el('b', null, p.title || '（不改标题）'));
-      card.appendChild(el('div', 'conflict', (p.documentId ? '改已有资料' : '新建资料') + (p.baseVersion !== null && p.baseVersion !== undefined ? ' · 基于 v' + p.baseVersion : '') + (p.reason ? ' · ' + p.reason : '')));
+      card.appendChild(el('b', null, p.title || T('ui.811')));
+      card.appendChild(el('div', 'conflict', (p.documentId ? T('ui.812') : T('ui.788')) + (p.baseVersion !== null && p.baseVersion !== undefined ? T('ui.813') + p.baseVersion : '') + (p.reason ? ' · ' + p.reason : '')));
       card.appendChild(el('div', 'hint', docSnippetText(p.contentMd)));
       const actions = el('div', 'btn-row');
-      const accept = el('button', 'btn btn-primary btn-sm', '采纳'); accept.type = 'button';
+      const accept = el('button', 'btn btn-primary btn-sm', T('ui.814')); accept.type = 'button';
       accept.addEventListener('click', function () {
         call('/api/document-proposals/' + encodeURIComponent(p.id) + '/accept', 'POST', {}).then(function (data) {
           if (data && data.ok) { loadDocProposals(); loadDocs(); if (docEditId === (data.documentId || p.documentId)) enterDocEdit(docEditId); }
         });
       });
-      const reject = el('button', 'btn btn-sm', '拒绝'); reject.type = 'button';
+      const reject = el('button', 'btn btn-sm', T('ui.622')); reject.type = 'button';
       reject.addEventListener('click', function () {
         call('/api/document-proposals/' + encodeURIComponent(p.id) + '/reject', 'POST', {}).then(function (data) { if (data && data.ok) loadDocProposals(); });
       });
@@ -4571,12 +4830,13 @@ async function loadDocProposals() {
       card.appendChild(actions);
       box.appendChild(card);
     });
-  } catch (error) { flash('读取提议失败：' + errorText(error), 'danger'); }
+  } catch (error) { flash(T('ui.815') + errorText(error), 'danger'); }
 }
 </script></body></html>`
   }
 
   const server = createServer(async (req, res) => {
+    const locale = resolveUiLocale({ root: sleepStateRoot, acceptLanguage: headerValue(req, 'accept-language') })
     try {
       res.setHeader('x-content-type-options', 'nosniff')
       res.setHeader('referrer-policy', 'no-referrer')
@@ -4602,7 +4862,7 @@ async function loadDocProposals() {
         if (!originAllowed || !fetchSiteOkForOrigin) {
           return json(res, 403, {
             ok: false, error: 'origin is not allowed', code: 'UI_ORIGIN_FORBIDDEN',
-            hint: '请通过本机回环地址访问（http://127.0.0.1:3210 或同机 DSH 面板），不要从外部站点调用。',
+            hint: translate(locale, 'ui.833'),
           })
         }
         // Controlled CORS: echo only this exact origin, never '*'.
@@ -4614,13 +4874,13 @@ async function loadDocProposals() {
         if (!hostTrusted) {
           return json(res, 403, {
             ok: false, error: 'host is not allowed', code: 'UI_HOST_FORBIDDEN',
-            hint: '请通过 http://127.0.0.1:3210（或 localhost / [::1]）访问本机维护服务。',
+            hint: translate(locale, 'ui.834'),
           })
         }
         if (!fetchSiteSameOrigin) {
           return json(res, 403, {
             ok: false, error: 'cross-site request rejected', code: 'UI_ORIGIN_FORBIDDEN',
-            hint: '请通过本机回环页面发起请求，不要从其他站点跨站调用。',
+            hint: translate(locale, 'ui.835'),
           })
         }
       }
@@ -4633,7 +4893,7 @@ async function loadDocProposals() {
         if (!hostTrusted || (origin !== null && !sameOrigin)) {
           return json(res, 403, {
             ok: false, error: 'maintenance page is only served to the local origin', code: 'UI_ORIGIN_FORBIDDEN',
-            hint: '请在运行 life-ui 的本机浏览器打开 http://127.0.0.1:3210；页面内嵌 token，不会提供给外部来源。',
+            hint: translate(locale, 'ui.836'),
           })
         }
         res.setHeader('content-security-policy', "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
@@ -4642,7 +4902,7 @@ async function loadDocProposals() {
         // Audit v1.0 UX P1-5 (lead decision): 3210 is Chinese-only for now.
         // The stored locale (ui-settings.locale) and the en dictionary remain
         // an internal capability, but the maintenance page always renders zh.
-        return res.end(page('zh'))
+        return res.end(page(locale))
       }
 
       /* ---- Local auto-pair: loopback sibling origins only, no token ---- */
@@ -4657,7 +4917,7 @@ async function loadDocProposals() {
         if (!loopbackOrigin || !fetchSiteOkForOrigin) {
           return json(res, 403, {
             ok: false, error: 'auto-pair is only available to loopback origins', code: 'UI_PAIR_FORBIDDEN',
-            hint: '自动配对仅对本机回环页面开放（例如 http://127.0.0.1:3080 的「生命记忆」面板）；其他来源请打开 http://127.0.0.1:3210 手动配对。',
+            hint: translate(locale, 'ui.837'),
           })
         }
         return json(res, 200, { ok: true, token: capability.token })
@@ -4668,13 +4928,13 @@ async function loadDocProposals() {
       if (providedToken === null) {
         return json(res, 401, {
           ok: false, error: 'capability token is required', code: 'UI_TOKEN_REQUIRED',
-          hint: '本地配对 token 缺失：请打开本地维护页 http://127.0.0.1:3210 复制当前 token，在“连接”里重新粘贴。',
+          hint: translate(locale, 'ui.838'),
         })
       }
       if (!tokenMatches(capability.token, providedToken)) {
         return json(res, 403, {
           ok: false, error: 'capability token is invalid', code: 'UI_TOKEN_INVALID',
-          hint: '本地配对 token 已失效（服务可能已重启）：请打开本地维护页 http://127.0.0.1:3210 复制当前 token，在“连接”里重新粘贴。',
+          hint: translate(locale, 'ui.839'),
         })
       }
       // CSRF hardening: mutations must be JSON (a simple cross-site form post
@@ -4688,7 +4948,7 @@ async function loadDocProposals() {
       if (!store) {
         return json(res, 503, {
           ok: false, error: 'life store is unavailable after deletion; restart the UI server', code: 'UI_STORE_UNAVAILABLE',
-          hint: '本地数据已被删除，服务需要重启：请重启本地维护服务（life-ui）后重新打开本页。',
+          hint: translate(locale, 'ui.831'),
         })
       }
 
@@ -4789,7 +5049,7 @@ async function loadDocProposals() {
           if (!row) {
             return json(res, 404, {
               ok: false, error: `sleep run not found: ${runId}`, code: 'SLEEP_RUN_NOT_FOUND',
-              hint: '找不到这条安静整理回执；回执不保存原文，只保存阶段计数与 id 集合。',
+              hint: translate(locale, 'ui.841'),
             })
           }
           const receipt = sanitizeSleepReceipt(row)
@@ -4845,7 +5105,7 @@ async function loadDocProposals() {
               error: `high-risk transition requires explicit execution binding: ${missing.join(', ')}`,
               code: WRITE_GATE_CODES.INVALID_REQUEST,
               details: { missing, required: ['authorizationRef', 'sessionRef', 'epoch'] },
-              hint: '高风险生命周期转换需要显式执行绑定：请填写 authorizationRef、sessionRef 与当前 epoch 后重试；生命周期未变更。',
+              hint: translate(locale, 'ui.842'),
             })
           }
         }
@@ -4924,7 +5184,7 @@ async function loadDocProposals() {
             error: `owner authorization requires explicit: ${missing.join(', ')}`,
             code: WRITE_GATE_CODES.INVALID_REQUEST,
             details: { missing, required: ['expiresAt', 'grantorSessionRef', 'grantorEpoch', 'scope', 'targets'] },
-            hint: '生成 owner 授权需要显式填写 expiresAt、grantorSessionRef、grantorEpoch、scope、targets；请补齐后重试（UI 不代填）。',
+            hint: translate(locale, 'ui.843'),
           })
         }
         if (payload.expiresAt <= Date.now()) throw badRequest('expiresAt must be in the future')
@@ -5007,7 +5267,7 @@ async function loadDocProposals() {
               throw uiError(409, 'PROMOTE_GATE_REJECTED',
                 `candidate ${id} was refused by the long-term memory gate: ${promoted.reason}`,
                 { candidateId: id, reasons: [promoted.reason], detail: promoted.detail ?? null },
-                '这条候选未通过长期记忆写入闸门（来源/信任/内容/证据不足）；候选保持原状，未写入长期记忆。')
+                translate(locale, 'ui.844'))
             }
             store.setCandidateStatus(id, 'promoted')
             return promoted
@@ -5130,7 +5390,7 @@ async function loadDocProposals() {
           return json(res, 400, {
             ok: false, code: 'IMPORT_PREVIEW_UNAVAILABLE',
             error: 'import preview needs a file-backed store',
-            hint: '预览记录要写到 <root>/import-previews/；请用文件型 life.db 启动本页后再试。',
+            hint: translate(locale, 'ui.845'),
           })
         }
         const data = payload.data
@@ -5141,7 +5401,7 @@ async function loadDocProposals() {
           return json(res, 409, {
             ok: false, code: 'IMPORT_SCHEMA_TOO_NEW',
             error: `package schema v${schemaFrom} is newer than this build (v${CURRENT_SCHEMA_VERSION})`,
-            hint: '这个包来自更新的版本：请先升级本地 life 服务再导入；本次未写入任何数据。',
+            hint: translate(locale, 'ui.846'),
             details: { schemaFrom, schemaTo: CURRENT_SCHEMA_VERSION },
           })
         }
@@ -5151,7 +5411,7 @@ async function loadDocProposals() {
           return json(res, 409, {
             ok: false, code: 'PREVIEW_HASH_MISMATCH',
             error: 'fileSha256 does not match the submitted data',
-            hint: '文件在预览前已被改动或哈希填写有误：请重新选择文件后再预览；本次未写入任何数据。',
+            hint: translate(locale, 'ui.847'),
             details: { expected: dataSha },
           })
         }
@@ -5184,14 +5444,14 @@ async function loadDocProposals() {
           return json(res, 400, {
             ok: false, code: 'IMPORT_PREVIEW_UNAVAILABLE',
             error: 'import commit needs a file-backed store',
-            hint: '预览记录与 life.db 同目录；请用文件型 life.db 启动本页后再试。',
+            hint: translate(locale, 'ui.848'),
           })
         }
         if (hashImportData(data) !== fileSha256) {
           return json(res, 409, {
             ok: false, code: 'PREVIEW_HASH_MISMATCH',
             error: 'uploaded file does not match the previewed sha256',
-            hint: '文件在预览后被改动：请重新预览并确认；本次未写入任何数据。',
+            hint: translate(locale, 'ui.849'),
           })
         }
         const rawSchema = payload.schemaVersion ?? payload.schema_from ?? payload.manifest?.schemaVersion ?? data.schemaVersion ?? 1
@@ -5200,7 +5460,7 @@ async function loadDocProposals() {
           return json(res, 409, {
             ok: false, code: 'IMPORT_SCHEMA_TOO_NEW',
             error: `package schema v${schemaFrom} is newer than this build (v${CURRENT_SCHEMA_VERSION})`,
-            hint: '这个包来自更新的版本：请先升级本地 life 服务再导入；本次未写入任何数据。',
+            hint: translate(locale, 'ui.846'),
             details: { schemaFrom, schemaTo: CURRENT_SCHEMA_VERSION },
           })
         }
@@ -5211,7 +5471,7 @@ async function loadDocProposals() {
             error: pre.error === 'PREVIEW_EXPIRED' ? 'import preview expired'
               : pre.error === 'PREVIEW_CONSUMED' ? 'import preview was already consumed'
                 : 'import preview not found',
-            hint: '请重新预览后再确认；本次未写入任何数据。',
+            hint: translate(locale, 'ui.850'),
           })
         }
         const authorized = authorizeImportAction(authorizationRef, {
@@ -5221,7 +5481,7 @@ async function loadDocProposals() {
           return json(res, 403, {
             ok: false, code: 'IMPORT_AUTHORIZATION_REQUIRED',
             error: 'C-08 authorization is required to commit an import',
-            hint: '确认导入需要 owner 的 C-08 授权（action="imported"，绑定当前 sessionRef 与 epoch，填写 authorizationRef）；本次未写入任何数据、预览仍可用。',
+            hint: translate(locale, 'ui.851'),
           })
         }
         const result = await runWrite(ctx, {
@@ -5338,7 +5598,7 @@ async function loadDocProposals() {
         if (!lifecycle || lifecycle.state !== 'active') {
           return json(res, 409, {
             ok: false, error: `lifecycle is ${lifecycle?.state ?? 'missing'}, not active`, code: 'LIFECYCLE_NOT_WRITABLE',
-            hint: '安静整理试运行需要主体处于 active；当前未改动任何数据。',
+            hint: translate(locale, 'ui.852'),
           })
         }
         const now = Number.isFinite(Number(payload.now)) ? Number(payload.now) : Date.now()
@@ -5370,7 +5630,7 @@ async function loadDocProposals() {
             reason: 'notice_required',
             noticeRequired: true,
             code: 'SLEEP_NOTICE_REQUIRED',
-            hint: '首次安静整理前需要看一次告知；确认后以 noticeSeen:true 重试（本次未调用模型、未写库）。',
+            hint: translate(locale, 'ui.853'),
           })
         }
         const budget = new ModelBudget({ root: sleepStateRoot ?? undefined, env: process.env })
@@ -5394,8 +5654,8 @@ async function loadDocProposals() {
               status: 'skipped',
               reason: 'already_ran',
               code: 'SLEEP_ALREADY_RUNNING',
-              error: '今天已经有一轮安静整理在运行或已成功；同一 run_key 不会并发执行',
-              hint: '等今天的回执刷新后重试；同日只允许一轮成功运行。',
+              error: translate(locale, 'ui.854'),
+              hint: translate(locale, 'ui.855'),
             })
           }
           const status = decision.reason === 'notice_required' ? 'skipped_notice'
@@ -5422,8 +5682,8 @@ async function loadDocProposals() {
         if (result.code === 'SLEEP_ALREADY_RUNNING') {
           return json(res, 409, {
             ok: false, code: 'SLEEP_ALREADY_RUNNING',
-            error: '今天已经有一轮安静整理在运行或已成功；同一 run_key 不会并发执行',
-            hint: '等待今天的回执刷新后重试；同日只允许一轮成功运行。',
+            error: translate(locale, 'ui.854'),
+            hint: translate(locale, 'ui.856'),
             runId: result.runId ?? null, status: result.status ?? null,
           })
         }
@@ -5464,7 +5724,7 @@ async function loadDocProposals() {
           if (business.ok === false) {
             return json(res, 409, {
               ok: false,
-              error: `安静整理回滚被拒：${(business.conflicts ?? []).length} 行版本冲突，未覆盖后续纠正`,
+              error: translate(locale, 'ui.857', { n: (business.conflicts ?? []).length }),
               code: business.code ?? 'SLEEP_VERSION_CONFLICT',
               conflicts: business.conflicts ?? [],
               restored: business.restored ?? [],
@@ -5487,7 +5747,7 @@ async function loadDocProposals() {
               : /AUTHORIZATION|EPOCH/.test(error.code) ? 403 : 409
             return json(res, status, {
               ok: false, error: error.message, code: error.code, details: error.details ?? null,
-              hint: '回滚需要 C-08 owner 授权（绑定 live epoch / session / targets 含 runId）；本次未改动任何数据。',
+              hint: translate(locale, 'ui.858'),
             })
           }
           throw error
@@ -5604,7 +5864,7 @@ async function loadDocProposals() {
           return json(res, 400, {
             ok: false, code: 'GUARD_CONFIRM_REQUIRED',
             error: 'setting a recall guard requires explicit confirmation',
-            hint: '设置「不再提起 / 隐私」需要先确认：只影响回忆与导出，不删原文（原文仍保留）。请带 confirmed:true 重试。',
+            hint: translate(locale, 'ui.859'),
           })
         }
         const result = await runWrite(ctx, {
@@ -5640,7 +5900,7 @@ async function loadDocProposals() {
             return json(res, 403, {
               ok: false, error: 'C-08 authorization is required to revoke a recall guard',
               code: 'GUARD_REVOKE_AUTHORIZATION_REQUIRED',
-              hint: '解除「不再提起」需要 owner 的 C-08 授权（action="deleted"，绑定当前 sessionRef 与 epoch，填写 authorizationRef/sessionRef/epoch）；本次未改动任何数据。',
+              hint: translate(locale, 'ui.860'),
               details: { guardId },
             })
           }
@@ -5786,14 +6046,14 @@ async function loadDocProposals() {
           return json(res, 409, {
             ok: false, code: 'LIFECYCLE_NOT_WRITABLE',
             error: 'lifecycle is not active; rebuilding the semantic index is refused',
-            hint: '把生命周期切回 active 后再重建索引；本次未改动任何数据。',
+            hint: translate(locale, 'ui.861'),
           })
         }
         const embedConfig = resolveEmbedConfig(process.env, {})
         const jobId = `embed-rebuild:${randomUUID()}`
         rebuildJobs.set(jobId, { jobId, status: 'running', startedAt: Date.now(), embedded: 0, failed: 0, error: null })
         withUiLease('ui.embeddings.rebuild', async () => {
-          if (!embedConfig.enabled) throw Object.assign(new Error('语义索引未启用'), { code: 'EMBED_DISABLED' })
+          if (!embedConfig.enabled) throw Object.assign(new Error(translate(locale, 'ui.862')), { code: 'EMBED_DISABLED' })
           // A1 (v0.8 audit): the UI rebuild client goes through the same
           // background_embedding egress gate as the CLI (loopback-only).
           const client = new EmbeddingClient({
@@ -5865,10 +6125,14 @@ async function loadDocProposals() {
         const offset = Math.max(0, Number(url.searchParams.get('offset') ?? 0) || 0)
         const status = url.searchParams.get('status') || 'active'
         const q = (url.searchParams.get('q') ?? '').trim()
+        // FR-46: `group` only narrows the list (display filter). It is never
+        // passed to recall; an unknown group simply returns no entries.
+        const group = (url.searchParams.get('group') ?? '').trim()
         const page = listEntries(store, subjectId, {
           q: q || undefined,
           kind: url.searchParams.get('kind') || null,
           tier: url.searchParams.get('tier') || null,
+          group: group || undefined,
           status,
           limit,
           offset,
@@ -5881,13 +6145,113 @@ async function loadDocProposals() {
             .filter((guard) => guard.target_kind !== 'document')
             .map((guard) => [String(guard.target_id), guard.policy]))
         } catch { guardByTarget = new Map() }
+        // FR-46: group name badges for the list (display only).
+        let entryGroups = new Map()
+        try {
+          entryGroups = store.listEntryGroups?.(subjectId, page.items.map((row) => row.id)) ?? new Map()
+        } catch { entryGroups = new Map() }
         return json(res, 200, {
-          ok: true, subject: subjectId, total: page.total, limit, offset,
+          ok: true, subject: subjectId, total: page.total, limit, offset, group: group || null,
           items: page.items.map((row) => ({
             ...publicEntry(row),
             guard_policy: guardByTarget.get(String(row.id)) ?? null,
+            groups: entryGroups.get(String(row.id)) ?? [],
           })),
         })
+      }
+      /* ---- FR-46 / C-20: management groups — list filter, export scope and
+         delete unit only. Never a recall gate; no `active` field. ---- */
+      if (req.method === 'GET' && url.pathname === '/api/groups') {
+        const subjectId = readSubjectParam(url)
+        let items = []
+        try {
+          items = store.listGroups(subjectId).map((group) => ({
+            id: group.id, name: group.name, sort_order: group.sort_order, created_at: group.created_at,
+            member_count: Number(group.member_count) || 0,
+            members: (store.listGroupMembers?.(group.id, subjectId) ?? []).map((member) => {
+              let preview = null
+              try {
+                if (member.owner_kind === 'memory_entry') {
+                  preview = String(store.getMemoryEntry?.(member.owner_id)?.content ?? '').slice(0, 80)
+                } else if (member.owner_kind === 'episode') {
+                  preview = String(store.getEpisode?.(member.owner_id)?.content ?? '').slice(0, 80)
+                } else if (member.owner_kind === 'entity') {
+                  preview = String(store.db.prepare('SELECT canonical_name FROM entities WHERE id = ?').get(member.owner_id)?.canonical_name ?? '')
+                }
+              } catch { preview = null }
+              return { owner_kind: member.owner_kind, owner_id: member.owner_id, live: member.live === true, preview }
+            }),
+          }))
+        } catch { items = [] }
+        return json(res, 200, { ok: true, subject: subjectId, items })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/groups') {
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.group.create')
+        const name = String(payload.name ?? '').trim()
+        if (!name || name.length > 40) throw badRequest('name must be 1..40 chars')
+        const result = await runWrite(ctx, {
+          targetId: name,
+          snapshot: () => null,
+          mutate: () => store.createGroup({ subjectId: ctx.subjectId, name, sortOrder: payload.sortOrder }),
+        })
+        const group = result.result?.group ?? null
+        return writeSuccess(res, result, {
+          created: result.result?.created === true,
+          group: group ? { id: group.id, name: group.name, sort_order: group.sort_order, created_at: group.created_at } : null,
+        })
+      }
+      {
+        const groupItemsMatch = /^\/api\/groups\/([^/]+)\/items$/.exec(url.pathname)
+        if (groupItemsMatch && (req.method === 'POST' || req.method === 'DELETE')) {
+          const payload = await body(req)
+          if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+          const groupId = decodeURIComponent(groupItemsMatch[1])
+          const ctx = writeContext(req, payload, req.method === 'POST' ? 'ui.group.item.add' : 'ui.group.item.remove')
+          const ownerKind = nonEmptyString(payload.ownerKind) ?? nonEmptyString(payload.owner_kind) ?? 'memory_entry'
+          const ownerId = nonEmptyString(payload.ownerId) ?? nonEmptyString(payload.owner_id)
+          if (!ownerId) throw badRequest('ownerId is required')
+          if (!['memory_entry', 'episode', 'entity'].includes(ownerKind)) throw badRequest('unsupported ownerKind')
+          const group = store.getGroup?.(groupId, ctx.subjectId) ?? null
+          if (!group) {
+            return json(res, 404, { ok: false, code: 'GROUP_NOT_FOUND', error: `group not found: ${groupId}` })
+          }
+          const existed = (store.listGroupMembers?.(groupId, ctx.subjectId, { ownerKind }) ?? [])
+            .some((member) => member.owner_id === ownerId)
+          const result = await runWrite(ctx, {
+            targetId: groupId,
+            snapshot: () => store.listGroupMembers?.(groupId, ctx.subjectId) ?? [],
+            mutate: () => (req.method === 'POST'
+              ? store.addItemToGroup({ subjectId: ctx.subjectId, groupId, ownerKind, ownerId, now: Date.now() })
+              : store.removeItemFromGroup({ subjectId: ctx.subjectId, groupId, ownerKind, ownerId })),
+          })
+          return writeSuccess(res, result, {
+            group: { id: group.id, name: group.name }, ownerKind, ownerId,
+            changed: req.method === 'POST' ? !existed : result.result === true,
+          })
+        }
+        const groupDeleteMatch = req.method === 'DELETE' ? /^\/api\/groups\/([^/]+)$/.exec(url.pathname) : null
+        if (groupDeleteMatch) {
+          const payload = await body(req)
+          if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+          const groupId = decodeURIComponent(groupDeleteMatch[1])
+          const ctx = processDeleteContext(payload)
+          try {
+            const result = await withUiLease('ui.group.delete', async (lease) => store.deleteGroup(groupId, {
+              subjectId: ctx.subjectId, actor: 'owner',
+              authorization: ctx.authorization, ledger: ctx.ledger, lease, now: Date.now(),
+            }))
+            if (!result.ok) {
+              return json(res, 404, { ok: false, code: 'GROUP_NOT_FOUND', error: 'group not found', hint: translate(locale, 'ui.863') })
+            }
+            return json(res, 200, { ok: true, ...result })
+          } catch (error) {
+            if (error?.code === 'GROUP_DELETE_LEDGER_REQUIRED') {
+              return json(res, 409, { ok: false, code: error.code, error: error.message, hint: translate(locale, 'ui.864') })
+            }
+            return processPrivacyFailure(res, error)
+          }
+        }
       }
       {
         const entryMatch = req.method === 'GET' ? /^\/api\/memory-entries\/([^/]+)$/.exec(url.pathname) : null
@@ -5897,7 +6261,7 @@ async function loadDocProposals() {
           if (!row || row.status === 'tombstoned') {
             return json(res, 404, {
               ok: false, code: 'MEMORY_ENTRY_NOT_FOUND', error: `memory entry not found: ${id}`,
-              hint: '这条长期记忆不存在或已被删除。',
+              hint: translate(locale, 'ui.865'),
             })
           }
           const base = entryChange(store, id) ?? {}
@@ -6003,10 +6367,25 @@ async function loadDocProposals() {
         // FR-39: the export includes the inferences (relationships, evidence,
         // affect markers, process receipts, layered self-states) and leaves an
         // audit row so an export is never silent.
-        const exported = store.exportSubject('default')
+        // FR-46: `group` scopes the export to one group's members (and writes
+        // the group id/name in the package); no group = the whole subject.
+        const group = (url.searchParams.get('group') ?? '').trim()
+        let exported
+        try {
+          exported = store.exportSubject('default', group ? { group } : {})
+        } catch (error) {
+          if (error?.code === 'GROUP_NOT_FOUND') {
+            return json(res, 404, {
+              ok: false, code: 'GROUP_NOT_FOUND', error: `group not found: ${group}`,
+              hint: translate(locale, 'ui.866'),
+            })
+          }
+          throw error
+        }
         try {
           store.recordAudit('default', 'inferences_exported', {
             at: Date.now(),
+            ...(exported.group ? { group: exported.group } : {}),
             counts: {
               relationships: exported.relationships?.length ?? 0,
               relationshipEvidence: exported.relationshipEvidence?.length ?? 0,
@@ -6026,6 +6405,8 @@ async function loadDocProposals() {
         const payload = await body(req)
         const ctx = writeContext(req, payload, 'ui.export.package')
         const authorizationRef = nonEmptyString(payload.authorizationRef) ?? nonEmptyString(payload.authorization)
+        // FR-46: optional group scope for the package (and its manifest).
+        const group = nonEmptyString(payload.group) ?? nonEmptyString(payload.groupId) ?? null
         let includePrivate = false
         if (authorizationRef) {
           const sessionRef = nonEmptyString(payload.sessionRef)
@@ -6037,14 +6418,16 @@ async function loadDocProposals() {
             return json(res, 403, {
               ok: false, code: 'EXPORT_AUTHORIZATION_INVALID',
               error: 'C-08 authorization is required to include private content in an export',
-              hint: '要把 private 条目带进导出包，需要 owner 的 C-08 授权（action="exported"，绑定当前 sessionRef 与 epoch，填写 authorizationRef）；本次未生成任何文件。',
+              hint: translate(locale, 'ui.867'),
             })
           }
         }
         // Read-only for the DB (exportSubject); the package + audit are written
         // under the held writer lease so two exports cannot collide on files.
-        const result = await withUiLease('ui.export.package', async () => {
-          const exported = store.exportSubject(ctx.subjectId, { includePrivate })
+        let result
+        try {
+          result = await withUiLease('ui.export.package', async () => {
+          const exported = store.exportSubject(ctx.subjectId, { includePrivate, ...(group ? { group } : {}) })
           const fileSha256 = hashImportData(exported)
           const generatedAt = Date.now()
           const tableCounts = {}
@@ -6080,6 +6463,7 @@ async function loadDocProposals() {
                 generatedAt,
                 skipped_private: Number(exported.skipped_private) || 0,
                 private_authorized: includePrivate,
+                ...(exported.group ? { group: exported.group } : {}),
               },
             })
           } finally {
@@ -6105,9 +6489,19 @@ async function loadDocProposals() {
             guardsCount: Number(exported.guardsCount) || 0,
             skipped_private: Number(exported.skipped_private) || 0,
             authorizationUsed: includePrivate,
+            group: exported.group ?? null,
             generatedAt,
           }
-        })
+          })
+        } catch (error) {
+          if (error?.code === 'GROUP_NOT_FOUND') {
+            return json(res, 404, {
+              ok: false, code: 'GROUP_NOT_FOUND', error: `group not found: ${group}`,
+              hint: translate(locale, 'ui.868'),
+            })
+          }
+          throw error
+        }
         return json(res, 200, result)
       }
       if (req.method === 'GET' && url.pathname === '/api/audit/export') return json(res, 200, store.exportAudit('default'))
@@ -6128,7 +6522,7 @@ async function loadDocProposals() {
           lastUsedAt: row.last_used_at ?? null,
         }))
         return json(res, 200, {
-          ok: true, label: '影子习惯（仅记录）', readonly: true, total: items.length, items,
+          ok: true, label: translate(locale, 'ui.869'), readonly: true, total: items.length, items,
         })
       }
       /* ---------------- FR-39 / FR-40: inference visibility & privacy ---------------- */
@@ -6147,7 +6541,7 @@ async function loadDocProposals() {
         const subjectId = readSubjectParam(url)
         const requested = url.searchParams.get('layer')
         const layerNames = ['slow', 'mid', 'fast']
-        const labels = { slow: '慢层（长期主题）', mid: '中层（近来完成的事）', fast: '此刻（当下情绪）' }
+        const labels = { slow: translate(locale, 'ui.870'), mid: translate(locale, 'ui.871'), fast: translate(locale, 'ui.872') }
         let current = {}
         try { current = store.latestSelfStateByLayer(subjectId, { now: Date.now() }) ?? {} } catch { current = {} }
         const layers = []
@@ -6219,7 +6613,7 @@ async function loadDocProposals() {
             return json(res, 409, {
               ok: false, code: 'PROCESSES_NOTICE_REQUIRED', noticeRequired: true, noticeSeen: false,
               error: 'processes notice has not been acknowledged',
-              hint: '请先阅读「关于我的推断」告知并点「开启」（acknowledgeNotice:true）；未确认前不启用、不写入。',
+              hint: translate(locale, 'ui.873'),
             })
           }
           await withUiLease('ui.settings.process-notice', async () => {
@@ -6323,7 +6717,7 @@ async function loadDocProposals() {
             return json(res, 409, {
               ok: false, code: 'INSUFFICIENT_EVIDENCE', reason: outcome.reason ?? null,
               error: 'not enough independent evidence to rebuild the summary',
-              hint: '按现存证据重建需要至少 2 条独立证据（同一来源的多篇转述只算 1 条）；本次未改动 summary，可改选「先这样」或继续收集证据。',
+              hint: translate(locale, 'ui.874'),
               details: outcome,
             })
           }
@@ -6389,9 +6783,9 @@ async function loadDocProposals() {
         if (!verifyPath) {
           return json(res, 400, {
             ok: false,
-            error: 'path is required (备份文件路径)',
+            error: translate(locale, 'ui.875'),
             code: 'BACKUP_VERIFY_FAILED',
-            hint: '请填写备份文件路径后重试；本次未读取或改动任何数据。',
+            hint: translate(locale, 'ui.876'),
             details: { reason: 'missing_path' },
           })
         }
@@ -6402,16 +6796,16 @@ async function loadDocProposals() {
           // answer 400/422 with readable Chinese copy and keep the raw technical
           // message in details for logs, never as the user-facing error.
           const original = String(error?.message ?? error)
-          let reason = '文件无法读取或不是有效的记忆库备份'
+          let reason = translate(locale, 'ui.877')
           let status = 422
-          if (/^backup missing:/.test(original)) { reason = '文件不存在'; status = 400 }
-          else if (/integrity failed/i.test(original)) reason = '完整性校验未通过'
-          else if (/schema version missing/i.test(original)) reason = '缺少 schema 版本信息'
+          if (/^backup missing:/.test(original)) { reason = translate(locale, 'ui.878'); status = 400 }
+          else if (/integrity failed/i.test(original)) reason = translate(locale, 'ui.879')
+          else if (/schema version missing/i.test(original)) reason = translate(locale, 'ui.880')
           return json(res, status, {
             ok: false,
-            error: '备份文件校验未通过：' + reason,
+            error: translate(locale, 'ui.881') + reason,
             code: 'BACKUP_VERIFY_FAILED',
-            hint: '请确认文件未被改动，或重新生成备份后再试',
+            hint: translate(locale, 'ui.882'),
             details: { path: verifyPath, original },
           })
         }
@@ -6423,7 +6817,7 @@ async function loadDocProposals() {
         if (payload.confirm !== 'DELETE') {
           return json(res, 400, {
             ok: false, error: 'confirmation required: send confirm:"DELETE"', code: 'UI_DELETE_CONFIRM_REQUIRED',
-            hint: '删除需要输入 DELETE 确认：请填写 confirm:"DELETE" 后重试；本次未删除任何数据。',
+            hint: translate(locale, 'ui.883'),
           })
         }
         // C-08 execution binding: deletion requires an owner authorization
@@ -6442,7 +6836,7 @@ async function loadDocProposals() {
             error: `C-08 delete authorization requires explicit: ${missingAuth.join(', ')}`,
             code: 'DELETE_AUTHORIZATION_REQUIRED',
             details: { missing: missingAuth, required: ['authorizationRef', 'sessionRef', 'epoch'] },
-            hint: '删除需要 owner 授权：请先创建 action="deleted" 的授权（绑定当前 sessionRef 与 epoch），再显式填写 authorizationRef、sessionRef、epoch 后重试；本次未删除任何数据。',
+            hint: translate(locale, 'ui.884'),
           })
         }
         if (payload.scope !== undefined && payload.scope !== null && !isPlainObject(payload.scope)) {
@@ -6488,7 +6882,7 @@ async function loadDocProposals() {
               ok: false,
               error: error?.message ?? String(error),
               code,
-              hint: '删除必须先读取当前主体的 live 生命周期 epoch；目标库不可读或缺少生命周期记录时拒绝删除，本次未改动任何数据。',
+              hint: translate(locale, 'ui.885'),
               details: { db: dbTarget, subjectId: authSubjectId },
             })
           }
@@ -6498,7 +6892,7 @@ async function loadDocProposals() {
             ok: false,
             error: `no lifecycle row for subject ${authSubjectId}; C-08 delete requires the live lifecycle epoch`,
             code: 'DELETE_LIFECYCLE_MISSING',
-            hint: '主体缺少生命周期记录，无法核对 epoch：本次未删除任何数据。',
+            hint: translate(locale, 'ui.886'),
             details: { db: dbTarget, subjectId: authSubjectId },
           })
         }
@@ -6510,7 +6904,7 @@ async function loadDocProposals() {
               ok: false,
               error: `live lifecycle epoch is invalid: ${liveLifecycle.epoch}`,
               code: 'DELETE_LIFECYCLE_INVALID',
-              hint: '生命周期 epoch 无效：本次未删除任何数据。',
+              hint: translate(locale, 'ui.887'),
               details: { db: dbTarget, subjectId: authSubjectId },
             })
           }
@@ -6519,7 +6913,7 @@ async function loadDocProposals() {
               ok: false,
               error: 'C-08 delete authorization is missing, expired, revoked or out of scope; deletion refused',
               code: 'DELETE_AUTHORIZATION_EPOCH_MISMATCH',
-              hint: deleteAuthorizationHint('DELETE_AUTHORIZATION_EPOCH_MISMATCH'),
+              hint: deleteAuthorizationHint('DELETE_AUTHORIZATION_EPOCH_MISMATCH', locale),
               details: { authorizationRef, callerEpoch: authEpoch, liveEpoch, liveState: liveLifecycle.state ?? null },
             })
           }
@@ -6570,7 +6964,7 @@ async function loadDocProposals() {
             ok: false,
             error: 'C-08 delete authorization is missing, expired, revoked or out of scope; deletion refused',
             code: failureCode,
-            hint: deleteAuthorizationHint(failureCode),
+            hint: deleteAuthorizationHint(failureCode, locale),
             details: { authorizationRef },
           })
         }
@@ -6632,10 +7026,10 @@ async function loadDocProposals() {
           }
           if (error instanceof DeleteInventoryError) {
             const hint = typeof error.code === 'string' && error.code.includes('AUTHORIZATION')
-              ? deleteAuthorizationHint(error.code)
+              ? deleteAuthorizationHint(error.code, locale)
               : (error.code === 'LEDGER_UNREADABLE' || error.code === 'TOMBSTONE_FAILED'
-                ? '删除在写入 tombstone 记录前中止，数据未被删除：请检查治理账本/磁盘状态后重试。'
-                : '删除未完成或物理清理不完整：请查看回执中的 failures/remaining 与残留副本清单，稍后重试或按回执手动清理；tombstone 已记录。')
+                ? translate(locale, 'ui.888')
+                : translate(locale, 'ui.889'))
             return json(res, deleteErrorStatus(error.code), {
               ok: false,
               error: error.message,
@@ -6663,15 +7057,15 @@ async function loadDocProposals() {
         const authorizationRef = nonEmptyString(payload.authorizationRef) ?? nonEmptyString(payload.authorization)
         if (!packagePath) {
           throw uiError(400, 'INVALID_REQUEST', 'package is required (path to a .life LifePackage)', { field: 'package' },
-            '请填写 LifePackage（.life）文件路径后重试；现有数据未被改动。')
+            translate(locale, 'ui.890'))
         }
         if (!targetPath) {
           throw uiError(400, 'INVALID_REQUEST', 'target is required (new database path; must not exist)', { field: 'target' },
-            '请填写一个尚不存在的新目标 db 路径后重试；现有数据未被改动。')
+            translate(locale, 'ui.891'))
         }
         if (!authorizationRef) {
           throw uiError(400, 'INVALID_REQUEST', 'authorizationRef is required (C-08 owner authorization)', { field: 'authorizationRef' },
-            AUTHORIZATION_HINT.restore)
+            translate(locale, AUTHORIZATION_HINT_KEYS.restore))
         }
         // C-08 execution binding: the restore authorization must be bound to
         // the caller's execution session and current epoch (restore yields N+1).
@@ -6686,7 +7080,7 @@ async function loadDocProposals() {
             error: `restore requires explicit C-08 execution binding: ${missingBinding.join(', ')}`,
             code: 'RESTORE_AUTHORIZATION_REQUIRED',
             details: { missing: missingBinding, required: ['authorizationRef', 'sessionRef', 'epoch'] },
-            hint: '恢复需要显式执行绑定：请填写 authorizationRef、sessionRef 与当前 epoch 后重试；目标库未被创建，现有数据未被改动。',
+            hint: translate(locale, 'ui.892'),
           })
         }
         // S2: bind the restore to the LIVE lifecycle (state/epoch) and to the
@@ -6700,7 +7094,7 @@ async function loadDocProposals() {
             ok: false,
             error: 'life store is unavailable; restore refused',
             code: 'UI_STORE_UNAVAILABLE',
-            hint: '当前本地数据不可用，无法核对 live 生命周期；请重启本地维护服务后重试，现有数据未被改动。',
+            hint: translate(locale, 'ui.893'),
           })
         }
         let liveLifecycle = null
@@ -6711,7 +7105,7 @@ async function loadDocProposals() {
             ok: false,
             error: `cannot read live lifecycle for subject ${restoreSubject}: ${error?.message ?? error}`,
             code: 'RESTORE_LIVE_LIFECYCLE_UNREADABLE',
-            hint: '无法读取 live 生命周期，恢复被拒绝；目标库未被创建，现有数据未被改动。',
+            hint: translate(locale, 'ui.894'),
             details: { subjectId: restoreSubject },
           })
         }
@@ -6720,7 +7114,7 @@ async function loadDocProposals() {
             ok: false,
             error: `no live lifecycle for subject ${restoreSubject}; restore requires the live lifecycle epoch`,
             code: 'RESTORE_LIVE_LIFECYCLE_MISSING',
-            hint: '恢复必须在现有主体上执行并绑定其 live 生命周期；未找到该主体的生命周期记录，恢复被拒绝。',
+            hint: translate(locale, 'ui.895'),
             details: { subjectId: restoreSubject },
           })
         }
@@ -6730,7 +7124,7 @@ async function loadDocProposals() {
             ok: false,
             error: `live lifecycle epoch is invalid: ${liveLifecycle.epoch}`,
             code: 'RESTORE_LIVE_LIFECYCLE_INVALID',
-            hint: 'live 生命周期 epoch 无效，恢复被拒绝；目标库未被创建。',
+            hint: translate(locale, 'ui.896'),
             details: { subjectId: restoreSubject },
           })
         }
@@ -6739,7 +7133,7 @@ async function loadDocProposals() {
             ok: false,
             error: 'the live subject lifecycle is deleted; a deleted subject cannot be restored',
             code: 'RESTORE_LIVE_SUBJECT_DELETED',
-            hint: '该主体已处于 deleted 生命周期，不能通过恢复快照复活；恢复被拒绝。',
+            hint: translate(locale, 'ui.897'),
             details: { subjectId: restoreSubject, liveState: liveLifecycle.state },
           })
         }
@@ -6748,7 +7142,7 @@ async function loadDocProposals() {
             ok: false,
             error: 'caller epoch must equal the live lifecycle epoch; restore refused',
             code: 'RESTORE_AUTHORIZATION_EPOCH_MISMATCH',
-            hint: restoreAuthorizationHint('RESTORE_AUTHORIZATION_EPOCH_MISMATCH'),
+            hint: restoreAuthorizationHint('RESTORE_AUTHORIZATION_EPOCH_MISMATCH', locale),
             details: { authorizationRef, callerEpoch, liveEpoch, liveState: liveLifecycle.state ?? null },
           })
         }
@@ -6776,7 +7170,7 @@ async function loadDocProposals() {
         if (!anchorStore.exists()) {
           return json(res, 409, {
             ok: false, error: `high-water anchor missing: ${anchorFile}; restore refused`, code: 'HWM_MISSING',
-            hint: '未找到高水位锚点：请确认 hwm 指向当前账本导出的锚点文件后再恢复；现有数据未被改动。',
+            hint: translate(locale, 'ui.823'),
             details: { hwm: anchorFile },
           })
         }
@@ -6793,20 +7187,20 @@ async function loadDocProposals() {
               throw uiError(409, 'RESTORE_LIVE_LIFECYCLE_MISSING',
                 `no live lifecycle for subject ${restoreSubject}; restore requires the live lifecycle epoch`,
                 { subjectId: restoreSubject },
-                '恢复必须在现有主体上执行并绑定其 live 生命周期；未找到该主体的生命周期记录，恢复被拒绝。')
+                translate(locale, 'ui.895'))
             }
             const currentLiveEpoch = Number(currentLive.epoch)
             if (!Number.isSafeInteger(currentLiveEpoch) || currentLiveEpoch < 0) {
               throw uiError(409, 'RESTORE_LIVE_LIFECYCLE_INVALID',
                 `live lifecycle epoch is invalid: ${currentLive.epoch}`,
                 { subjectId: restoreSubject },
-                'live 生命周期 epoch 无效，恢复被拒绝；目标库未被创建。')
+                translate(locale, 'ui.896'))
             }
             if (currentLive.state === 'deleted') {
               throw uiError(409, 'RESTORE_LIVE_SUBJECT_DELETED',
                 'the live subject lifecycle is deleted; a deleted subject cannot be restored',
                 { subjectId: restoreSubject, liveState: currentLive.state },
-                '该主体已处于 deleted 生命周期，不能通过恢复快照复活；恢复被拒绝。')
+                translate(locale, 'ui.897'))
             }
             if (callerEpoch !== currentLiveEpoch) {
               throw uiError(403, 'RESTORE_AUTHORIZATION_EPOCH_MISMATCH',
@@ -6818,7 +7212,7 @@ async function loadDocProposals() {
                   liveState: currentLive.state ?? null,
                   suppliedLiveEpoch: liveEpoch,
                 },
-                restoreAuthorizationHint('RESTORE_AUTHORIZATION_EPOCH_MISMATCH'))
+                restoreAuthorizationHint('RESTORE_AUTHORIZATION_EPOCH_MISMATCH', locale))
             }
             // Restore writes a brand-new target DB, so it serializes concurrent
             // restores to the same target through a sibling sidecar lease DB
@@ -6847,7 +7241,7 @@ async function loadDocProposals() {
                   throw uiError(409, 'RESTORE_DELETION_LEDGER_UNREADABLE',
                     `deletion ledger cannot be verified (${error?.code ?? error?.message ?? error}); restore refused`,
                     { code: error?.code ?? null },
-                    '删除账本（ledger.db）存在但无法校验，无法确认哪些推断已被清除；恢复已拒绝，现有数据未被改动。请先修复或确认删除账本后再恢复。')
+                    translate(locale, 'ui.899'))
                 }
               }
               const result = await restoreLifePackage({
@@ -6889,7 +7283,7 @@ async function loadDocProposals() {
               error: error.message,
               code: error.code,
               details: error.details ?? null,
-              hint: restoreAuthorizationHint(error.code),
+              hint: restoreAuthorizationHint(error.code, locale),
             })
           }
           throw error
@@ -7215,7 +7609,7 @@ async function loadDocProposals() {
                 provider: graphProvider, model: graphModelId,
                 maxPerDay: GRAPH_EXTRACTION_LIMITS.maxCandidatesPerRun,
               }),
-              hint: '读披露并带 acknowledgeNotice:true 重试；本次未开启。',
+              hint: translate(locale, 'ui.900'),
             })
           }
           writeGraphExtractionState(sleepStateRoot, { enabled: true }, { now })
@@ -7227,7 +7621,7 @@ async function loadDocProposals() {
 
       json(res, 404, { error: 'not found' })
     } catch (error) {
-      sendError(res, error)
+      sendError(res, error, locale)
     }
   })
   // Expose the resolved capability token to the CLI entry / tests only; it is

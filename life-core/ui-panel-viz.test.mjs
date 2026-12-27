@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import vm from 'node:vm'
 import { LifeStore } from './index.mjs'
 import { createLifeUiServer } from './ui.mjs'
 import { ensureConsolidationSchema } from './consolidation-conflicts.mjs'
@@ -277,6 +278,24 @@ test('the new panel reads and the maintenance page are token-gated and read-only
 
 const CLIENT_SOURCE = readFileSync(new URL('../dsh-life-bundle/client.js', import.meta.url), 'utf8')
 
+/** Embedded life dictionary of the DSH panel (FR-50 batch 2: copy lives there). */
+function clientZh() {
+  const marker = 'const LIFE_MESSAGES = '
+  const start = CLIENT_SOURCE.indexOf(marker)
+  const end = CLIENT_SOURCE.indexOf(';\n    // Bound by apply', start)
+  assert.ok(start >= 0 && end > start, 'client.js must embed LIFE_MESSAGES')
+  return vm.runInNewContext('(' + CLIENT_SOURCE.slice(start + marker.length, end) + ')', {}).zh
+}
+
+/** The zh copy exists in the dictionary AND is rendered through its tr() key. */
+function usesCopy(zh) {
+  const dict = clientZh()
+  const key = Object.keys(dict).find((k) => dict[k] === zh)
+  assert.ok(key, 'client.js life dictionary must carry the zh copy: ' + zh)
+  assert.ok(CLIENT_SOURCE.includes("tr('" + key + "')"), `client.js must render ${zh} through tr('${key}')`)
+  return key
+}
+
 test('client.js calls the new read endpoints and renders corrections, badges, evidence and C-07', () => {
   // Every new feed is requested through api(token, ...) with the token header.
   assert.match(CLIENT_SOURCE, /\/api\/expressions\?limit=50/)
@@ -286,32 +305,31 @@ test('client.js calls the new read endpoints and renders corrections, badges, ev
   assert.match(CLIENT_SOURCE, /&q=' \+ encodeURIComponent\(query\)/)
 
   // Memory corrections: old → new, external/internal label, reason.
-  assert.match(CLIENT_SOURCE, /'原：' \+ c\.oldContent \+ ' → 现：' \+ c\.newContent/)
-  assert.match(CLIENT_SOURCE, /'外部修订' : '内部修订'/)
-  assert.match(CLIENT_SOURCE, /'，理由：' \+ c\.reason/)
+  assert.match(CLIENT_SOURCE, /tr\('correction\.old'\) \+ c\.oldContent \+ tr\('correction\.now'\) \+ c\.newContent/)
+  assert.match(CLIENT_SOURCE, /c\.source === 'external' \? tr\('ui\.002'\) : tr\('ui\.003'\)/)
+  assert.match(CLIENT_SOURCE, /tr\('correction\.reason'\) \+ c\.reason/)
+  for (const copy of ['原：', ' → 现：', '外部修订', '内部修订', '，理由：']) usesCopy(copy)
   assert.match(CLIENT_SOURCE, /item\.corrections/)
   assert.match(CLIENT_SOURCE, /item\.conflicts/)
   assert.match(CLIENT_SOURCE, /item\.uncertain/)
 
   // Badges: quarantined / no source / uncertain.
-  assert.match(CLIENT_SOURCE, /已隔离/)
-  assert.match(CLIENT_SOURCE, /无来源/)
-  assert.match(CLIENT_SOURCE, /不确定（存在未解决冲突）/)
+  for (const copy of ['已隔离', '无来源', '不确定（存在未解决冲突）']) usesCopy(copy)
 
   // Timeline: source refs, quarantine, reflection evidence.
   assert.match(CLIENT_SOURCE, /x\.sourceRefs/)
   assert.match(CLIENT_SOURCE, /x\.quarantined/)
   assert.match(CLIENT_SOURCE, /x\.referencedByReflections/)
   assert.match(CLIENT_SOURCE, /x\.evidenceRefs/)
-  assert.match(CLIENT_SOURCE, /无证据记录/)
+  usesCopy('无证据记录')
 
   // Refresh affordances on memories / timeline / more.
-  assert.match(CLIENT_SOURCE, /'刷新时间线'/)
-  assert.match(CLIENT_SOURCE, /'刷新主体表达\/授权'/)
-  assert.match(CLIENT_SOURCE, /onClick: \(\) => load\('memories'\), style: btn \}, '刷新'\)/)
+  usesCopy('刷新时间线')
+  usesCopy('刷新主体表达/授权')
+  assert.match(CLIENT_SOURCE, /onClick: \(\) => load\('memories'\), style: btn \}, tr\('common\.refresh'\)\)/)
 
-  // C-07: subject expression vs owner authorization is spelled out.
-  assert.match(CLIENT_SOURCE, /主体表达≠用户授权/)
+  // C-07: subject expression vs owner authorization is spelled out (full copy in the dictionary).
+  usesCopy('主体表达≠用户授权：主体表达只记录主体自己的意愿（expressed_yes / expressed_no / undecided / unreachable / not_requested / skipped_by_owner），不是同意或授权；用户授权只能由 owner 显式授予并绑定执行 session/epoch 与 scope/targets。')
   assert.match(CLIENT_SOURCE, /x\.subjectExpression/)
   assert.match(CLIENT_SOURCE, /x\.grantorSessionRef/)
   assert.match(CLIENT_SOURCE, /x\.decisionCode/)

@@ -16,6 +16,7 @@ import { createHmac, randomBytes } from 'node:crypto'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import vm from 'node:vm'
 import { LifeStore } from './index.mjs'
 import { createLifeUiServer } from './ui.mjs'
 import { HwmAnchorStore, buildLedgerChain, createLifePackage } from './backup-hwm.mjs'
@@ -366,6 +367,11 @@ test('/api/status and /api/timeline expose retryPending from the persisted conso
 
 test('client.js uses the shared theme tokens, surfaces hints and the retry-pending count, and stays offline', () => {
   const source = readFileSync(new URL('../dsh-life-bundle/client.js', import.meta.url), 'utf8')
+  const marker = 'const LIFE_MESSAGES = '
+  const start = source.indexOf(marker)
+  const end = source.indexOf(';\n    // Bound by apply', start)
+  assert.ok(start >= 0 && end > start, 'client.js must embed LIFE_MESSAGES')
+  const zh = vm.runInNewContext('(' + source.slice(start + marker.length, end) + ')', {}).zh
   assert.match(source, /const theme = \{/)
   assert.match(source, /const box = theme\.panel/)
   assert.match(source, /const btn = theme\.btn/)
@@ -375,8 +381,11 @@ test('client.js uses the shared theme tokens, surfaces hints and the retry-pendi
     assert.ok(source.includes(token), `client.js must use ${token}`)
   }
   assert.match(source, /failure\.hint = value && value\.hint/)
-  assert.match(source, /\\n下一步：' \+ error\.hint/)
-  assert.match(source, /反思待重试：' \+ retryPending/)
+  // FR-50 batch 2: the hint / retry copy lives in the embedded life dictionary.
+  assert.match(source, /tr\('msg\.nextStep'\) \+ error\.hint/)
+  assert.match(source, /tr\('overview\.retryPrefix'\) \+ retryPending/)
+  assert.equal(zh['msg.nextStep'], '\n下一步：')
+  assert.equal(zh['overview.retryPrefix'], '反思待重试：')
   assert.match(source, /function describeError\(error\)/)
   // Offline-safe: no external stylesheet/font/script and no https resources.
   assert.equal(source.includes('https://'), false)

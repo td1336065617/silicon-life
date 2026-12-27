@@ -79,8 +79,10 @@ test('forms have <label for> for the keyboard paths and settings controls', asyn
     assert.match(html, new RegExp(`<label[^>]*for="${id}"`), `input #${id} needs a label with for=`)
     assert.match(html, new RegExp(`<(?:input|select|textarea)[^>]*id="${id}"`), `label for=${id} points at a missing control`)
   }
-  // Audit v1.0 UX P1-5: 3210 is Chinese-only — the English switch is gone.
-  assert.equal(html.includes('id="uiLocale"'), false, 'no English locale switch in the 3210 page')
+  // FR-50 re-opened: the 3210 language switch is back and labelled.
+  assert.ok(html.includes('id="uiLocale"'), 'the 3210 language switch must be rendered')
+  assert.ok(html.includes('id="card-locale"'), 'the locale card must be rendered')
+  assert.match(html, /<label[^>]*for="uiLocale"/)
 })
 
 test('import confirm dialog: role=dialog, focus lands on confirm, Tab is trapped, Escape closes and returns focus', async (t) => {
