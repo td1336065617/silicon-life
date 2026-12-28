@@ -10,6 +10,8 @@ import { fileURLToPath } from 'node:url'
 
 const DOC_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0.md', import.meta.url))
 const TE_A_JSON_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A.json', import.meta.url))
+const TE_A_TAGGED_JSON_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A-tagged.json', import.meta.url))
+const TE_A_TAGS_JSON_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A-tagged-tags.json', import.meta.url))
 const TE_A_QUERIES_PATH = fileURLToPath(new URL('../硅基生命-实验记录-v1.0-TE-A-queries.json', import.meta.url))
 const doc = readFileSync(DOC_PATH, 'utf8')
 
@@ -96,7 +98,10 @@ test('TE-A record is backed by the raw JSON: metrics, freeze, snapshot and query
     assert.equal(query.cue.length > 0, true)
   }
   const { metrics, freeze, snapshot } = result
-  assert.ok(teA.includes('run_id=te-a-real-2026-12-27T1420Z'))
+  // P2-1: the run id comes from the raw JSON, not a hard-coded string.
+  assert.equal(typeof result.runId, 'string')
+  assert.ok(result.runId.length > 0)
+  assert.ok(teA.includes(`run_id=${result.runId}`), `TE-A record names the JSON runId (${result.runId})`)
   assert.ok(teA.includes(result.frozenVersion))
   assert.ok(teA.includes(freeze.fingerprint))
   assert.ok(teA.includes(freeze.querySetHash))
@@ -112,10 +117,62 @@ test('TE-A record is backed by the raw JSON: metrics, freeze, snapshot and query
   assert.ok(teA.includes(metrics.latencyP95Ms.on.toFixed(3)))
   assert.ok(teA.includes(metrics.latencyP95Ms.off.toFixed(3)))
   assert.ok(teA.includes(metrics.latencyP95Ms.overall.toFixed(3)))
-  assert.equal(result.conclusion.claim, '状态改变→注入改变')
+  // P1-2: A used an untagged snapshot, so no context scoring took effect; the
+  // claim must be the narrow one (and is read back from the JSON, not hard-coded).
+  assert.equal(result.conclusion.claimBasis.contextEffectiveOn, 0)
+  assert.notEqual(result.conclusion.claimType, 'state-change-to-injection-change')
+  assert.notEqual(result.conclusion.claim, '状态改变→注入改变')
   assert.ok(teA.includes(result.conclusion.claim))
   assert.match(teA, /自标注/)
   assert.match(teA, /原文对自身/)
+})
+
+test('TE-A run B (tagged snapshot) is backed by its raw JSON + tag manifest: runId, context evidence, claim, metrics', () => {
+  const a = JSON.parse(readFileSync(TE_A_JSON_PATH, 'utf8'))
+  const b = JSON.parse(readFileSync(TE_A_TAGGED_JSON_PATH, 'utf8'))
+  const tags = JSON.parse(readFileSync(TE_A_TAGS_JSON_PATH, 'utf8'))
+  assert.equal(b.experiment, 'TE-A')
+  assert.equal(typeof b.runId, 'string')
+  assert.ok(b.runId.length > 0)
+  assert.notEqual(b.runId, a.runId, 'A and B keep distinct run ids')
+  assert.ok(teA.includes(`run_id=${b.runId}`), 'TE-A record names run B runId from JSON')
+  // Same frozen query set / clock / params; only the tagged snapshot differs.
+  assert.equal(b.freeze.querySetHash, a.freeze.querySetHash)
+  assert.equal(b.freeze.clockAt, a.freeze.clockAt)
+  assert.equal(b.freeze.params.orderSeed, a.freeze.params.orderSeed)
+  assert.equal(b.freeze.modelName, 'local-no-network')
+  // Context ranking actually scored/reordered in run B.
+  const on = b.metrics.contextApplied.on
+  assert.ok(on.applied > 0, 'tagged snapshot turns context ranking on')
+  assert.ok(on.effective > 0, 'the ON chain really produced context scores / reorders')
+  assert.equal(b.conclusion.claimType, 'state-change-to-injection-change')
+  assert.equal(b.conclusion.claimBasis.contextEffectiveOn, on.effective)
+  assert.equal(b.conclusion.claimBasis.contextAppliedOn, on.applied)
+  assert.ok(b.conclusion.claimBasis.basis.includes(String(on.effective)))
+  assert.equal(b.conclusion.claim, '状态改变→注入改变')
+  assert.ok(teA.includes(b.conclusion.claim))
+  assert.ok(b.conclusion.claimBasis.basis.length > 0)
+  // Same four metrics as run A, reported honestly (zero denominator -> null).
+  assert.equal(b.metrics.forbiddenInjections.total, 0)
+  assert.equal(b.metrics.forbiddenInjections.ok, true)
+  assert.equal(b.metrics.untaggedSqueezeRate.untagged, 0)
+  assert.equal(b.metrics.untaggedSqueezeRate.rate, null)
+  assert.ok(teA.includes(`${b.metrics.finalHitAt3.on.hits}/${b.metrics.finalHitAt3.on.total}`))
+  assert.ok(teA.includes(`${b.metrics.finalHitAt3.off.hits}/${b.metrics.finalHitAt3.off.total}`))
+  assert.ok(teA.includes(String(b.metrics.finalHitAt3.pairedDelta)))
+  assert.ok(teA.includes(b.metrics.latencyP95Ms.on.toFixed(3)))
+  assert.ok(teA.includes(b.metrics.latencyP95Ms.off.toFixed(3)))
+  assert.ok(teA.includes(b.metrics.latencyP95Ms.overall.toFixed(3)))
+  assert.ok(teA.includes(b.snapshot.sha256))
+  assert.ok(teA.includes(b.source.sha256Before.slice(0, 8)))
+  // The tag manifest is the tagged snapshot's provenance.
+  assert.equal(tags.snapshot.unchanged, true, 'the source snapshot was not modified')
+  assert.equal(tags.snapshot.outputSha256, b.source.sha256Before)
+  assert.equal(tags.tags.outputRows, tags.tags.total)
+  assert.ok(tags.tags.outputActiveRows > 0)
+  assert.equal(tags.vocab.outputRows, tags.vocab.count)
+  assert.ok(teA.includes(tags.snapshot.outputSha256.slice(0, 8)))
+  assert.match(teA, /tagger|te-a-tag-snapshot\.mjs/)
 })
 
 test('record covariate: LIFE_CONTEXT_ENABLED is recorded in TE-A, TE-B and TE-C with its source and effective value', () => {

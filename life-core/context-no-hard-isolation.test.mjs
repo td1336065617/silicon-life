@@ -66,6 +66,18 @@ test('groups are list/export/delete only: the recall path never reads groups or 
     const itemColumns = store.db.prepare('PRAGMA table_info(item_groups)').all().map((row) => row.name)
     assert.deepEqual(itemColumns.sort(), ['created_at', 'group_id', 'owner_id', 'owner_kind'])
     // A group that holds an entry does not appear in any recall/context read.
+    // v1.0.1 P2-4: membership now requires a live owner of this subject.
+    store.addSource({ id: 'src-no-iso', sourceKind: 'user_direct', trust: 'trusted_user', sensitivity: 'normal' })
+    store.appendEpisode({
+      id: 'ep-no-iso', subjectId: 'default', sessionId: 'sess-no-iso', role: 'user', kind: 'turn_user',
+      content: '工作的事', sourceId: 'src-no-iso', createdAt: Date.now(),
+    })
+    store.insertMemoryEntry({
+      id: 'entry-1', subject_id: 'default', kind: 'fact', content: '工作的事', status: 'active', tier: 'standard',
+      derivation: 'direct', injectable: 1, confidence: 0.8, importance: 0.7, strength: 0.9,
+      evidence_refs_json: JSON.stringify([{ type: 'episode', id: 'ep-no-iso' }, { type: 'candidate', id: 'cand-no-iso' }]),
+      created_at: Date.now(), updated_at: Date.now(),
+    })
     const group = store.createGroup({ name: '工作' })
     store.addItemToGroup({ groupId: group.group.id, ownerKind: 'memory_entry', ownerId: 'entry-1' })
     assert.equal(store.listGroups('default').length, 1)

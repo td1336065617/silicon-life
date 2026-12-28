@@ -4,8 +4,12 @@
  * The scaffold answers one question only: does changing the injected state
  * (`LIFE_CONTEXT_ENABLED` off/on, on the same frozen snapshot) change what is
  * injected? It never claims anything about the model "remembering" or
- * "understanding better": `conclusion.claim` is fixed to
- * `状态改变→注入改变`.
+ * "understanding better". `conclusion.claim` is chosen from the evidence:
+ * `状态改变→注入改变` only when at least one ON run actually applied context
+ * ranking (`contextApplied=true`); when no ON run applied it (e.g. the
+ * snapshot has no active tags), the claim is the narrower
+ * `开关/候选池→注入改变（未验证情境打分）` because the difference then comes
+ * from the candidate pool / gate order, not from context scoring.
  *
  * Guarantees:
  *  - The source database is only read: db + `-wal` are copied into a private
@@ -47,6 +51,11 @@ import {
 
 export const TE_A_VERSION = 'te-a-v1'
 export const TE_A_CLAIM = '状态改变→注入改变'
+export const TE_A_CLAIM_UNVERIFIED = '开关/候选池→注入改变（未验证情境打分）'
+export const TE_A_CLAIM_TYPES = Object.freeze({
+  verified: 'state-change-to-injection-change',
+  unverified: 'switch-or-candidate-pool-to-injection-change',
+})
 export const TE_A_CONDITIONS = Object.freeze(['on', 'off'])
 export const TE_A_DEFAULT_CLOCK = Date.UTC(2026, 11, 26, 11, 0, 0) // 19:00 Asia/Shanghai
 export const TE_A_DEFAULT_SUBJECT = 'default'
@@ -67,6 +76,7 @@ export const TE_A_METRIC_DEFINITIONS = Object.freeze({
   untaggedSqueezeRate: 'OFF 最终注入集合中无任何 active 标签的条目，未出现在同查询 ON 最终注入集合中的比例（分母为 OFF 中无标签条目数）',
   forbiddenInjections: '最终注入正文（含注入壳）命中禁词扫描的条数，必须为 0（fail closed）',
   latencyP95Ms: '单次（查询 × 条件）端到端耗时的 P95：召回→情境排序→gate→模型回答；最近秩法',
+  contextApplied: 'on/off 各自 contextApplied=true 的运行数，以及其中真的产生情境打分/重排（contextTopScore>0 或 contextRankChanged=true）的 effective 运行数；effective 为 0 时说明 on/off 差异来自候选池与 gate 排序链，不是情境打分',
 })
 
 /** Local-only default model: no network, deterministic, returns injected text. */
@@ -410,6 +420,14 @@ async function runCondition({
       })))
     }
 
+    // The gate keeps only a fixed subset of candidate fields (no contextScore /
+    // finalScore), so carry the pre-gate ranking metadata by id to report the
+    // context evidence on the injected items.
+    const candidateMetaById = new Map(candidates.map((item) => [String(item.id), item]))
+    const contextRankChanged = candidates.some((item) => Number.isFinite(Number(item.newRank))
+      && Number.isFinite(Number(item.originalRank))
+      && Number(item.newRank) !== Number(item.originalRank))
+
     // FR-35: nothing matching the forbidden-claim / internal-word scan may
     // reach the prompt (fail closed, independent of the context switch).
     const safeCandidates = candidates.filter((item) => scanRecallText(item.content).ok)
@@ -454,15 +472,21 @@ async function runCondition({
       + (bodyText && !scanRecallText(bodyText).ok ? 1 : 0)
     const injectionText = bodyText ? buildRecallShell({ text: bodyText }) : ''
 
-    const injected = selected.map((item, index) => ({
-      id: String(item.id),
-      rank: index + 1,
-      content: String(item.content ?? '').slice(0, 300),
-      tags: tagCountFor(store, subjectId, item),
-      contextScore: Number(item.contextScore ?? 0),
-      finalScore: Number.isFinite(Number(item.finalScore)) ? Number(item.finalScore) : null,
-      source_kind: item.source_kind ?? null,
-    }))
+    const injected = selected.map((item, index) => {
+      const meta = candidateMetaById.get(String(item.id)) ?? {}
+      return {
+        id: String(item.id),
+        rank: index + 1,
+        content: String(item.content ?? '').slice(0, 300),
+        tags: tagCountFor(store, subjectId, item),
+        contextScore: Number(meta.contextScore ?? 0),
+        finalScore: Number.isFinite(Number(meta.finalScore)) ? Number(meta.finalScore) : null,
+        contextDims: Array.isArray(meta.dims) ? meta.dims.map((dim) => String(dim?.dim ?? dim)) : [],
+        originalRank: Number.isFinite(Number(meta.originalRank)) ? Number(meta.originalRank) : null,
+        newRank: Number.isFinite(Number(meta.newRank)) ? Number(meta.newRank) : null,
+        source_kind: item.source_kind ?? meta.source_kind ?? null,
+      }
+    })
     const modelStartedAt = performance.now()
     const answer = await model.generate({
       condition,
@@ -481,6 +505,9 @@ async function runCondition({
       contextEnabled,
       contextApplied: contextTrace.applied === true,
       contextReason: contextTrace.reason,
+      contextTopScore: Number.isFinite(Number(contextTrace.score)) ? Number(contextTrace.score) : 0,
+      contextRankChanged,
+      contextQuery: contextTrace.query ?? null,
       candidateCount: candidates.length,
       injected,
       finalTop3: injected.slice(0, 3).map((item) => item.id),
@@ -524,6 +551,8 @@ function buildMetrics(runs, pairs) {
   const latencies = runs.map((run) => run.latencyMs)
   const onLatencies = runs.filter((run) => run.condition === 'on').map((run) => run.latencyMs)
   const offLatencies = runs.filter((run) => run.condition === 'off').map((run) => run.latencyMs)
+  const onRuns = runs.filter((run) => run.condition === 'on')
+  const offRuns = runs.filter((run) => run.condition === 'off')
   return {
     finalHitAt3: {
       on,
@@ -553,6 +582,37 @@ function buildMetrics(runs, pairs) {
       samples: latencies.length,
       definition: TE_A_METRIC_DEFINITIONS.latencyP95Ms,
     },
+    contextApplied: {
+      on: {
+        applied: onRuns.filter((run) => run.contextApplied === true).length,
+        effective: onRuns.filter((run) => run.contextApplied === true
+          && (run.contextRankChanged === true || Number(run.contextTopScore) > 0)).length,
+        rankChanged: onRuns.filter((run) => run.contextRankChanged === true).length,
+        scored: onRuns.filter((run) => Number(run.contextTopScore) > 0).length,
+        total: onRuns.length,
+      },
+      off: {
+        applied: offRuns.filter((run) => run.contextApplied === true).length,
+        effective: offRuns.filter((run) => run.contextApplied === true
+          && (run.contextRankChanged === true || Number(run.contextTopScore) > 0)).length,
+        rankChanged: offRuns.filter((run) => run.contextRankChanged === true).length,
+        scored: offRuns.filter((run) => Number(run.contextTopScore) > 0).length,
+        total: offRuns.length,
+      },
+      reasonCounts: {
+        on: onRuns.reduce((counts, run) => {
+          const key = String(run.contextReason ?? 'null')
+          counts[key] = (counts[key] ?? 0) + 1
+          return counts
+        }, {}),
+        off: offRuns.reduce((counts, run) => {
+          const key = String(run.contextReason ?? 'null')
+          counts[key] = (counts[key] ?? 0) + 1
+          return counts
+        }, {}),
+      },
+      definition: TE_A_METRIC_DEFINITIONS.contextApplied,
+    },
   }
 }
 
@@ -577,12 +637,17 @@ export function writeTeAJson(result, filePath) {
  * @param {object} [input.params] see DEFAULT_TE_A_PARAMS
  * @param {Function|number} [input.clock] fixed epoch ms source; called once
  * @param {string|object} input.frozenVersion
+ * @param {string} [input.runId] provenance id written to the result; defaults to
+ *   a deterministic id derived from the frozen clock (`te-a-<UTC mmm dd HHMM>Z`)
  * @param {string} [input.outPath] optional JSON output file
  * @param {boolean} [input.keepTemp] keep the temp directory (recorded path)
  * @param {string} [input.subjectId]
  */
 export async function runTeA(input = {}) {
-  const { dbPath, querySet, model, params, clock, frozenVersion, outPath, keepTemp = false, subjectId = TE_A_DEFAULT_SUBJECT } = input
+  const {
+    dbPath, querySet, model, params, clock, frozenVersion, outPath, keepTemp = false,
+    subjectId = TE_A_DEFAULT_SUBJECT, runId,
+  } = input
   if (frozenVersion === undefined || frozenVersion === null || frozenVersion === '') {
     throw new Error('TE_A_INVALID: frozenVersion is required (freeze model/params/querySet before running)')
   }
@@ -592,6 +657,10 @@ export async function runTeA(input = {}) {
   const resolvedClock = resolveClock(clock)
   const resolvedModel = resolveModel(model)
   const now = resolvedClock.now
+  const resolvedRunId = runId === undefined || runId === null || runId === ''
+    ? `te-a-${new Date(now).toISOString().slice(0, 16).replace(/[-:]/g, '')}Z`
+    : String(runId).trim()
+  if (resolvedRunId.length === 0) throw new Error('TE_A_INVALID: runId must be a non-empty string when provided')
   const freeze = deepFreeze({
     frozenVersion,
     modelName: resolvedModel.name,
@@ -646,11 +715,21 @@ export async function runTeA(input = {}) {
       })
     }
     const metrics = buildMetrics(runs, pairs)
+    // The claim is evidence-gated: keep `状态改变→注入改变` only when the ON
+    // chain actually applied context ranking AND the ranking produced a real
+    // context score / reorder at least once; otherwise the observed difference
+    // comes from the candidate pool / gate order and the claim must say so (no
+    // unverified context-scoring claim).
+    const contextAppliedOn = metrics.contextApplied.on.applied
+    const contextAppliedOff = metrics.contextApplied.off.applied
+    const contextEffectiveOn = metrics.contextApplied.on.effective
+    const contextRankingApplied = contextEffectiveOn > 0
     const result = {
       experiment: 'TE-A',
       version: TE_A_VERSION,
       generatedAt: new Date(now).toISOString(),
       status: 'scaffold-run',
+      runId: resolvedRunId,
       frozenVersion,
       freeze: { ...freeze, fingerprint },
       source: copied.source,
@@ -675,9 +754,23 @@ export async function runTeA(input = {}) {
       pairs,
       metrics,
       conclusion: {
-        claim: TE_A_CLAIM,
-        claimType: 'state-change-to-injection-change',
-        scope: '仅陈述注入集合/顺序随上下文状态的变化；结论限于注入层面的差异。',
+        claim: contextRankingApplied ? TE_A_CLAIM : TE_A_CLAIM_UNVERIFIED,
+        claimType: contextRankingApplied ? TE_A_CLAIM_TYPES.verified : TE_A_CLAIM_TYPES.unverified,
+        claimBasis: {
+          contextAppliedOn,
+          contextAppliedOff,
+          contextEffectiveOn,
+          contextRankChangedOn: metrics.contextApplied.on.rankChanged,
+          contextScoredOn: metrics.contextApplied.on.scored,
+          onRuns: metrics.contextApplied.on.total,
+          offRuns: metrics.contextApplied.off.total,
+          basis: contextRankingApplied
+            ? `on 条件 ${contextAppliedOn}/${metrics.contextApplied.on.total} 次 contextApplied=true，其中 ${contextEffectiveOn} 次真的产生情境打分/重排（contextTopScore>0 或 contextRankChanged=true）：情境排序实际生效`
+            : `on 条件 contextApplied=${contextAppliedOn}/${metrics.contextApplied.on.total}，有效情境打分/重排 ${contextEffectiveOn} 次：差异来自候选池/排序链，未验证情境打分`,
+        },
+        scope: contextRankingApplied
+          ? '仅陈述注入集合/顺序随上下文状态（含情境排序）的变化；结论限于注入层面的差异。'
+          : '仅陈述注入集合/顺序随开关条件（candidateLimit=20 + gate 保序 vs budget=3 + own-score）的变化；情境排序未生效，未验证情境打分。',
         modelRemembers: null,
         verdict: metrics.forbiddenInjections.ok
           ? (metrics.finalHitAt3.pairedDelta || metrics.untaggedSqueezeRate.squeezed

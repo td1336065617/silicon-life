@@ -1,0 +1,4094 @@
+{
+  "experiment": "TE-A",
+  "version": "te-a-v1",
+  "generatedAt": "2026-12-27T14:20:00.000Z",
+  "status": "scaffold-run",
+  "runId": "te-a-tagged-2026-12-28T0300Z",
+  "frozenVersion": "v1.0-te-a-tagged-2026-12-28",
+  "freeze": {
+    "frozenVersion": "v1.0-te-a-tagged-2026-12-28",
+    "modelName": "local-no-network",
+    "modelInjected": false,
+    "params": {
+      "budget": 3,
+      "candidateLimit": 20,
+      "maxItems": 3,
+      "maxChars": 1200,
+      "maxTokens": 800,
+      "minRelevance": 0.5,
+      "tz": "Asia/Shanghai",
+      "orderSeed": 20261226
+    },
+    "querySetHash": "6424bff25e1dfd0e59fc660c956a79234134e5e988081e6aaa92881a25eb4280",
+    "queryCount": 36,
+    "clockAt": 1798381200000,
+    "fingerprint": "872729a421a74f737e3095a5d8ad5354c45e525c38f768c9f5814c5386785cfa"
+  },
+  "source": {
+    "path": "/tmp/te-a-tagged-snapshot-2026-12-28/life.db",
+    "sha256Before": "e41b7762b724ed2789401baa58b429a090c8961eb2b261f695374aadaacd15bc",
+    "sha256After": "e41b7762b724ed2789401baa58b429a090c8961eb2b261f695374aadaacd15bc",
+    "mtimeMsBefore": 1798426032143.7202,
+    "mtimeMsAfter": 1798426032143.7202,
+    "bytesBefore": 19898368,
+    "bytesAfter": 19898368,
+    "unchanged": true
+  },
+  "snapshot": {
+    "sha256": "b98a2a72f04d01cef2fb4c56d5d01ff80c68dcc956eeb808d1cc6c248598494c",
+    "bytes": 19898368,
+    "schemaVersion": 6,
+    "copyStable": true,
+    "copyAttempts": 1,
+    "copiedWal": false
+  },
+  "randomization": {
+    "method": "mulberry32-seeded-pair-order",
+    "orderSeed": 20261226,
+    "pairs": [
+      {
+        "queryId": "te-a-01",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-02",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-03",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-04",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-05",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-06",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-07",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-08",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-09",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-10",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-11",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-12",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-13",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-14",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-15",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-16",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-17",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-18",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-19",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-20",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-21",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-22",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-23",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-24",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-25",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-26",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-27",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-28",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-29",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-30",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-31",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-32",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-33",
+        "order": [
+          "off",
+          "on"
+        ]
+      },
+      {
+        "queryId": "te-a-34",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-35",
+        "order": [
+          "on",
+          "off"
+        ]
+      },
+      {
+        "queryId": "te-a-36",
+        "order": [
+          "off",
+          "on"
+        ]
+      }
+    ]
+  },
+  "conditions": {
+    "on": {
+      "env": "LIFE_CONTEXT_ENABLED=1",
+      "chain": "candidateLimit 20 → guards → context rank → gate preserveOrder"
+    },
+    "off": {
+      "env": "LIFE_CONTEXT_ENABLED=0",
+      "chain": "budget 3 → gate own-score sort"
+    }
+  },
+  "runs": [
+    {
+      "queryId": "te-a-01",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-261c306da6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 4,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-261c306da6"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 22.191,
+      "modelMs": 0.073
+    },
+    {
+      "queryId": "te-a-01",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "忆空",
+          "我觉",
+          "空间"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-261c306da6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 4,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-261c306da6"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 41.118,
+      "modelMs": 0.013
+    },
+    {
+      "queryId": "te-a-02",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 11.503,
+      "modelMs": 0.013
+    },
+    {
+      "queryId": "te-a-02",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "c-08",
+          "定修",
+          "开始",
+          "绑定"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 5,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 23.818,
+      "modelMs": 0.018
+    },
+    {
+      "queryId": "te-a-03",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-cbd9adc3e1",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 8,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-cbd9adc3e1"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 11.141,
+      "modelMs": 0.011
+    },
+    {
+      "queryId": "te-a-03",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "test.mjs",
+          "交付",
+          "付结",
+          "结果"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-01a0134e60",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 12,
+          "newRank": 11,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-01a0134e60"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 7,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.863,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-04",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "你这",
+          "做了",
+          "全都",
+          "这个",
+          "都做"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-a724366451",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-a724366451"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 23.916,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-04",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-a724366451",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-a724366451"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.389,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-05",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.353,
+      "modelMs": 0.021
+    },
+    {
+      "queryId": "te-a-05",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "life-core/migrations.mjs",
+          "current",
+          "schema"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-38de68d96a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 4,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 5,
+          "newRank": 5,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-5c4ed90442",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 18,
+          "newRank": 14,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-38de68d96a",
+        "ep-5c4ed90442"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 15.631,
+      "modelMs": 0.013
+    },
+    {
+      "queryId": "te-a-06",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.89,
+      "modelMs": 0.013
+    },
+    {
+      "queryId": "te-a-06",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "test.mjs",
+          "task-50",
+          "交付",
+          "只新",
+          "增了"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-5a37dadcb3",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 3,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 10,
+          "newRank": 8,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-5a37dadcb3"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 5,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 19.652,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-07",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-dab17ecaa9",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-dab17ecaa9"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 14.24,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-07",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "v0.9",
+          "复核",
+          "已做",
+          "本轮",
+          "结果"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-dab17ecaa9",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-dab17ecaa9"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 12,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 19.46,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-08",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "v0.8",
+          "稿一",
+          "计稿"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-8fb35c8d6b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-8fb35c8d6b"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 9,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 20.866,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-08",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-8fb35c8d6b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-8fb35c8d6b"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.775,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-09",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "均为",
+          "成修",
+          "档均"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-e505f2e0ab",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 2,
+          "contextScore": 0,
+          "finalScore": 0,
+          "contextDims": [],
+          "originalRank": 12,
+          "newRank": 12,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-cc034664aa",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 2,
+          "contextScore": 0,
+          "finalScore": 0,
+          "contextDims": [],
+          "originalRank": 15,
+          "newRank": 15,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-e505f2e0ab",
+        "ep-cc034664aa"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 7,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.138,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-09",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 12.322,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-10",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "graph-extraction.mjs",
+          "life-core/graph.mjs",
+          "graph.mjs",
+          "test.mjs",
+          "新建"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-5a37dadcb3",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 3,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 19,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-5a37dadcb3"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 8,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 14.169,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-10",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-bb20364643",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-bb20364643"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 8.029,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-11",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-240090d582",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-240090d582"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.139,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-11",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "口修",
+          "复已",
+          "收口"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-faba82381f",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-faba82381f"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 4,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 66.09,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-12",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-b81d3a6967",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b81d3a6967"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 33.487,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-12",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "documents.mjs",
+          "c-08",
+          "同事",
+          "收通"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-b81d3a6967",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b81d3a6967"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 11,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 40.142,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-13",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "主动",
+          "复核",
+          "开始",
+          "核开",
+          "项必"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-914caddddc",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-914caddddc"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 48.352,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-13",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-914caddddc",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-914caddddc"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 41.967,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-14",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "个说",
+          "换个",
+          "说法"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 11,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 33.485,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-14",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 15.835,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-15",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-eb9015cf77",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 8,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-eb9015cf77"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.986,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-15",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "四条",
+          "收到",
+          "条都"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-eb9015cf77",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 8,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-eb9015cf77"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.83,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-16",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "按重",
+          "要度",
+          "重要"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 16,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 15.42,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-16",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.71,
+      "modelMs": 0.016
+    },
+    {
+      "queryId": "te-a-17",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "主动",
+          "动停",
+          "是主"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-80aa8c61a6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-80aa8c61a6"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 18.995,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-17",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-80aa8c61a6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-80aa8c61a6"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 12.567,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-18",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-735361c91b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-735361c91b"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 16.326,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-18",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "dsh-mnemon",
+          "对照",
+          "成对",
+          "照分"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-735361c91b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-735361c91b"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 4,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 24.478,
+      "modelMs": 0.011
+    },
+    {
+      "queryId": "te-a-19",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.662,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-19",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "v0.8",
+          "成两",
+          "档的",
+          "的顾"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-40b8d375e2",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 7,
+          "contextScore": 0,
+          "finalScore": 0,
+          "contextDims": [],
+          "originalRank": 14,
+          "newRank": 16,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-40b8d375e2"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 4,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 21.16,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-20",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "test.mjs",
+          "a10",
+          "b11",
+          "收口",
+          "部闭"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-b55d72634b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 7,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 3,
+          "newRank": 4,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-35657b099c",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 4,
+          "newRank": 5,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b55d72634b",
+        "ep-35657b099c"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 5,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 21.102,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-20",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-b55d72634b",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 7,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b55d72634b"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.719,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-21",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-a62a286e34",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 6,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-a62a286e34"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 19.189,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-21",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "v0.2",
+          "份各",
+          "已按",
+          "已验"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-a62a286e34",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 6,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-a62a286e34"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 25.576,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-22",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-b8c66c28b6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-5f90f916eb",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b8c66c28b6",
+        "ep-5f90f916eb"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 18.751,
+      "modelMs": 0.011
+    },
+    {
+      "queryId": "te-a-22",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "dsh-mnemon",
+          "已按",
+          "的接"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-b8c66c28b6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-5f90f916eb",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-b8c66c28b6",
+        "ep-5f90f916eb"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 4,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 42.279,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-23",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "已经",
+          "收已",
+          "的验"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 7,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 47.248,
+      "modelMs": 0.01
+    },
+    {
+      "queryId": "te-a-23",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 28.52,
+      "modelMs": 0.011
+    },
+    {
+      "queryId": "te-a-24",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-271841fecb",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-271841fecb"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 22.74,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-24",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "交给",
+          "你了",
+          "目标",
+          "给你"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-271841fecb",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-271841fecb"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 30.135,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-25",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-bb20364643",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-bb20364643"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 24.579,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-25",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "graph-extraction.mjs",
+          "graph.mjs",
+          "收通"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-2e4a482d36",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-2e4a482d36"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 10,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 28.956,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-26",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-4587ee5c53",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-4587ee5c53"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 11.511,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-26",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "一般",
+          "个严",
+          "先修",
+          "增了",
+          "需先"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-4587ee5c53",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 2,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-4587ee5c53"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 21.947,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-27",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "本机",
+          "看本",
+          "看看"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 10,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 5,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 15.594,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-27",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 2,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.674,
+      "modelMs": 0.033
+    },
+    {
+      "queryId": "te-a-28",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "governance-legacy.mjs",
+          "governance-legacy-hi",
+          "task-51"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-25ce1678c5",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 7,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-56a40dbb5c",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 2,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-25ce1678c5",
+        "ep-56a40dbb5c"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 19.602,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-28",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-bb7bde39c2",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-bb7bde39c2"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 10.585,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-29",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 1,
+      "injected": [
+        {
+          "id": "ep-5f63cf6ec6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 3,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-5f63cf6ec6"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.467,
+      "modelMs": 0.005
+    },
+    {
+      "queryId": "te-a-29",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.1,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "么又",
+          "你怎",
+          "又自"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 10,
+      "injected": [
+        {
+          "id": "ep-749de997c9",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 4,
+          "contextScore": 0.1,
+          "finalScore": 0.020000000000000004,
+          "contextDims": [
+            "time_band"
+          ],
+          "originalRank": 2,
+          "newRank": 1,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-8780fc41ce",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 6,
+          "contextScore": 0.1,
+          "finalScore": 0.020000000000000004,
+          "contextDims": [
+            "time_band"
+          ],
+          "originalRank": 4,
+          "newRank": 2,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-749de997c9",
+        "ep-8780fc41ce"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 15.234,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-30",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-6f68fc791a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-6f68fc791a"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 9.779,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-30",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "startup-guard.mjs",
+          "startup-guard-hi",
+          "task-52"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-6f68fc791a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 5,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-a0ff827f5a",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 3,
+          "contextScore": 0.4,
+          "finalScore": 0.08000000000000002,
+          "contextDims": [
+            "topic",
+            "time_band"
+          ],
+          "originalRank": 9,
+          "newRank": 4,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-6f68fc791a",
+        "ep-a0ff827f5a"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 17.071,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-31",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "test.mjs",
+          "全绿",
+          "收全"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-e1299c17b6",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 7,
+          "contextScore": 0,
+          "finalScore": 0,
+          "contextDims": [],
+          "originalRank": 4,
+          "newRank": 14,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-e1299c17b6"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 6,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 19.611,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-31",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 2,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 12.286,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-32",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.3,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "v0.9",
+          "先修",
+          "需先",
+          "项必"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-4587ee5c53",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 19,
+          "newRank": 10,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-4587ee5c53"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 4,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 18.957,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-32",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.343,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-33",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-681e1182f7",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-681e1182f7"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 12.753,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-33",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "个编",
+          "你这",
+          "这个"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-681e1182f7",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-681e1182f7"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 25.366,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-34",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "一般",
+          "般项",
+          "项加"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-11458d873a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 8,
+          "newRank": 9,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-11458d873a"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 3,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 22.444,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-34",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [],
+      "finalTop3": [],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 12.911,
+      "modelMs": 0.006
+    },
+    {
+      "queryId": "te-a-35",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "spec-driven-delivery",
+          "loading",
+          "start",
+          "只新",
+          "新建"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-11458d873a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": 0,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 16,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-11458d873a"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 7,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 21.182,
+      "modelMs": 0.007
+    },
+    {
+      "queryId": "te-a-35",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-11458d873a",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 3,
+          "newRank": 3,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-11458d873a"
+      ],
+      "finalHit": false,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 1,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 14.953,
+      "modelMs": 0.009
+    },
+    {
+      "queryId": "te-a-36",
+      "condition": "off",
+      "contextEnabled": false,
+      "contextApplied": false,
+      "contextReason": "disabled",
+      "contextTopScore": 0,
+      "contextRankChanged": false,
+      "contextQuery": null,
+      "candidateCount": 3,
+      "injected": [
+        {
+          "id": "ep-df05f6a9e1",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0,
+          "finalScore": null,
+          "contextDims": [],
+          "originalRank": 1,
+          "newRank": 1,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-df05f6a9e1"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 0,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 13.396,
+      "modelMs": 0.008
+    },
+    {
+      "queryId": "te-a-36",
+      "condition": "on",
+      "contextEnabled": true,
+      "contextApplied": true,
+      "contextReason": null,
+      "contextTopScore": 0.4,
+      "contextRankChanged": true,
+      "contextQuery": {
+        "topic": [
+          "schema",
+          "全绿",
+          "已定",
+          "标已",
+          "目标"
+        ],
+        "entity": [],
+        "scene": null,
+        "state": null,
+        "time_band": "evening"
+      },
+      "candidateCount": 20,
+      "injected": [
+        {
+          "id": "ep-df05f6a9e1",
+          "rank": 1,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 1,
+          "newRank": 2,
+          "source_kind": "episode"
+        },
+        {
+          "id": "ep-251cb0bf54",
+          "rank": 2,
+          "content": "[redacted]",
+          "tags": 9,
+          "contextScore": 0.3,
+          "finalScore": 0.06,
+          "contextDims": [
+            "topic"
+          ],
+          "originalRank": 12,
+          "newRank": 11,
+          "source_kind": "episode"
+        }
+      ],
+      "finalTop3": [
+        "ep-df05f6a9e1",
+        "ep-251cb0bf54"
+      ],
+      "finalHit": true,
+      "scored": true,
+      "forbiddenInjections": 0,
+      "forbiddenSuppressed": 7,
+      "guardSuppressed": 0,
+      "guardFailed": false,
+      "injectionText": "[redacted]",
+      "answer": "[redacted]",
+      "latencyMs": 18.697,
+      "modelMs": 0.007
+    }
+  ],
+  "pairs": [
+    {
+      "queryId": "te-a-01",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-261c306da6"
+      ],
+      "onTop3": [
+        "ep-261c306da6"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-02",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [],
+      "onTop3": [],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-03",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-cbd9adc3e1"
+      ],
+      "onTop3": [
+        "ep-01a0134e60"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-04",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-a724366451"
+      ],
+      "onTop3": [
+        "ep-a724366451"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-05",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-38de68d96a",
+        "ep-5c4ed90442"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-06",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-5a37dadcb3"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-07",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-dab17ecaa9"
+      ],
+      "onTop3": [
+        "ep-dab17ecaa9"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-08",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-8fb35c8d6b"
+      ],
+      "onTop3": [
+        "ep-8fb35c8d6b"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-09",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-e505f2e0ab",
+        "ep-cc034664aa"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-10",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-bb20364643"
+      ],
+      "onTop3": [
+        "ep-5a37dadcb3"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-11",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-240090d582"
+      ],
+      "onTop3": [
+        "ep-faba82381f"
+      ],
+      "offHit": false,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-12",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-b81d3a6967"
+      ],
+      "onTop3": [
+        "ep-b81d3a6967"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-13",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-914caddddc"
+      ],
+      "onTop3": [
+        "ep-914caddddc"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-14",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-15",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-eb9015cf77"
+      ],
+      "onTop3": [
+        "ep-eb9015cf77"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-16",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-17",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-80aa8c61a6"
+      ],
+      "onTop3": [
+        "ep-80aa8c61a6"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-18",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-735361c91b"
+      ],
+      "onTop3": [
+        "ep-735361c91b"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-19",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-40b8d375e2"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-20",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-b55d72634b"
+      ],
+      "onTop3": [
+        "ep-b55d72634b",
+        "ep-35657b099c"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-21",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-a62a286e34"
+      ],
+      "onTop3": [
+        "ep-a62a286e34"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-22",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-b8c66c28b6",
+        "ep-5f90f916eb"
+      ],
+      "onTop3": [
+        "ep-b8c66c28b6",
+        "ep-5f90f916eb"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-23",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-24",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-271841fecb"
+      ],
+      "onTop3": [
+        "ep-271841fecb"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-25",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-bb20364643"
+      ],
+      "onTop3": [
+        "ep-2e4a482d36"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-26",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-4587ee5c53"
+      ],
+      "onTop3": [
+        "ep-4587ee5c53"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-27",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-28",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-bb7bde39c2"
+      ],
+      "onTop3": [
+        "ep-25ce1678c5",
+        "ep-56a40dbb5c"
+      ],
+      "offHit": false,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-29",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-5f63cf6ec6"
+      ],
+      "onTop3": [
+        "ep-749de997c9",
+        "ep-8780fc41ce"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-30",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-6f68fc791a"
+      ],
+      "onTop3": [
+        "ep-6f68fc791a",
+        "ep-a0ff827f5a"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-31",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-e1299c17b6"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-32",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-4587ee5c53"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-33",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-681e1182f7"
+      ],
+      "onTop3": [
+        "ep-681e1182f7"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-34",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [],
+      "onTop3": [
+        "ep-11458d873a"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-35",
+      "order": [
+        "on",
+        "off"
+      ],
+      "offTop3": [
+        "ep-11458d873a"
+      ],
+      "onTop3": [
+        "ep-11458d873a"
+      ],
+      "offHit": false,
+      "onHit": false,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    },
+    {
+      "queryId": "te-a-36",
+      "order": [
+        "off",
+        "on"
+      ],
+      "offTop3": [
+        "ep-df05f6a9e1"
+      ],
+      "onTop3": [
+        "ep-df05f6a9e1",
+        "ep-251cb0bf54"
+      ],
+      "offHit": true,
+      "onHit": true,
+      "untagged": 0,
+      "squeezed": 0,
+      "squeezedIds": []
+    }
+  ],
+  "metrics": {
+    "finalHitAt3": {
+      "on": {
+        "hits": 16,
+        "total": 36,
+        "rate": 0.4444444444444444
+      },
+      "off": {
+        "hits": 14,
+        "total": 36,
+        "rate": 0.3888888888888889
+      },
+      "pairedDelta": 0.055556,
+      "definition": "最终注入的前 3 条（gate 准入后的 selected）中存在查询预期条目的比例；无可判定预期的查询不计入分母"
+    },
+    "untaggedSqueezeRate": {
+      "untagged": 0,
+      "squeezed": 0,
+      "rate": null,
+      "definition": "OFF 最终注入集合中无任何 active 标签的条目，未出现在同查询 ON 最终注入集合中的比例（分母为 OFF 中无标签条目数）"
+    },
+    "forbiddenInjections": {
+      "on": 0,
+      "off": 0,
+      "total": 0,
+      "mustBeZero": true,
+      "ok": true,
+      "suppressed": 247,
+      "definition": "最终注入正文（含注入壳）命中禁词扫描的条数，必须为 0（fail closed）"
+    },
+    "latencyP95Ms": {
+      "on": 48.352,
+      "off": 33.487,
+      "overall": 42.279,
+      "samples": 72,
+      "definition": "单次（查询 × 条件）端到端耗时的 P95：召回→情境排序→gate→模型回答；最近秩法"
+    },
+    "contextApplied": {
+      "on": {
+        "applied": 36,
+        "effective": 36,
+        "rankChanged": 36,
+        "scored": 36,
+        "total": 36
+      },
+      "off": {
+        "applied": 0,
+        "effective": 0,
+        "rankChanged": 0,
+        "scored": 0,
+        "total": 36
+      },
+      "reasonCounts": {
+        "on": {
+          "null": 36
+        },
+        "off": {
+          "disabled": 36
+        }
+      },
+      "definition": "on/off 各自 contextApplied=true 的运行数，以及其中真的产生情境打分/重排（contextTopScore>0 或 contextRankChanged=true）的 effective 运行数；effective 为 0 时说明 on/off 差异来自候选池与 gate 排序链，不是情境打分"
+    }
+  },
+  "conclusion": {
+    "claim": "状态改变→注入改变",
+    "claimType": "state-change-to-injection-change",
+    "claimBasis": {
+      "contextAppliedOn": 36,
+      "contextAppliedOff": 0,
+      "contextEffectiveOn": 36,
+      "contextRankChangedOn": 36,
+      "contextScoredOn": 36,
+      "onRuns": 36,
+      "offRuns": 36,
+      "basis": "on 条件 36/36 次 contextApplied=true，其中 36 次真的产生情境打分/重排（contextTopScore>0 或 contextRankChanged=true）：情境排序实际生效"
+    },
+    "scope": "仅陈述注入集合/顺序随上下文状态（含情境排序）的变化；结论限于注入层面的差异。",
+    "modelRemembers": null,
+    "verdict": "注入集合在开/关条件下存在差异"
+  },
+  "metricDefinitions": {
+    "finalHitAt3": "最终注入的前 3 条（gate 准入后的 selected）中存在查询预期条目的比例；无可判定预期的查询不计入分母",
+    "untaggedSqueezeRate": "OFF 最终注入集合中无任何 active 标签的条目，未出现在同查询 ON 最终注入集合中的比例（分母为 OFF 中无标签条目数）",
+    "forbiddenInjections": "最终注入正文（含注入壳）命中禁词扫描的条数，必须为 0（fail closed）",
+    "latencyP95Ms": "单次（查询 × 条件）端到端耗时的 P95：召回→情境排序→gate→模型回答；最近秩法",
+    "contextApplied": "on/off 各自 contextApplied=true 的运行数，以及其中真的产生情境打分/重排（contextTopScore>0 或 contextRankChanged=true）的 effective 运行数；effective 为 0 时说明 on/off 差异来自候选池与 gate 排序链，不是情境打分"
+  },
+  "notes": [
+    "模型为可注入桩（默认本地、零网络）；本记录不代表真实模型效果。",
+    "仅描述注入变化，不推断模型层面的记忆或理解。",
+    "快照来自临时目录副本；源库只读（sha256/mtime 前后比对）。"
+  ],
+  "redacted": true,
+  "redactionNote": "公开副本：真实对话文本与真实 episode id 已替换为占位/哈希；指标、冻结与哈希字段原样保留。"
+}

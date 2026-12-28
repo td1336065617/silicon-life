@@ -1,5 +1,29 @@
 # 硅基生命 CHANGELOG
 
+## [1.0.2] - 2026-12-28
+
+> 审计：audit-v102（独立复核）· 可发布（audit-v101 发现 → fix-v101 + te-a-tagged 两路修闭环合流；lead 复跑 life-core 1173/1173、dsh-life-bundle 134/134 全绿）
+
+### 修复
+- **P1 组删除授权目标绑定（audit-v101）**：`deleteGroup` 在开账本前强制校验——授权绑定 `targets` 时，targets 必须覆盖组自身（`group:<id>`）或全部 live 成员，且不得含无关 target；否则 403 `DELETE_AUTHORIZATION_TARGETS_MISMATCH`、零写入零墓碑（无绑定授权不可带 targets）。3210 删组两步确认的第二击自动取覆盖集（组目标 / 全部成员目标 / 未覆盖则不发送请求）。为什么：旧实现带任意授权即可删整组，越权删除可绕过 C-08 绑定。
+- **P2 en 全角标点清零**：`ui.mjs` 16 行 + `client.js` 20 行硬编码全角标点迁入字典 `punct.*`（zh 全角 / en ASCII，ui 7 键、client 6 键）；en 字典/渲染页/源码新增 U+3000–303F、FF00–FFEF 扫描。
+- **P2 i18n 死键清理**：删 `ui.832/840/898`，新增 8 键 → zh/en 各 **966** 键（`ui.*` 899）；测试加「字典 key 必须有引用点」；bundle 面板字典 494 键。
+- **P2 组成员与导出**：`addItemToGroup` 校验 owner 存在/同 subject/未墓碑（`GROUP_OWNER_NOT_FOUND`→404）；`/api/groups` 预览只列 live 同 subject 成员并按 live 计数；`GET /api/export?group=` 改用 `readSubjectParam`（`?subject=` 生效）。
+- **P2 召回不读 groups 的扫描扩面**：方法级扫描覆盖 `index.mjs`（组 SQL 白名单 10 个非召回方法）与 `memory-entries.mjs`（仅 `listEntries` 显示过滤）。
+- **P2 client-i18n 补切换后渲染**：新增用例锁「zh→en→zh 重新渲染、en 0 中文 0 全角标点」。
+- **TE-A 诚实性（audit-v101）**：A 轮 `conclusion.claim` 仅在 on 有 `effective>0` 时写「状态改变→注入改变」，否则写「开关/候选池→注入改变（未验证情境打分）」并记 `claimBasis`（A 轮 `contextApplied=0/36`）；修 `runs[].injected.contextScore/finalScore` 恒 0 的测量 bug；`runId` 落 JSON 顶层；记录/测试改从 JSON 读。
+- **测试**：`cd life-core && node --test` **1173/1173**、`cd dsh-life-bundle && node --test` **134/134**（默认发现口径）；根文件口径 1171/131（默认发现另含 `life-core/test.mjs` 2 条与 `dsh-life-bundle/core/core.test.mjs` 3 条）。自 v1.0.1 的 1166/133 增 +7/+1（groups 13→18、i18n 10→11、experiment-record 4→5、bundle client-i18n 7→8）。
+
+### 变更
+- **TE-A B 轮（带 active 标签快照重跑）**：新增 `life-core/scripts/te-a-tag-snapshot.mjs`，固定规则在 `/tmp` 副本打 active 标签（348 owner / 1,996 条：topic 1,648 + time_band 348，vocab 104；真实库未开、冻结快照前后一致）；`--frozen v1.0-te-a-tagged-2026-12-28 --run-id te-a-tagged-2026-12-28T0300Z` 重跑 36 条查询 × on/off：applied/effective **36/36**、hit@3 **on 16/36 vs off 14/36**（+0.055556）、无标签挤出 **0/0**（`rate=null`）、禁项注入 **0**、p95 on 48.352 / off 33.487 / overall 42.279 ms；B 轮 `claim='状态改变→注入改变'`。原始结果 `硅基生命-实验记录-v1.0-TE-A-tagged.json`、标签清单 `…-tagged-tags.json`；实验记录 §1/§4.2 增 B 轮。
+- A 轮原始结果仍为 `硅基生命-实验记录-v1.0-TE-A.json`（`runId=te-a-real-2026-12-27T1420Z`，hit@3 on 17/36 vs off 14/36，p95 on 22.840 / off 17.262 ms）。
+
+### 已知限制
+- **FR-52 仍「部分」**：TE-A 已跑两轮（A 无标签、B 带 active 标签），但 **TE-B / TE-C 未执行**；两轮都只是注入层面的对照，不是《实验方案》§4 的 no_memory/tool/auto 三条件。
+- **B 轮标签是规则夹具**（cue 抽 ASCII token + CJK 二元组，词表含噪声），不是真实自动打标；**无「候选池固定、仅情境开关」隔离臂**，on/off 差异仍是「候选池/排序链 + 情境排序」的合成，不能净归因情境排序；**B 轮 hit@3 未提升**（16/36 vs 14/36，比 A 轮 on 少 1）。
+- **TE-A 命中数不是人工标注**：36 条查询为「原文对自身」自标注、桩模型 `local-no-network`、命中口径是注入前 3 条是否含预期条目（不是模型回答正确率）。
+- 其余 v1.0.1 已知限制不变（自动打标只写 episode `context_tags`、告知状态在 root 级、`lastApplied`/`lastDegrade` 无 subject 归属、`LIFE_DOCS_ENABLED` 代码默认 0、Q3/Q6/U4 仍开放）。
+
 ## [1.0.1] - 2026-12-27
 
 > 审计：lead 复验（life-core 1166/1166、dsh-life-bundle 133/133 全绿）+ 三路子代理交付复核（FR-46 分组 / FR-50 i18n / TE-A 实跑）· **可发布**

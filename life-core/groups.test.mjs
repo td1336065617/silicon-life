@@ -90,6 +90,11 @@ function deleteAuth(store, dbPath, gov, auth, overrides = {}) {
   }
 }
 
+/** Same C-08 binding but with an explicit target list (group delete binding). */
+function authWithTargets(store, dbPath, gov, auth, targets) {
+  return { authorization: { ...deleteAuth(store, dbPath, gov, auth).authorization, targets } }
+}
+
 function auditCount(store, event) {
   return Number(store.db.prepare('SELECT COUNT(*) AS n FROM audit_log WHERE event = ?').get(event).n)
 }
@@ -199,7 +204,7 @@ test('groups: no active/deleted switch column, and the recall path never reads g
   ]
   for (const file of recallFiles) {
     const source = readFileSync(file, 'utf8')
-    assert.equal(/item_groups|FROM\s+groups\b|JOIN\s+groups\b|group_id/.test(source), false, `${file} must not read group tables`)
+    assert.equal(/item_groups|FROM\s+groups\b|JOIN\s+groups\b|group_id|listGroupMembers/.test(source), false, `${file} must not read group tables`)
   }
 })
 
@@ -254,6 +259,7 @@ test('deleteGroup: C-08 success deletes each member one by one (tombstone + reus
   const epId = addEpisode(store, 'ep-group')
   const entity = addEntity(store, '某人')
   const otherGroup = createGroup(store, '别的组')
+  addEntry(store, 'loose')
   store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-1' })
   store.addItemToGroup({ groupId, ownerKind: 'episode', ownerId: epId })
   store.addItemToGroup({ groupId, ownerKind: 'entity', ownerId: entity.id })
@@ -364,6 +370,12 @@ test('3210 page wiring: group filter selects, group management card, export scop
   assert.match(html, /id="groupCards"/)
   assert.match(html, /function loadGroups\(\)/)
   assert.match(html, /function groupDeleteArmed\(/)
+  // Audit v1.0.1 P1-1: the page computes a covering target set for the named
+  // grant and its second click asks for a whole-group confirmation (group name
+  // + member count) before sending the delete request.
+  assert.match(html, /function groupDeleteTargets\(/)
+  assert.match(html, /function resolveGroupDeleteTargets\(/)
+  assert.match(html, /T\('ui\.454', \{ name: group\.name, count: count \}\)/)
   assert.match(html, /function exportGroupPackage\(/)
   assert.match(source, /url\.pathname === '\/api\/groups'/) // server handler, not part of the served page
   // Display-only disclaimer: groups are not a recall gate and have no switch.
@@ -538,4 +550,289 @@ test('POST /api/export/package (group scope): the manifest and audit record the 
   const bad = await call('/api/export/package', { method: 'POST', body: { group: 'group:missing' } })
   assert.equal(bad.status, 404, bad.text)
   assert.equal(bad.json.code, 'GROUP_NOT_FOUND')
+})
+
+/* 14 --------------------------------------------------------------------- */
+test('deleteGroup C-08 target binding: a grant bound to part of the group is refused with zero writes; covering targets succeed', (t) => {
+  const { store, dbPath, gov, ledger } = setup(t)
+  const groupId = createGroup(store, '工作')
+  addEntry(store, 'entry-1')
+  addEntry(store, 'entry-2')
+  store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-1' })
+  store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-2' })
+  const snapshot = () => ({
+    group: Boolean(store.getGroup(groupId, 'default')),
+    members: store.db.prepare('SELECT COUNT(*) AS n FROM item_groups WHERE group_id = ?').get(groupId).n,
+    e1: store.getMemoryEntry('entry-1').status,
+    e2: store.getMemoryEntry('entry-2').status,
+    audit: auditCount(store, 'context_group_deleted'),
+    ledger: ledgerEvents(ledger).length,
+  })
+  const before = snapshot()
+  const assertRefused = (auth, targets, code) => {
+    assert.throws(
+      () => store.deleteGroup(groupId, { ledger, ...authWithTargets(store, dbPath, gov, auth, targets) }),
+      (e) => e.code === code,
+    )
+    assert.deepEqual(snapshot(), before, 'a refusal must write nothing (no tombstone, no delete)')
+  }
+  // P1-1 counterexample: the grant only names entry-1 and so does the request.
+  const single = grantDelete(store, { targets: ['entry-1'] })
+  assertRefused(single, ['entry-1'], 'DELETE_AUTHORIZATION_TARGETS_MISMATCH')
+  // Bound to both members but the request leaves entry-2 out (missing target).
+  const both = grantDelete(store, { targets: ['entry-1', 'entry-2'] })
+  assertRefused(both, ['entry-1'], 'DELETE_AUTHORIZATION_TARGETS_MISMATCH')
+  // A target unrelated to the group / its members is refused even with the group target present.
+  const groupTarget = `group:${groupId}`
+  const unrelated = grantDelete(store, { targets: [groupTarget, 'entry-unrelated'] })
+  assertRefused(unrelated, [groupTarget, 'entry-unrelated'], 'DELETE_AUTHORIZATION_TARGETS_MISMATCH')
+  // A target-bound grant must not be usable by omitting targets.
+  assertRefused(both, [], 'DELETE_AUTHORIZATION_TARGETS_REQUIRED')
+  // Nothing was tombstoned or deleted by any of the refusals.
+  assert.equal(ledgerEvents(ledger).length, 0)
+  assert.deepEqual(snapshot(), before)
+
+  // Correct: the full live-member target set covers the group delete.
+  const okAll = grantDelete(store, { targets: ['entry-1', 'entry-2'] })
+  const out = store.deleteGroup(groupId, { ledger, ...authWithTargets(store, dbPath, gov, okAll, ['entry-1', 'entry-2']) })
+  assert.equal(out.ok, true)
+  assert.equal(out.counts.memory_entries, 2)
+  assert.equal(store.getMemoryEntry('entry-1').status, 'tombstoned')
+  assert.equal(store.getMemoryEntry('entry-2').status, 'tombstoned')
+  assert.equal(store.getGroup(groupId, 'default'), null)
+  const events = ledgerEvents(ledger)
+  assert.equal(events.filter((e) => e.kind === 'tombstone' && e.scope === 'group_member_delete').length, 2)
+  assert.equal(auditCount(store, 'context_group_deleted'), 1)
+
+  // Correct: a grant on the group itself (`group:<group id>`) covers the whole group.
+  const group2 = createGroup(store, '第二组')
+  addEntry(store, 'entry-3')
+  store.addItemToGroup({ groupId: group2, ownerKind: 'memory_entry', ownerId: 'entry-3' })
+  const selfTarget = `group:${group2}`
+  const selfAuth = grantDelete(store, { targets: [selfTarget] })
+  const out2 = store.deleteGroup(group2, { ledger, ...authWithTargets(store, dbPath, gov, selfAuth, [selfTarget]) })
+  assert.equal(out2.ok, true)
+  assert.equal(store.getMemoryEntry('entry-3').status, 'tombstoned')
+  assert.equal(store.getGroup(group2, 'default'), null)
+})
+
+/* 15 --------------------------------------------------------------------- */
+test('DELETE /api/groups/:id: a grant bound to one member is 403 with zero writes; covering targets delete with per-member tombstones', async (t) => {
+  const { dir, store, call } = await withServer(t)
+  addEntry(store, 'entry-1')
+  addEntry(store, 'entry-2')
+  const groupId = createGroup(store, '工作')
+  store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-1' })
+  store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-2' })
+  const epoch = Number(store.getLifecycle('default').epoch)
+  const ledgerOf = () => {
+    try { return readLedgerEntries({ ledgerPath: join(dir, 'ledger.db'), hwmPath: join(dir, 'ledger.hwm') }) } catch { return [] }
+  }
+  const beforeLedger = ledgerOf().length
+
+  const single = grantDelete(store, { targets: ['entry-1'] })
+  const refused = await call(`/api/groups/${encodeURIComponent(groupId)}`, {
+    method: 'DELETE',
+    body: { authorizationRef: single.authorizationId, sessionRef: 'sess-1', epoch, targets: ['entry-1'] },
+  })
+  assert.equal(refused.status, 403, refused.text)
+  assert.equal(refused.json.code, 'DELETE_AUTHORIZATION_TARGETS_MISMATCH')
+  assert.ok(store.getGroup(groupId, 'default'), 'group row stays')
+  assert.equal(store.getMemoryEntry('entry-1').status, 'active')
+  assert.equal(store.getMemoryEntry('entry-2').status, 'active')
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM item_groups WHERE group_id = ?').get(groupId).n, 2)
+  assert.equal(auditCount(store, 'context_group_deleted'), 0)
+  assert.equal(ledgerOf().length, beforeLedger, 'no tombstone appended on a refused group delete')
+
+  const both = grantDelete(store, { targets: ['entry-1', 'entry-2'] })
+  const ok = await call(`/api/groups/${encodeURIComponent(groupId)}`, {
+    method: 'DELETE',
+    body: { authorizationRef: both.authorizationId, sessionRef: 'sess-1', epoch, targets: ['entry-1', 'entry-2'] },
+  })
+  assert.equal(ok.status, 200, ok.text)
+  assert.equal(ok.json.ok, true)
+  assert.deepEqual(ok.json.counts, { memory_entries: 2, episodes: 0, entities: 0, not_found: 0 })
+  assert.equal(store.getMemoryEntry('entry-1').status, 'tombstoned')
+  assert.equal(store.getMemoryEntry('entry-2').status, 'tombstoned')
+  const events = ledgerOf()
+  assert.equal(events.filter((e) => e.kind === 'tombstone' && e.scope === 'group_member_delete').length, 2)
+  assert.equal(events.filter((e) => e.kind === 'tombstone' && e.scope === 'group_delete').length, 1)
+  assert.equal(auditCount(store, 'context_group_deleted'), 1)
+})
+
+/* 16 --------------------------------------------------------------------- */
+test('group membership: adding requires a live owner of the same subject; /api/groups preview lists only live same-subject members', async (t) => {
+  const { store, call } = await withServer(t)
+  addEntry(store, 'entry-1')
+  addEntry(store, 'entry-2')
+  addEpisode(store, 'ep-live')
+  const groupId = createGroup(store, '工作')
+
+  // Store-level validation: missing / tombstoned / cross-subject owners are refused.
+  assert.throws(
+    () => store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'missing' }),
+    (e) => e.code === 'GROUP_OWNER_NOT_FOUND',
+  )
+  store.softDeleteMemoryEntry('entry-2')
+  assert.throws(
+    () => store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-2' }),
+    (e) => e.code === 'GROUP_OWNER_NOT_FOUND',
+  )
+  store.addSubject('other', 'test2')
+  store.ensureLifecycle('other')
+  store.addSource({ id: 'src-other', sourceKind: 'user_direct', trust: 'trusted_user', sensitivity: 'normal' })
+  store.appendEpisode({
+    id: 'ep-other', subjectId: 'other', sessionId: 'sess-o', role: 'user', kind: 'turn_user',
+    content: '别人的片段', sourceId: 'src-other', createdAt: NOW,
+  })
+  store.insertMemoryEntry({
+    id: 'other-entry', subject_id: 'other', kind: 'fact', content: '别人的条目', status: 'active', tier: 'standard',
+    derivation: 'direct', injectable: 1, confidence: 0.8, importance: 0.7, strength: 0.9,
+    evidence_refs_json: JSON.stringify([{ type: 'episode', id: 'ep-other' }, { type: 'candidate', id: 'cand-other' }]),
+    created_at: NOW, updated_at: NOW,
+  })
+  assert.throws(
+    () => store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'other-entry' }),
+    (e) => e.code === 'GROUP_OWNER_NOT_FOUND',
+  )
+  // HTTP: same refusals, no membership row written.
+  const dead = await call(`/api/groups/${encodeURIComponent(groupId)}/items`, {
+    method: 'POST', body: { ownerKind: 'memory_entry', ownerId: 'entry-2' },
+  })
+  assert.equal(dead.status, 404, dead.text)
+  assert.equal(dead.json.code, 'GROUP_OWNER_NOT_FOUND')
+  const cross = await call(`/api/groups/${encodeURIComponent(groupId)}/items`, {
+    method: 'POST', body: { ownerKind: 'memory_entry', ownerId: 'other-entry' },
+  })
+  assert.equal(cross.status, 404, cross.text)
+  assert.equal(cross.json.code, 'GROUP_OWNER_NOT_FOUND')
+  assert.equal(store.db.prepare('SELECT COUNT(*) AS n FROM item_groups WHERE group_id = ?').get(groupId).n, 0)
+
+  // Live members are listed with a preview; an episode gets one too.
+  const addedEntry = await call(`/api/groups/${encodeURIComponent(groupId)}/items`, {
+    method: 'POST', body: { ownerKind: 'memory_entry', ownerId: 'entry-1' },
+  })
+  assert.equal(addedEntry.status, 200, addedEntry.text)
+  const addedEp = await call(`/api/groups/${encodeURIComponent(groupId)}/items`, {
+    method: 'POST', body: { ownerKind: 'episode', ownerId: 'ep-live' },
+  })
+  assert.equal(addedEp.status, 200, addedEp.text)
+  let list = await call('/api/groups')
+  assert.equal(list.status, 200)
+  assert.deepEqual(list.json.items[0].members.map((m) => m.owner_id).sort(), ['entry-1', 'ep-live'])
+  assert.equal(list.json.items[0].members.find((m) => m.owner_id === 'entry-1').preview, '条目 entry-1')
+  assert.equal(list.json.items[0].members.find((m) => m.owner_id === 'ep-live').preview, '片段 ep-live')
+  assert.equal(list.json.items[0].member_count, 2)
+
+  // A member tombstoned after it was added disappears from the preview/count.
+  store.softDeleteMemoryEntry('entry-1')
+  list = await call('/api/groups')
+  assert.deepEqual(list.json.items[0].members.map((m) => m.owner_id), ['ep-live'])
+  assert.equal(list.json.items[0].member_count, 1)
+
+  // A legacy cross-subject membership row (direct SQL, pre-validation) is never
+  // listed or previewed either.
+  store.db.prepare('INSERT OR IGNORE INTO item_groups (group_id, owner_kind, owner_id, created_at) VALUES (?, ?, ?, ?)')
+    .run(groupId, 'memory_entry', 'other-entry', NOW)
+  list = await call('/api/groups')
+  assert.deepEqual(list.json.items[0].members.map((m) => m.owner_id), ['ep-live'])
+  assert.equal(list.json.items[0].members.some((m) => m.preview === '别人的条目'), false)
+  assert.equal(list.json.items[0].members.some((m) => m.owner_id === 'other-entry'), false)
+})
+
+/* 17 --------------------------------------------------------------------- */
+test('GET /api/export?subject= exports the named subject (and its group scope), not default rows', async (t) => {
+  const { store, call } = await withServer(t)
+  addEntry(store, 'entry-1')
+  const groupId = createGroup(store, '工作')
+  store.addItemToGroup({ groupId, ownerKind: 'memory_entry', ownerId: 'entry-1' })
+  store.addSubject('other', 'test2')
+  store.ensureLifecycle('other')
+  store.addSource({ id: 'src-other', sourceKind: 'user_direct', trust: 'trusted_user', sensitivity: 'normal' })
+  store.appendEpisode({
+    id: 'ep-other', subjectId: 'other', sessionId: 'sess-o', role: 'user', kind: 'turn_user',
+    content: '别人的片段', sourceId: 'src-other', createdAt: NOW,
+  })
+  store.insertMemoryEntry({
+    id: 'entry-other', subject_id: 'other', kind: 'fact', content: '别人的条目', status: 'active', tier: 'standard',
+    derivation: 'direct', injectable: 1, confidence: 0.8, importance: 0.7, strength: 0.9,
+    evidence_refs_json: JSON.stringify([{ type: 'episode', id: 'ep-other' }, { type: 'candidate', id: 'cand-other' }]),
+    created_at: NOW, updated_at: NOW,
+  })
+  const otherGroup = store.createGroup({ subjectId: 'other', name: '别的组' }).group.id
+  store.addItemToGroup({ subjectId: 'other', groupId: otherGroup, ownerKind: 'memory_entry', ownerId: 'entry-other' })
+
+  const plain = await call('/api/export?subject=other')
+  assert.equal(plain.status, 200, plain.text)
+  assert.equal(plain.json.subjectId, 'other')
+  assert.deepEqual(plain.json.memoryEntries.map((row) => row.id), ['entry-other'])
+  assert.deepEqual(plain.json.groups.map((row) => row.id), [otherGroup])
+  assert.equal(plain.json.episodes.some((row) => row.id === 'ep-other'), true)
+
+  const scoped = await call('/api/export?subject=other&group=' + encodeURIComponent(otherGroup))
+  assert.equal(scoped.status, 200, scoped.text)
+  assert.equal(scoped.json.subjectId, 'other')
+  assert.deepEqual(scoped.json.memoryEntries.map((row) => row.id), ['entry-other'])
+  assert.equal(scoped.json.group.id, otherGroup)
+  // default's group is not visible to the other subject.
+  assert.equal((await call('/api/export?subject=other&group=' + encodeURIComponent(groupId))).status, 404)
+
+  // The audit row names the exported subject.
+  const audit = store.db.prepare("SELECT subject_id, payload_json FROM audit_log WHERE event = 'inferences_exported' ORDER BY created_at DESC LIMIT 1").get()
+  assert.equal(audit.subject_id, 'other')
+  assert.equal(JSON.parse(audit.payload_json).group.id, otherGroup)
+})
+
+/* 18 --------------------------------------------------------------------- */
+/** Method/function blocks of one class or module, closing at `closeIndent`'s brace line. */
+function blocksOf(source, startRegex, closeLine) {
+  const lines = source.split('\n')
+  const blocks = []
+  for (let i = 0; i < lines.length; i += 1) {
+    const match = startRegex.exec(lines[i])
+    if (!match) continue
+    if (['if', 'for', 'while', 'switch', 'catch', 'function'].includes(match[1])) continue
+    let end = i + 1
+    while (end < lines.length && lines[end] !== closeLine) end += 1
+    blocks.push({ name: match[1], start: i + 1, text: lines.slice(i, end + 1).join('\n') })
+  }
+  return blocks
+}
+
+test('recall/list source scan: index.mjs recall methods and memory-entries helpers never read groups; group SQL has an explicit allowlist', () => {
+  const groupRead = /item_groups|FROM\s+groups\b|JOIN\s+groups\b/
+  const groupAny = /item_groups|\bgroup_id\b|FROM\s+groups\b|JOIN\s+groups\b|listGroupMembers/
+
+  // index.mjs: the SQL used by recall and by the entry list never touches groups.
+  const indexSource = readFileSync(join(HERE, 'index.mjs'), 'utf8')
+  const indexMethods = blocksOf(indexSource, /^  ([A-Za-z_$][\w$]*)\(/, '  }')
+  for (const name of ['searchEpisodes', 'searchEntriesFts', 'listMemoryEntries', 'listMemoryEntriesAfter', 'recordMemoryEntryRecall']) {
+    const block = indexMethods.find((m) => m.name === name)
+    assert.ok(block, `index.mjs method ${name} must exist`)
+    assert.equal(groupAny.test(block.text), false, `index.mjs ${name} (line ${block.start}) must not read groups`)
+  }
+  // Every group-table read in index.mjs is confined to the explicit non-recall
+  // allowlist: the group store itself (list filter / export / delete), plus
+  // exportSubject/importSubject which carry the membership rows with a package.
+  // None of those is reached by core.recall / gateCandidates / the pre-step.
+  const touching = [...new Set(indexMethods.filter((m) => groupRead.test(m.text)).map((m) => m.name))].sort()
+  assert.deepEqual(touching, [
+    'addItemToGroup', 'createGroup', 'deleteGroup', 'exportSubject', 'getGroup', 'importSubject',
+    'listEntryGroups', 'listGroupMembers', 'listGroups', 'removeItemFromGroup',
+  ])
+
+  // memory-entries.mjs: only listEntries may reference groups, and only through
+  // the display-only store helper for its `group` list filter.
+  const memorySource = readFileSync(join(HERE, 'memory-entries.mjs'), 'utf8')
+  const memoryFns = blocksOf(memorySource, /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)\(/, '}')
+  const grouped = [...new Set(memoryFns.filter((f) => /group/i.test(f.text)).map((f) => f.name))].sort()
+  assert.deepEqual(grouped, ['listEntries'], 'only the display-only listEntries may mention groups')
+  const listBlock = memoryFns.find((f) => f.name === 'listEntries')
+  assert.equal(groupRead.test(listBlock.text), false, 'listEntries must not query group tables directly')
+  assert.match(listBlock.text, /store\.listGroupMembers\?\./) // display-only filter goes through the store helper
+  for (const name of ['filterLiveEntries', 'resolveCandidateEnvelope', 'gateCandidateForEntry', 'promoteCandidateToEntry', 'mergeEntries', 'supersedeEntry', 'entryChange']) {
+    const block = memoryFns.find((f) => f.name === name)
+    assert.ok(block, `memory-entries.mjs function ${name} must exist`)
+    assert.equal(/group/i.test(block.text), false, `memory-entries.mjs ${name} must not read groups`)
+  }
 })

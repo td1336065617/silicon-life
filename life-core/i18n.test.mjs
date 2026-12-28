@@ -22,6 +22,7 @@ import { createLifeUiServer } from './ui.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const UI_TOKEN = 'ui-i18n-test-token-2026'
+const FULLWIDTH_PUNCT = /[\u3000-\u303f\uff00-\uffef]/
 
 /** Strip whitelisted proper names before scanning an interface string. */
 function stripProperNames(value) {
@@ -53,10 +54,34 @@ test('en interface strings carry zero Chinese once proper names are whitelisted'
   for (const [key, value] of Object.entries(MESSAGES.en)) {
     const stripped = stripProperNames(value)
     assert.equal(hasCjk(stripped), false, `en key ${key} leaks Chinese: ${value}`)
+    // Audit v1.0.1 P2-2: English copy uses ASCII punctuation, never full-width.
+    assert.equal(FULLWIDTH_PUNCT.test(value), false, `en key ${key} leaks full-width punctuation: ${value}`)
   }
   // Sanity: the scanner does reject Chinese in an interface value unless whitelisted.
   assert.equal(hasCjk('保存'), true)
   assert.equal(hasCjk(stripProperNames('中文')), false)
+})
+
+test('server dictionary key hygiene: every ui.* key has a reference point in ui.mjs (no dead keys)', () => {
+  const source = readFileSync(join(HERE, 'ui.mjs'), 'utf8')
+  const referenced = new Set()
+  for (const match of source.matchAll(/\btr\('([^']+)'/g)) referenced.add(match[1])
+  for (const match of source.matchAll(/\bT\('([^']+)'/g)) referenced.add(match[1])
+  for (const match of source.matchAll(/translate\([^,]+,\s*'([^']+)'/g)) referenced.add(match[1])
+  // Keys held in constants / object literals (e.g. ui.816/817/830) are real
+  // reference points too; comments carry no quoted ui.* key literals.
+  for (const match of source.matchAll(/['"](ui\.\d+)['"]/g)) referenced.add(match[1])
+  const shared = new Set(SHARED_KEYS)
+  const dynamicPrefix = (key) => key.startsWith('context.state.') || key.startsWith('context.timeBand.')
+  const dead = Object.keys(MESSAGES.zh).filter((key) => (
+    !referenced.has(key) && !shared.has(key) && !dynamicPrefix(key)
+  ))
+  assert.deepEqual(dead, [], 'dictionary keys defined but never referenced by ui.mjs: ' + dead.join(', '))
+  // The three keys found dead by the v1.0.1 audit are gone from both locales.
+  for (const key of ['ui.832', 'ui.840', 'ui.898']) {
+    assert.equal(Object.hasOwn(MESSAGES.zh, key), false, `${key} must be removed from zh`)
+    assert.equal(Object.hasOwn(MESSAGES.en, key), false, `${key} must be removed from en`)
+  }
 })
 
 test('t(): zh value, unknown-locale fallback, en fallback for a missing key, literal last resort, interpolation', () => {
@@ -217,14 +242,29 @@ test('locale=en: the served page and its inline script carry zero Chinese UI str
   for (const name of PROPER_NAMES) stripped = stripped.split(name).join('')
   const leaks = [...stripped.matchAll(/[\u3400-\u9fff\uf900-\ufaff]+/g)].map((m) => m[0])
   assert.deepEqual(leaks.slice(0, 20), [], `en page leaks Chinese UI strings: ${leaks.slice(0, 20).join(' | ')}`)
+  // Audit v1.0.1 P2-2: the en page carries no full-width punctuation either
+  // (U+3000-303F / U+FF00-FFEF); punctuation lives in the dictionaries.
+  const fullwidth = [...stripped.matchAll(/[\u3000-\u303f\uff00-\uffef]/g)].map((m) => m[0])
+  assert.deepEqual([...new Set(fullwidth)], [], `en page leaks full-width punctuation: ${[...new Set(fullwidth)].join(' ')}`)
   // The en dictionary shipped to the client has no Chinese either (allowlist only).
   for (const [key, value] of Object.entries(MESSAGES.en)) {
     assert.equal(hasCjk(stripProperNames(value)), false, `en key ${key} leaks Chinese`)
   }
+  // ui.mjs itself (comments excluded) must not hard-code full-width punctuation:
+  // punctuation lives in the dictionaries so en can use ASCII punctuation.
+  const sourceLeaks = readFileSync(join(HERE, 'ui.mjs'), 'utf8').split('\n')
+    .filter((line) => {
+      const trimmed = line.trim()
+      return !(trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*') || trimmed.startsWith('<!--'))
+    })
+    .filter((line) => FULLWIDTH_PUNCT.test(line))
+    .map((line) => line.trim())
+  assert.deepEqual(sourceLeaks, [], 'ui.mjs hard-codes full-width punctuation: ' + sourceLeaks.join(' | '))
   // Sanity: the zh page does contain Chinese, so the scan is not vacuous.
   assert.equal((await post('/api/settings/locale', { locale: 'zh' })).status, 200)
   const zhPage = await page()
   assert.equal(hasCjk(withoutComments(zhPage)), true)
+  assert.equal(FULLWIDTH_PUNCT.test(withoutComments(zhPage)), true, 'the zh page keeps its Chinese punctuation')
 })
 
 test('every translate key literal used by ui.mjs exists in both dictionaries and client keys stay embedded', () => {

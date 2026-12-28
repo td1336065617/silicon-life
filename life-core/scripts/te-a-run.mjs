@@ -13,6 +13,7 @@
  *     --queries ../硅基生命-实验记录-v1.0-TE-A-queries.json \
  *     --out ../硅基生命-实验记录-v1.0-TE-A.json \
  *     --frozen v1.0-te-a-real-2026-12-27 \
+ *     --run-id te-a-real-2026-12-27T1420Z \
  *     --clock 2026-12-27T22:20:00+08:00
  */
 import { readFileSync } from 'node:fs'
@@ -31,12 +32,14 @@ export function parseArgs(argv) {
     frozen: TE_A_REAL_FROZEN_VERSION,
     clock: TE_A_REAL_CLOCK_ISO,
     subject: 'default',
+    runId: null,
   }
   for (let index = 2; index < argv.length; index += 1) {
     const key = argv[index]
     const value = argv[index + 1]
     if (!key.startsWith('--')) throw new Error(`unexpected argument: ${key}`)
-    const name = key.slice(2)
+    const rawName = key.slice(2)
+    const name = rawName === 'run-id' ? 'runId' : rawName
     if (!(name in options)) throw new Error(`unknown option: ${key}`)
     if (value === undefined || value.startsWith('--')) throw new Error(`missing value for ${key}`)
     options[name] = value
@@ -62,6 +65,7 @@ export async function runRealTeA(options) {
     // model omitted -> LOCAL_TE_A_MODEL (local-no-network, deterministic)
     clock: clockMs,
     frozenVersion: options.frozen,
+    ...(options.runId ? { runId: options.runId } : {}),
     subjectId: options.subject,
     outPath: options.out,
   })
@@ -73,6 +77,7 @@ async function main() {
   console.log(JSON.stringify({
     out: options.out,
     status: result.status,
+    runId: result.runId,
     frozenVersion: result.frozenVersion,
     fingerprint: result.freeze.fingerprint,
     queryCount: result.freeze.queryCount,

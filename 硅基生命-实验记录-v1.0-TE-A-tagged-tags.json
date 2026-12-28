@@ -1,0 +1,499 @@
+{
+  "meta": {
+    "experiment": "TE-A",
+    "fixture": "te-a-tag-fixture-v1",
+    "builtAt": "2026-12-28T02:47:07.828Z",
+    "purpose": "run B：在 /tmp 快照副本上注入确定性 active 标签（context_tags/context_vocab），不改真实库",
+    "rules": [
+      "topic：每条 query 的 cue 抽 ASCII token(>=3) 与 CJK 二元组，保留全 36 条 cue 中出现 ≤2 次的前 3 个词作 vocab；owner 内容命中 vocab 词即打 topic 标签（每个 owner ≤8 个）",
+      "time_band：每个被打标签的 owner 按其自身 created_at 在 Asia/Shanghai 的时段打 1 个标签（查询时钟 22:20 → evening）",
+      "owner 集合 = 36 个源 episode + 任一 query 的 ON 候选池（candidateLimit=20）里的全部 episode",
+      "标签 source=rule、confidence=1、state=active；无随机性；tag id = sha256(kind|ownerId|dim|value)"
+    ],
+    "clock": 1798381200000,
+    "tz": "Asia/Shanghai",
+    "subject": "default",
+    "termsPerQuery": 3,
+    "maxTopicTagsPerOwner": 8,
+    "maxCueShare": 2
+  },
+  "queries": [
+    {
+      "queryId": "te-a-01",
+      "sourceEpisodeId": "ep-261c306da6",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-02",
+      "sourceEpisodeId": "ep-29bda07f8f",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-03",
+      "sourceEpisodeId": "ep-1b81c9899e",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-04",
+      "sourceEpisodeId": "ep-a724366451",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-05",
+      "sourceEpisodeId": "ep-4e691319e2",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-06",
+      "sourceEpisodeId": "ep-4c155df696",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-07",
+      "sourceEpisodeId": "ep-dab17ecaa9",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-08",
+      "sourceEpisodeId": "ep-8fb35c8d6b",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-09",
+      "sourceEpisodeId": "ep-d711d5dcab",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-10",
+      "sourceEpisodeId": "ep-2e4a482d36",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-11",
+      "sourceEpisodeId": "ep-faba82381f",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-12",
+      "sourceEpisodeId": "ep-b81d3a6967",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-13",
+      "sourceEpisodeId": "ep-914caddddc",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-14",
+      "sourceEpisodeId": "ep-ce35cce866",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-15",
+      "sourceEpisodeId": "ep-eb9015cf77",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-16",
+      "sourceEpisodeId": "ep-31672f7342",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-17",
+      "sourceEpisodeId": "ep-80aa8c61a6",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-18",
+      "sourceEpisodeId": "ep-103aa8395a",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-19",
+      "sourceEpisodeId": "ep-f1644049e1",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-20",
+      "sourceEpisodeId": "ep-4831db3ae9",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-21",
+      "sourceEpisodeId": "ep-a62a286e34",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-22",
+      "sourceEpisodeId": "ep-b8c66c28b6",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-23",
+      "sourceEpisodeId": "ep-3a8b000b86",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-24",
+      "sourceEpisodeId": "ep-271841fecb",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-25",
+      "sourceEpisodeId": "ep-de46a84eef",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-26",
+      "sourceEpisodeId": "ep-12107d0d5d",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-27",
+      "sourceEpisodeId": "ep-fe5ecd26a3",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-28",
+      "sourceEpisodeId": "ep-25ce1678c5",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-29",
+      "sourceEpisodeId": "ep-84c2592fa5",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-30",
+      "sourceEpisodeId": "ep-6f68fc791a",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-31",
+      "sourceEpisodeId": "ep-fcc4c0638d",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-32",
+      "sourceEpisodeId": "ep-e748cb247d",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-33",
+      "sourceEpisodeId": "ep-681e1182f7",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-34",
+      "sourceEpisodeId": "ep-a1b64cdfc7",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-35",
+      "sourceEpisodeId": "ep-6608953d85",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    },
+    {
+      "queryId": "te-a-36",
+      "sourceEpisodeId": "ep-df05f6a9e1",
+      "terms": [
+        "[redacted]",
+        "[redacted]",
+        "[redacted]"
+      ]
+    }
+  ],
+  "vocab": {
+    "count": 104,
+    "values": [
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]",
+      "[redacted]"
+    ],
+    "outputRows": 104
+  },
+  "tags": {
+    "total": 1996,
+    "byDim": {
+      "topic": 1648,
+      "time_band": 348
+    },
+    "bySource": {
+      "rule": 1996
+    },
+    "ownersTagged": 348,
+    "ownersScanned": 396,
+    "ownersSkippedNoTerm": 48,
+    "states": {
+      "active": 1996
+    },
+    "activeRows": 1996,
+    "outputRows": 1996,
+    "outputActiveRows": 1996,
+    "byDimOutput": {
+      "time_band": 348,
+      "topic": 1648
+    },
+    "ownersOutput": 348
+  },
+  "candidatePool": {
+    "queries": 36,
+    "hits": 700,
+    "uniqueOwners": 396
+  },
+  "snapshot": {
+    "input": "/tmp/te-a-snapshot-2026-12-27/life.db",
+    "sha256Before": "6fd416502b58ea22ab7b73e3b2402695ac8c57ef49cea65141204886929334f1",
+    "sha256After": "6fd416502b58ea22ab7b73e3b2402695ac8c57ef49cea65141204886929334f1",
+    "bytesBefore": 18989056,
+    "bytesAfter": 18989056,
+    "unchanged": true,
+    "output": "/tmp/te-a-tagged-snapshot-2026-12-28/life.db",
+    "outputSha256": "e41b7762b724ed2789401baa58b429a090c8961eb2b261f695374aadaacd15bc",
+    "outputBytes": 19898368,
+    "schemaVersion": 6
+  },
+  "redacted": true,
+  "redactionNote": "公开副本：真实对话文本与真实 episode id 已替换为占位/哈希；指标、冻结与哈希字段原样保留。"
+}

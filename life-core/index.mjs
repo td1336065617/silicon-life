@@ -13,7 +13,7 @@ import {
 } from './contracts-v08.mjs'
 import { collectTombstoneTargets } from './consolidation-conflicts.mjs'
 import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
-import { assertDeleteAuthorization } from './delete-inventory.mjs'
+import { assertDeleteAuthorization, DeleteInventoryError } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
@@ -3326,6 +3326,16 @@ export class LifeStore {
     }
     const group = this.db.prepare('SELECT id FROM groups WHERE id = ? AND subject_id = ?').get(groupId, subjectId)
     if (!group) throw new ContextStoreError('GROUP_NOT_FOUND', `group not found: ${groupId}`)
+    // Audit v1.0.1 P2-4: a membership may only point at a live owner row of
+    // THIS subject. A missing, cross-subject or tombstoned owner is refused
+    // before any row is written (the group would otherwise leak or resurrect
+    // deleted content through preview/export/delete).
+    if (!this.isGroupOwnerLive(ownerKind, ownerId, subjectId)) {
+      throw new ContextStoreError(
+        'GROUP_OWNER_NOT_FOUND',
+        `group member not found, not live or not in this subject: ${ownerKind}:${ownerId}`,
+      )
+    }
     this.db.prepare('INSERT OR IGNORE INTO item_groups (group_id, owner_kind, owner_id, created_at) VALUES (?, ?, ?, ?)')
       .run(groupId, ownerKind, ownerId, now)
     return true
@@ -3360,6 +3370,11 @@ export class LifeStore {
   }
 
   _groupMemberLive(ownerKind, ownerId, subjectId) {
+    return this.isGroupOwnerLive(ownerKind, ownerId, subjectId)
+  }
+
+  /** Public liveness check for one would-be group member (same subject only). */
+  isGroupOwnerLive(ownerKind, ownerId, subjectId = 'default') {
     if (ownerKind === 'memory_entry') {
       const row = this.db.prepare('SELECT status FROM memory_entries WHERE id = ? AND subject_id = ?').get(ownerId, subjectId)
       return Boolean(row) && row.status !== 'tombstoned'
@@ -3429,6 +3444,36 @@ export class LifeStore {
       else if (ownerKind === 'entity') targets = [ownerId, `entity:${ownerId}`]
       return { owner_kind: ownerKind, owner_id: ownerId, live, targets }
     })
+    // Audit v1.0.1 P1-1: a target-bound C-08 authorization must cover THIS
+    // deletion. A grant bound only to one member (or an unrelated target)
+    // must never delete the whole group. When the caller names targets (the
+    // only way a target-bound grant can pass `assertDeleteAuthorization`:
+    // it already refuses bound grants without targets and unbound grants
+    // with targets), those targets must name either the group itself
+    // (`group:<id>` or the group id, which already carries the `group:`
+    // prefix) or the full target set of every live member; any target
+    // outside the group/member universe is refused. This runs before the
+    // ledger is opened or any row is touched: a refusal writes nothing.
+    const groupSelfTargets = [...new Set([groupId, `group:${groupId}`])]
+    const memberTargetUniverse = new Set()
+    for (const item of plan) for (const target of item.targets) memberTargetUniverse.add(target)
+    const allowedGroupTargets = new Set([...groupSelfTargets, ...memberTargetUniverse])
+    const requestedTargets = Array.isArray(authOptions.targets)
+      ? [...new Set(authOptions.targets
+        .filter((target) => typeof target === 'string' && target.trim().length > 0)
+        .map((target) => target.trim()))]
+      : []
+    const hasGroupTarget = groupSelfTargets.some((target) => requestedTargets.includes(target))
+    const liveMembers = plan.filter((item) => item.live)
+    const coversAllLiveMembers = liveMembers.length > 0
+      && liveMembers.every((item) => item.targets.every((target) => requestedTargets.includes(target)))
+    const unrelatedTargets = requestedTargets.filter((target) => !allowedGroupTargets.has(target))
+    if (requestedTargets.length > 0 && (unrelatedTargets.length > 0 || !(hasGroupTarget || coversAllLiveMembers))) {
+      const reason = unrelatedTargets.length > 0
+        ? `group delete targets include targets unrelated to group ${groupId}: ${unrelatedTargets.join(', ')}`
+        : `group delete targets do not cover the group (${groupSelfTargets[0]}) or all live members`
+      throw new DeleteInventoryError('DELETE_AUTHORIZATION_TARGETS_MISMATCH', `${reason}; deletion refused`)
+    }
     let ledgerInstance = null
     let ownedLedger = false
     if (ledger && typeof ledger.append === 'function') ledgerInstance = ledger

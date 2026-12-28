@@ -555,6 +555,11 @@ window.__ModuleLoader__.load({
         'settings.autoPairHintPrefix': '通常无需手动：本机面板打开时会自动配对（服务端只对回环来源发放 token）；失败时再从本地维护页 ',
         'settings.autoPairHintSuffix': ' 复制 token 粘贴。每次请求带 x-life-ui-token，保存在本浏览器 localStorage，可随时解除配对。',
         'lifecycle.line': '生命周期：{state} · epoch {epoch}',
+        'punct.semicolon': '；',
+        'punct.colon': '：',
+        'punct.parenOpen': '（',
+        'punct.parenClose': '）',
+        'punct.comma': '，',
       },
       en: {
         'app.title': 'Life Memory',
@@ -1046,6 +1051,11 @@ window.__ModuleLoader__.load({
         'settings.autoPairHintPrefix': 'Usually no manual step: this panel auto-pairs when it opens (the server only issues tokens to loopback origins); if that fails, copy the token from the local maintenance page ',
         'settings.autoPairHintSuffix': ' and paste it. Every request carries x-life-ui-token; it is kept in this browser localStorage and pairing can be removed at any time.',
         'lifecycle.line': 'Lifecycle: {state} · epoch {epoch}',
+        'punct.semicolon': '; ',
+        'punct.colon': ': ',
+        'punct.parenOpen': ' (',
+        'punct.parenClose': ')',
+        'punct.comma': ', ',
       },
     };
     // Bound by apply() through ctx.locale.bind('life'); before mount or when
@@ -1362,9 +1372,9 @@ window.__ModuleLoader__.load({
     function correctionLine(c) {
       const created = c && c.createdAt ? new Date(c.createdAt).toLocaleString() : '';
       return tr('correction.old') + c.oldContent + tr('correction.now') + c.newContent
-        + '（' + (c.source === 'external' ? tr('ui.002') : tr('ui.003'))
+        + tr('punct.parenOpen') + (c.source === 'external' ? tr('ui.002') : tr('ui.003'))
         + (c.reason ? tr('correction.reason') + c.reason : '')
-        + (created ? '，' + created : '') + '）';
+        + (created ? tr('punct.comma') + created : '') + tr('punct.parenClose');
     }
     function quietText(status) {
       if (status === 'succeeded') return tr('ui.004');
@@ -1433,7 +1443,7 @@ window.__ModuleLoader__.load({
           deleted: removedIds.map((id) => String(id) + pathOf(id)),
           absent: absentIds.map(String),
           failed: failedIds.map(String),
-          kept: kept.map((item) => (item && item.path ? String(item.path) + (item.reason ? '（' + item.reason + '）' : '') : String(item))),
+          kept: kept.map((item) => (item && item.path ? String(item.path) + (item.reason ? tr('punct.parenOpen') + item.reason + tr('punct.parenClose') : '') : String(item))),
         },
         physical: {
           state: physical && physical.state ? String(physical.state) : 'unknown',
@@ -1646,7 +1656,7 @@ window.__ModuleLoader__.load({
         detail && detail.context
           ? h('details', { style: { marginTop: 4 } },
             h('summary', null, tr('turnTail.contextLabel') + (detail.context.applied === true ? tr('ui.041') : tr('ui.042'))
-              + (detail.context.reason ? '（' + contextReasonText(detail.context.reason) + '）' : '')),
+              + (detail.context.reason ? tr('punct.parenOpen') + contextReasonText(detail.context.reason) + tr('punct.parenClose') : '')),
             h('div', { style: { opacity: 0.7 } },
               tr('turnTail.contextScoresPrefix') + Number(detail.context.score || 0).toFixed(2)
               + tr('turnTail.contextScoresMid') + (0.2 * Number(detail.context.score || 0)).toFixed(2)))
@@ -1900,7 +1910,7 @@ window.__ModuleLoader__.load({
             expiresAt, grantorSessionRef, grantorEpoch, scope, targets,
           });
           setAuthRef(result.authorizationId || '');
-          setMsg(tr('msg.authCreatedPrefix') + result.authorizationId + '（session=' + grantorSessionRef + ' epoch=' + grantorEpoch + '）');
+          setMsg(tr('msg.authCreatedPrefix') + result.authorizationId + tr('punct.parenOpen') + 'session=' + grantorSessionRef + ' epoch=' + grantorEpoch + tr('punct.parenClose'));
         } catch (error) { setMsg(tr('msg.authFailedPrefix') + describeError(error)); }
       };
       const restorePackage = () => {
@@ -2142,7 +2152,7 @@ window.__ModuleLoader__.load({
             statCard(tr('ui.106'), quiet.lastStatus ? quietText(quiet.lastStatus) : tr('ui.008')),
             statCard(tr('quiet.semanticPrefix') + coverage, embedText(embed.status))),
           obs.goals && Array.isArray(obs.goals.items) && obs.goals.items.length > 0
-            ? h('div', { style: theme.hint }, tr('quiet.goalsPrefix') + obs.goals.items.map(function (g) { return g.content; }).join('；'))
+            ? h('div', { style: theme.hint }, tr('quiet.goalsPrefix') + obs.goals.items.map(function (g) { return g.content; }).join(tr('punct.semicolon')))
             : null,
           quiet.lastStatus === 'failed' ? h('div', { style: theme.notice }, tr('ui.107')) : null,
           quiet.newKept !== null && quiet.newKept !== undefined && obs.sleep && obs.sleep.receipt
@@ -2240,7 +2250,7 @@ window.__ModuleLoader__.load({
                 h('div', { style: theme.meta },
                   h('span', null, (entry.tier === 'core' ? tr('ui.139') : tr('ui.136')) + ' · ' + (entry.kind || tr('tab.memories'))),
                   h('span', null, tr('memory.sourcesPrefix') + Number(entry.source_count || 0) + tr('memory.sourcesSuffix')),
-                  (entry.groups || []).map((group) => badge(tr('groups.badge') + '：' + String(group.name || ''), 'Muted'))),
+                  (entry.groups || []).map((group) => badge(tr('groups.badge') + tr('punct.colon') + String(group.name || ''), 'Muted'))),
                 h('div', { style: theme.bodyText }, entry.content),
                 h('div', { style: theme.inline },
                   h('button', { onClick: () => loadEntryDetail(entry.id), style: btn }, tr('ui.140')))))
@@ -2270,7 +2280,7 @@ window.__ModuleLoader__.load({
                   ? h('div', { style: theme.hint }, tr('memory.prevPrefix') + entryDetail.change.previous.content + tr('memory.nowMid') + entryDetail.change.current.content + tr('memory.basedOnPrefix') + Number(entryDetail.change.evidence_count || 0) + tr('memory.basedOnSuffix'))
                   : null),
               (entryDetail.revision_chain || []).map((rev, index) => h('div', { key: 'rev-' + index, style: theme.hint },
-                tr('correction.old') + rev.content + tr('correction.now') + entryDetail.entry.content + '（' + new Date(rev.superseded_at || rev.updated_at || 0).toLocaleString() + '）')),
+                tr('correction.old') + rev.content + tr('correction.now') + entryDetail.entry.content + tr('punct.parenOpen') + new Date(rev.superseded_at || rev.updated_at || 0).toLocaleString() + tr('punct.parenClose'))),
               (function () {
                 const srcs = Array.isArray(entryDetail.sources) ? entryDetail.sources : [];
                 const rows = [];
@@ -2304,7 +2314,7 @@ window.__ModuleLoader__.load({
           h('div', { style: theme.meta },
             h('span', { style: theme.mono }, String(item.id || '')),
             h('span', null, `${item.role || 'memory'} · ${item.kind || ''} · ${new Date(item.created_at).toLocaleString()}`),
-            (item.groups || []).map((group) => badge(tr('groups.badge') + '：' + String(group.name || ''), 'Muted')),
+            (item.groups || []).map((group) => badge(tr('groups.badge') + tr('punct.colon') + String(group.name || ''), 'Muted')),
             item.quarantined ? badge(tr('ui.154'), 'Warn') : null,
             !item.source_id ? badge(tr('ui.156'), 'Muted') : null,
             item.uncertain ? badge(tr('ui.157'), 'Warn') : null),
@@ -2317,7 +2327,7 @@ window.__ModuleLoader__.load({
               h('button', { onClick: () => run('/api/memory/correction/revert', { id: item.id }), style: btn }, tr('ui.158')))
             : null,
           (item.conflicts || []).map((c, index) => h('div', { key: 'conflict-' + (c.id || index), style: theme.conflict },
-            tr('conflict.prefix') + c.id + tr('conflict.statusMid') + c.status + (c.reason ? '（' + c.reason + '）' : ''))),
+            tr('conflict.prefix') + c.id + tr('conflict.statusMid') + c.status + (c.reason ? tr('punct.parenOpen') + c.reason + tr('punct.parenClose') : ''))),
           h('div', { style: theme.inline },
             h('button', { onClick: () => startEdit(item), style: btn, disabled: editingId === String(item.id || '') }, tr('ui.159')),
             confirmDelete === 'memory:' + String(item.id || '')
@@ -2679,26 +2689,26 @@ window.__ModuleLoader__.load({
           h('div', { style: theme.cardHint }, tr('ui.282'))),
         receipt ? h('div', { style: theme.card },
           h('div', { style: theme.cardTitle }, tr('ui.283')),
-          h('div', { style: theme.hint }, tr('deleteReceipt.totalStatusPrefix') + receipt.status + '（ok=' + String(receipt.ok) + '）' + (receipt.receiptId ? ' · ' + receipt.receiptId : '')),
+          h('div', { style: theme.hint }, tr('deleteReceipt.totalStatusPrefix') + receipt.status + tr('punct.parenOpen') + 'ok=' + String(receipt.ok) + tr('punct.parenClose') + (receipt.receiptId ? ' · ' + receipt.receiptId : '')),
           h('div', { style: { borderTop: '1px solid var(--dsw-alias-border, #d9dee7)', padding: '6px 0' } },
             h('div', { style: { fontWeight: 700, fontSize: 12 } }, tr('ui.284')),
-            h('div', { style: { fontSize: 12 } }, receipt.local.deleted.length > 0 ? tr('deleteReceipt.deletedPrefix') + receipt.local.deleted.join('；') : tr('ui.285')),
-            receipt.local.absent.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.absentPrefix') + receipt.local.absent.join('；')) : null,
-            receipt.local.failed.length > 0 ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-text-warning, #b45309)' } }, tr('deleteReceipt.failedPrefix') + receipt.local.failed.join('；')) : null,
-            receipt.local.kept.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.keptPrefix') + receipt.local.kept.join('；')) : null),
+            h('div', { style: { fontSize: 12 } }, receipt.local.deleted.length > 0 ? tr('deleteReceipt.deletedPrefix') + receipt.local.deleted.join(tr('punct.semicolon')) : tr('ui.285')),
+            receipt.local.absent.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.absentPrefix') + receipt.local.absent.join(tr('punct.semicolon'))) : null,
+            receipt.local.failed.length > 0 ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-text-warning, #b45309)' } }, tr('deleteReceipt.failedPrefix') + receipt.local.failed.join(tr('punct.semicolon'))) : null,
+            receipt.local.kept.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.keptPrefix') + receipt.local.kept.join(tr('punct.semicolon'))) : null),
           h('div', { style: { borderTop: '1px solid var(--dsw-alias-border, #d9dee7)', padding: '6px 0' } },
             h('div', { style: { fontWeight: 700, fontSize: 12 } }, tr('ui.286')),
             h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.physStatusPrefix') + receipt.physical.state + (receipt.physical.bytesReclaimed !== null ? tr('deleteReceipt.reclaimedMid') + receipt.physical.bytesReclaimed : '')),
             h('div', { style: { fontSize: 12 } }, receipt.physical.walShm),
-            receipt.physical.remaining.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.remainingPrefix') + receipt.physical.remaining.join('；')) : null),
+            receipt.physical.remaining.length > 0 ? h('div', { style: { fontSize: 12 } }, tr('deleteReceipt.remainingPrefix') + receipt.physical.remaining.join(tr('punct.semicolon'))) : null),
           h('div', { style: { borderTop: '1px solid var(--dsw-alias-border, #d9dee7)', padding: '6px 0' } },
             h('div', { style: { fontWeight: 700, fontSize: 12 } }, tr('ui.287')),
             receipt.uncontrolled.length > 0
-              ? h('div', { style: { fontSize: 12 } }, receipt.uncontrolled.map((x) => x.label + (x.reason ? '（' + x.reason + '）' : '')).join('；'))
+              ? h('div', { style: { fontSize: 12 } }, receipt.uncontrolled.map((x) => x.label + (x.reason ? tr('punct.parenOpen') + x.reason + tr('punct.parenClose') : '')).join(tr('punct.semicolon')))
               : h('div', { style: { fontSize: 12 } }, tr('ui.288')),
             h('div', { style: { fontSize: 12, opacity: 0.85 } }, receipt.claim)),
-          receipt.failures.length > 0 ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-text-warning, #b45309)' } }, tr('deleteReceipt.failuresPrefix') + receipt.failures.map((x) => (x && (x.code || x.message)) ? String(x.code || x.message) : String(x)).join('；')) : null,
-          receipt.warnings.length > 0 ? h('div', { style: { fontSize: 12, opacity: 0.8 } }, tr('deleteReceipt.warningsPrefix') + receipt.warnings.map((x) => (x && (x.code || x.message)) ? String(x.code || x.message) : String(x)).join('；')) : null,
+          receipt.failures.length > 0 ? h('div', { style: { fontSize: 12, color: 'var(--dsw-alias-text-warning, #b45309)' } }, tr('deleteReceipt.failuresPrefix') + receipt.failures.map((x) => (x && (x.code || x.message)) ? String(x.code || x.message) : String(x)).join(tr('punct.semicolon'))) : null,
+          receipt.warnings.length > 0 ? h('div', { style: { fontSize: 12, opacity: 0.8 } }, tr('deleteReceipt.warningsPrefix') + receipt.warnings.map((x) => (x && (x.code || x.message)) ? String(x.code || x.message) : String(x)).join(tr('punct.semicolon'))) : null,
           h('details', null,
             h('summary', { style: theme.detailsSummary }, tr('ui.289')),
             h('pre', { style: theme.pre }, JSON.stringify(receipt.raw, null, 2)))) : null);
@@ -2815,7 +2825,7 @@ window.__ModuleLoader__.load({
         h('div', { style: theme.card },
           h('div', { style: theme.cardTitle }, tr('ui.320')),
           h('div', { style: theme.inline },
-            h('input', { value: pairing.baseInput, onChange: (e) => pairing.setBaseInput(e.target.value), placeholder: tr('settings.baseDefaultPrefix') + DEFAULT_BASE + '）', style: { ...input, flex: 1, minWidth: 'min(220px, 100%)' } }),
+            h('input', { value: pairing.baseInput, onChange: (e) => pairing.setBaseInput(e.target.value), placeholder: tr('settings.baseDefaultPrefix') + DEFAULT_BASE + tr('punct.parenClose'), style: { ...input, flex: 1, minWidth: 'min(220px, 100%)' } }),
             h('button', { onClick: pairing.saveBase, style: btn }, tr('ui.321'))),
           h('div', { style: theme.cardHint }, tr('settings.loopbackPrefix') + DEFAULT_BASE + tr('settings.loopbackSuffix'))),
         h('div', { style: theme.card },

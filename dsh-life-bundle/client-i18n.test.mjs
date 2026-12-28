@@ -27,6 +27,7 @@ import { SHARED_KEYS, PROPER_NAMES, hasCjk } from '../life-core/i18n.mjs'
 const source = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
 const DICT_START = 'const LIFE_MESSAGES = '
 const DICT_END = ';\n    // Bound by apply'
+const FULLWIDTH_PUNCT = /[\u3000-\u303f\uff00-\uffef]/
 
 function stripProperNames(value) {
   let out = String(value ?? '')
@@ -166,6 +167,8 @@ test('en panel dictionary has zero Chinese (proper names whitelisted), key parit
   }
   for (const [key, value] of Object.entries(M.en)) {
     assert.equal(hasCjk(stripProperNames(value)), false, `en panel key ${key} leaks Chinese: ${value}`)
+    // Audit v1.0.1 P2-2: en panel copy uses ASCII punctuation only.
+    assert.equal(FULLWIDTH_PUNCT.test(value), false, `en panel key ${key} leaks full-width punctuation: ${value}`)
   }
   assert.equal(M.zh['tab.overview'], '概览')
   assert.equal(M.en['tab.overview'], 'Overview')
@@ -178,6 +181,10 @@ test('en panel dictionary has zero Chinese (proper names whitelisted), key parit
 test('client.js source keeps no hard-coded UI Chinese outside the dictionary and comments', () => {
   const residual = residualCjkLines(source)
   assert.deepEqual(residual, [], 'hard-coded UI Chinese left in client.js:\n' + residual.join('\n'))
+  // Audit v1.0.1 P2-2: no full-width punctuation may be hard-coded in code
+  // either (punctuation belongs to the dictionaries: ASCII in en).
+  const scanned = stripComments(stripDictionary(source))
+  assert.equal(FULLWIDTH_PUNCT.test(scanned), false, 'hard-coded full-width punctuation left in client.js')
   // Sanity: the scan keeps string literals and drops comments (and only comments).
   assert.equal(hasCjk(stripComments("const a = '中文'")), true)
   assert.equal(hasCjk(stripComments('// 中文注释')), false)
@@ -364,9 +371,33 @@ test('rendering follows the bound locale: zh -> en -> zh re-renders with no rest
   for (const name of PROPER_NAMES) stripped = stripped.split(name).join('')
   const leaks = [...stripped.matchAll(/[\u3400-\u9fff\uf900-\ufaff]+/g)].map((m) => m[0])
   assert.deepEqual(leaks.slice(0, 20), [], 'en render leaks Chinese UI copy: ' + leaks.slice(0, 20).join(' | '))
+  const fullwidth = [...enText.matchAll(/[\u3000-\u303f\uff00-\uffef]/g)].map((m) => m[0])
+  assert.deepEqual([...new Set(fullwidth)], [], 'en render leaks full-width punctuation: ' + [...new Set(fullwidth)].join(' '))
 
   locale.state.active = 'zh'
   const backText = textOf(await runtime.render(LifePage, {}))
   assert.match(backText, /概览/, 'switching back restores zh')
   assert.match(backText, /先完成本地配对/)
+})
+
+test('language switch: re-rendering after switching to en shows English and zero full-width punctuation', async () => {
+  const locale = makeLocaleService()
+  const { runtime, LifePage } = loadPage(locale)
+  // Initial paint in zh.
+  const zhText = textOf(await runtime.render(LifePage, {}))
+  assert.match(zhText, /概览/)
+  assert.match(zhText, /生命记忆/)
+  // Switch the bound locale after the first render and render again.
+  locale.state.active = 'en'
+  const enText = textOf(await runtime.render(LifePage, {}))
+  assert.match(enText, /Overview/)
+  assert.match(enText, /Memories/)
+  assert.match(enText, /Life Memory/)
+  assert.equal(enText.includes('概览'), false, 'after switching, the zh tab label must be gone')
+  assert.equal(enText.includes('生命记忆'), false, 'after switching, zh app copy must be gone')
+  assert.deepEqual(
+    [...new Set([...enText.matchAll(/[\u3000-\u303f\uff00-\uffef]/g)].map((m) => m[0]))],
+    [],
+    'after switching, the en render must not carry full-width punctuation',
+  )
 })
