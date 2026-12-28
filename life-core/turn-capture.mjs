@@ -95,7 +95,28 @@ export const NOISE_PREFIXES = Object.freeze([
   '<life-initiative>',
   '<life-tone>',
   '<life-relations>',
+  'Agent Teams is available',
+  'Background subagent ',
+  'This is an automatically generated checkpoint',
+  'MNEMON RUNTIME MEMORY SNAPSHOT',
+  '[MNEMON]',
+  '[SCHEDULE REMINDER BATCH]',
+  '<goal_complete>',
 ])
+
+/** Host/agent chatter that is not a plain prefix (regex). */
+export const NOISE_PATTERNS = Object.freeze([
+  /^Agent\s+\S[^\n]*\s+sent a message[:：]/i,
+])
+
+// v2.14.0: DSH can append this banner after real user text ("继续\n\nAgent Teams is available…").
+const HOST_BANNER_SUFFIX = 'Agent Teams is available in this session.'
+function stripHostBanner(text) {
+  const source = String(text ?? '')
+  const index = source.indexOf(HOST_BANNER_SUFFIX)
+  if (index < 0) return source
+  return source.slice(0, index).replace(/\s+$/, '')
+}
 
 const DEFAULT_TRUNCATION_MARKER = '\n…[已截断]…\n'
 const SENSITIVITY_RANK = Object.freeze({ normal: 0, sensitive: 1, local_only: 2 })
@@ -315,7 +336,8 @@ function resolveNow(now) {
 function isNoiseText(text, prefixes) {
   const trimmed = String(text ?? '').trimStart()
   if (!trimmed) return false
-  return prefixes.some((prefix) => prefix && trimmed.startsWith(prefix))
+  if (prefixes.some((prefix) => prefix && trimmed.startsWith(prefix))) return true
+  return NOISE_PATTERNS.some((pattern) => pattern.test(trimmed))
 }
 
 function makeEnvelope({ unitId, content, originType, trustLevel, sensitivity, capturedAt, scope, relationshipScope, expiresAt }) {
@@ -506,6 +528,7 @@ function buildToolSummary(items, { maxItems, cap }) {
  * @param {number|Function} [options.now]
  * @param {number|null} [options.expiresAt]
  * @param {boolean} [options.includeToolArgs=true]
+ * @param {boolean} [options.includeToolUnits=false] v2.14.0 记忆卫生：tool 输出默认不成为 episode。
  * @returns {{version:number,turnId:string,sessionId:string,subjectId:string,startedAt:number|null,endedAt:number|null,endReason:string|null,units:Array,dropped:Array,quarantined:Array,stats:Object,fingerprint:string}}
  */
 export function captureTurn(events, options = {}) {
@@ -520,6 +543,7 @@ export function captureTurn(events, options = {}) {
   const relationshipScope = opts.relationshipScope != null ? opts.relationshipScope : 'owner'
   const expiresAt = toFiniteNumber(opts.expiresAt)
   const includeToolArgs = opts.includeToolArgs !== false
+  const includeToolUnits = opts.includeToolUnits === true
 
   const stats = {
     eventCount: Array.isArray(events) ? events.length : 0,
@@ -543,6 +567,7 @@ export function captureTurn(events, options = {}) {
     toolResultsDigested: 0,
     toolResultsUnrepresented: 0,
     toolResultsQuarantined: 0,
+    toolResultsExcluded: 0,
     toolDigest: null,
     droppedTotal: 0,
     droppedByReason: {},
@@ -697,7 +722,7 @@ export function captureTurn(events, options = {}) {
       const message = data.message && (Array.isArray(data.message.content) || typeof data.message.content === 'string')
         ? data.message
         : data
-      const content = composeContent(extractMessageText(message))
+      let content = composeContent(extractMessageText(message))
       if (!content.trim()) {
         stats.emptyEvents += 1
         drop(item.seq, item.type, 'empty')
@@ -705,6 +730,12 @@ export function captureTurn(events, options = {}) {
       }
       if (isNoiseText(content, noisePrefixes)) {
         drop(item.seq, item.type, 'injected_context')
+        continue
+      }
+      content = stripHostBanner(content)
+      if (!content.trim()) {
+        stats.emptyEvents += 1
+        drop(item.seq, item.type, 'empty')
         continue
       }
       const marker = detectSensitivityMarker(content)
@@ -923,7 +954,7 @@ export function captureTurn(events, options = {}) {
   remaining -= userBudget
   const assistantBudget = assistantParts.length > 0 ? Math.min(budget.maxAssistantChars, remaining) : 0
   remaining -= assistantBudget
-  const toolBudget = toolItems.length > 0 ? Math.min(budget.maxToolChars, remaining) : 0
+  const toolBudget = includeToolUnits && toolItems.length > 0 ? Math.min(budget.maxToolChars, remaining) : 0
 
   // 9. Build units. A helper keeps ids deterministic and enforces the total cap.
   const makeUnitId = (role, seq, callId) => {
@@ -1032,7 +1063,11 @@ export function captureTurn(events, options = {}) {
   }
 
   // 9c. Tool units: error-prioritised detail + one overflow summary.
-  if (toolItems.length > 0) {
+  // v2.14.0 记忆卫生：tool 输出不是记忆——默认不建 tool 单元，只记统计。
+  if (toolItems.length > 0 && !includeToolUnits) {
+    stats.toolResultsExcluded = toolItems.length
+  }
+  if (includeToolUnits && toolItems.length > 0) {
     const slots = Math.max(0, budget.maxUnits - units.length)
     if (slots <= 0 || toolBudget <= 0) {
       stats.toolResultsUnrepresented = toolItems.length

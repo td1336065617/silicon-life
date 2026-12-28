@@ -2927,7 +2927,8 @@ export function apply(ctx, config = {}) {
         }
         let captured = { units: [], dropped: [] }
         try {
-          captured = captureTurn(events, { subjectId, sessionId, turnId })
+          // v2.14.0 记忆卫生：tool 输出不是记忆（turn-capture 默认已关，这里显式再说一次）。
+          captured = captureTurn(events, { subjectId, sessionId, turnId, includeToolUnits: false })
         } catch (error) {
           log('capture/turn-capture-error', { sessionId, message: String(error).slice(0, 500) })
         }
@@ -3038,7 +3039,8 @@ export function apply(ctx, config = {}) {
             })
           }
           log('capture/turn-units', {
-            sessionId, turn: turnId, units: units.length, dropped: captured.dropped?.length ?? 0, leaseEpoch: lease.epoch,
+            sessionId, turn: turnId, units: units.length, dropped: captured.dropped?.length ?? 0,
+            toolExcluded: captured.stats?.toolResultsExcluded ?? 0, leaseEpoch: lease.epoch,
           })
         })
         appendOperation.then((result) => {

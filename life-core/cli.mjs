@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
 import { createHmac, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -15,6 +15,7 @@ import { GovernanceLedger } from './governance-ledger.mjs'
 import { Ledger } from './ledger.mjs'
 import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-noise.mjs'
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
+import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { runMigrations, dryRunMigrations, CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
@@ -201,6 +202,13 @@ const OPTION_SPECS = {
     '--apply': { key: 'apply', kind: 'flag' },
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
+  },
+  'memory-hygiene': {
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--apply': { key: 'apply', kind: 'flag' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+    '--backup-dir': { key: 'backupDir', kind: 'single' },
   },
   restore: {
     '--disaster-recovery': { key: 'disasterRecovery', kind: 'flag' },
@@ -1193,6 +1201,42 @@ async function handleAgentNoise(args) {
   console.log(JSON.stringify(result))
 }
 
+async function handleMemoryHygiene(args) {
+  const { positionals, options } = parseCommandArgs('memory-hygiene', args)
+  const [dbPath] = positionals
+  if (!dbPath) throw new CliError('CLI_MISSING_ARGS', 'memory-hygiene requires <life.db> --dry-run | --apply')
+  if (Boolean(options.dryRun) === Boolean(options.apply)) {
+    throw new CliError('CLI_USAGE', 'memory-hygiene requires exactly one of --dry-run or --apply', 2)
+  }
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+  if (options.dryRun === true) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const plan = planMemoryHygiene(db, { subjectId })
+      console.log(JSON.stringify({ ok: true, mode: 'dry-run', subjectId, ...plan }))
+    } finally { db.close() }
+    return
+  }
+  const backupDir = options.backupDir ?? process.env.LIFE_BACKUP_DIR ?? join(dirname(dbPath), 'backups')
+  const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)
+  const backupPath = join(backupDir, `life-pre-memory-hygiene-${stamp}.db`)
+  if (existsSync(backupPath)) throw new CliError('BACKUP_EXISTS', `backup already exists: ${backupPath}`, 1)
+  mkdirSync(backupDir, { recursive: true })
+  const result = await withWriterLease({ targetPath: dbPath, label: 'memory-hygiene' }, async () => {
+    const store = new LifeStore(dbPath, { backup: false })
+    try {
+      const backup = store.backupTo(backupPath)
+      store.writeBackupManifest(backupPath)
+      const removed = applyMemoryHygiene(store, { subjectId, now })
+      const remaining = planMemoryHygiene(store.db, { subjectId })
+      return { ok: true, mode: 'apply', subjectId, backupPath: backup.destination, backupHash: backup.hash, ...removed, remaining: remaining.totals }
+    } finally { store.close() }
+  })
+  console.log(JSON.stringify(result))
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   const [cmd, ...args] = argv
@@ -1291,6 +1335,8 @@ async function main() {
     await handleSleep(args)
   } else if (cmd === 'habits-noise') {
     await handleHabitsNoise(args)
+  } else if (cmd === 'memory-hygiene') {
+    await handleMemoryHygiene(args)
   } else if (cmd === 'agent-noise') {
     await handleAgentNoise(args)
   } else {

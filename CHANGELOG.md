@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.14.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1318/1318；bundle 157/157）
+
+### 变更
+- **记忆卫生（capture）**：`turn-capture` 不再把 role=tool 的消息写成 episode（`turn_tool` 622 + `turn_tool_summary` 112 = 734 条 live 的根源）。`captureTurn` 新选项 `includeToolUnits` **默认 false**，只记 `stats.toolResultsExcluded`；`capture.js` 显式关；`capture/turn-units` 日志加 `toolExcluded`；turn 元数据/编码统计语义不变。
+- **同类机器写作过滤**：`NOISE_PREFIXES` 加 `Agent Teams is available…`、`Background subagent …`、`This is an automatically generated checkpoint…`、`MNEMON RUNTIME MEMORY SNAPSHOT`、`[MNEMON]`、`[SCHEDULE REMINDER BATCH]`、`<goal_complete>`；新增 `NOISE_PATTERNS`（`Agent <name> sent a message:`）；贴在真消息后的 Agent Teams 横幅被剥掉（`继续\n\nAgent Teams…` → `继续`）。
+- **存量清理 CLI**：`cli.mjs memory-hygiene <life.db> --dry-run | --apply`——分类 `tool_role` / `host_noise`；apply 前自动备份到 `backups/life-pre-memory-hygiene-<stamp>.db`，事务内软删 episode + 删对应 encoding_candidates + audit `memory_hygiene_cleaned`，输出 `remaining`。live dry-run：tool_role 738 + host_noise 104 = 842。
+- **3210 记忆页**：默认隐藏 role=tool，加「显示工具输出」开关（`ui.1028` zh/en）；`/api/memories?tools=1` 才显示（q/group 路径一致）。
+
+### 升级注意
+- 需 **DSH 重启**后 capture 改动生效；life-ui 已重启。
+- 清理是一次性的（`--apply`），先 dry-run 看计数。
+
+### 已知限制
+- assistant 长回复仍入记忆（设计如此）；旧「继续+Agent Teams 横幅」只保留原文；无定时清理任务。
+
 ## [2.13.0] - 2026-12-28
 
 > 审计：独立审计 audit-core / audit-ux / audit-tests（三路只读子代理，2026-12-28）→ fix（本版）→ **recheck-v213（窄范围复核：P1/9 P2 全部通过，总评可收口）** · 可发布（life-core 1313/1313；bundle 157/157）

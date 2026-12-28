@@ -1478,10 +1478,13 @@ export class LifeStore {
       ORDER BY created_at`).all(subjectId, day)
   }
 
-  listEpisodesPage(subjectId, { limit = 50, offset = 0 } = {}) {
-    const total = this.db.prepare('SELECT COUNT(*) AS n FROM episodes WHERE subject_id = ? AND deleted = 0').get(subjectId).n
+  listEpisodesPage(subjectId, { limit = 50, offset = 0, excludeRoles = [] } = {}) {
+    const roles = (Array.isArray(excludeRoles) ? excludeRoles : []).map(String).filter(Boolean)
+    const roleFilter = roles.length > 0 ? `AND role NOT IN (${roles.map(() => '?').join(', ')})` : ''
+    const args = roles.length > 0 ? [subjectId, ...roles] : [subjectId]
+    const total = this.db.prepare(`SELECT COUNT(*) AS n FROM episodes WHERE subject_id = ? AND deleted = 0 ${roleFilter}`).get(...args).n
     const items = this.db.prepare(`SELECT id, role, kind, content, source_id, created_at FROM episodes
-      WHERE subject_id = ? AND deleted = 0 ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(subjectId, limit, offset)
+      WHERE subject_id = ? AND deleted = 0 ${roleFilter} ORDER BY created_at DESC LIMIT ? OFFSET ?`).all(...args, limit, offset)
     return { total, items }
   }
 

@@ -1477,6 +1477,9 @@ export function createLifeUiServer({
     // FR-46: `group` narrows this list to the group's live episode members.
     // Display only — recall never reads groups (NFR-22).
     const group = (url.searchParams.get('group') ?? '').trim()
+    // v2.14.0 记忆卫生：默认不显示 role=tool 的 episode（显示工具输出 = ?tools=1）。
+    const showTools = url.searchParams.get('tools') === '1'
+    const hideRole = (row) => showTools || String(row?.role ?? '') !== 'tool'
     let memberIds = null
     if (group) {
       memberIds = new Set()
@@ -1493,18 +1496,18 @@ export function createLifeUiServer({
     const scoped = group ? { group } : {}
     if (q) {
       const hits = store.searchEpisodes(q, memberIds ? 200 : limit)
-        .filter((row) => !memberIds || memberIds.has(row.id))
+        .filter((row) => (!memberIds || memberIds.has(row.id)) && hideRole(row))
         .slice(0, limit)
       const items = withEpisodeGroups(enrichEpisodes(hits, conflictInfo), subject)
       return { subject, query: q, total: null, limit, offset, ...scoped, items, quarantine, uncertainty }
     }
     if (memberIds) {
       const all = store.listEpisodesPage(subject, { limit: 100000, offset: 0 })
-      const kept = all.items.filter((row) => memberIds.has(row.id))
+      const kept = all.items.filter((row) => memberIds.has(row.id) && hideRole(row))
       const items = withEpisodeGroups(enrichEpisodes(kept.slice(offset, offset + limit), conflictInfo), subject)
       return { subject, total: kept.length, limit, offset, ...scoped, items, quarantine, uncertainty }
     }
-    const page = store.listEpisodesPage(subject, { limit, offset })
+    const page = store.listEpisodesPage(subject, { limit, offset, excludeRoles: showTools ? [] : ['tool'] })
     return {
       subject, total: page.total, limit, offset, ...scoped,
       items: withEpisodeGroups(enrichEpisodes(page.items, conflictInfo), subject), quarantine, uncertainty,
@@ -2052,6 +2055,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
           <option value="memory_entry">${tr('ui.073')}</option>
           <option value="episode">${tr('ui.076')}</option>
         </select>
+        <label class="check"><input type="checkbox" id="entryShowTools" onchange="loadEntries()"> ${tr('ui.1028')}</label>
         <select id="entryGroupFilter" aria-label="${tr('ui.272')}" onchange="loadEntries()">
           <option value="">${tr('ui.077')}</option>
         </select>
@@ -3168,6 +3172,8 @@ async function loadEntries() {
   const kind = filter ? filter.value : 'all';
   const group = groupFilter ? groupFilter.value : '';
   const groupQuery = group ? '&group=' + encodeURIComponent(group) : '';
+  const showTools = document.getElementById('entryShowTools');
+  const toolsQuery = showTools && showTools.checked ? '&tools=1' : '';
   clearNode(box);
   if (empty) clearNode(empty);
   let loadFailure = null;
@@ -3178,7 +3184,7 @@ async function loadEntries() {
       if (data && Array.isArray(data.items)) items = items.concat(data.items.map(function (e) { return Object.assign({ type: 'memory_entry' }, e); }));
     }
     if (kind === 'episode' || kind === 'all') {
-      const data = await getJson('/api/memories?limit=10&offset=0' + groupQuery).catch(function (error) { loadFailure = error; return null; });
+      const data = await getJson('/api/memories?limit=10&offset=0' + groupQuery + toolsQuery).catch(function (error) { loadFailure = error; return null; });
       if (data && Array.isArray(data.items)) items = items.concat(data.items.map(function (e) { return { type: 'episode', id: e.id, content: e.content, created_at: e.created_at, corrections: e.corrections || [], groups: e.groups || [] }; }));
     }
     for (const item of items) renderEntryCard(item, box);
