@@ -1,5 +1,20 @@
 # 硅基生命 CHANGELOG
 
+## [2.8.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1305/1305；bundle 149/149）
+
+### 新增
+- **记忆可信度对账**（设计《硅基生命-设计-v2.8.md》）：`life-core/memory-reconcile.mjs` 纯只读对账——
+  `referenced`（窗口内被召回注入/选中的记忆 + 次数 + 是否被纠正过）、
+  `corrected`（窗口内纠正记录：旧文/新文/原因/谁改 + 纠正后又被引用次数 referencedAfter）、
+  `totals`（含 correctedStillRecalled = 纠正后又被召回 → 复核重点）。
+- 只读端点 `GET /api/memory-reconcile?days=7`（token）。
+- 测试：`memory-reconcile.test.mjs`(3)（引用/纠正/纠正后再引用/窗口外/坏 JSON/HTTP 200+401）；反向验证：referencedAfter 置 0 → 红。
+
+### 变更
+- 无（未改召回、未改信任层、未改表结构）。
+
 ## [2.7.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1302/1302；bundle 149/149）

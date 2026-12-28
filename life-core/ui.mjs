@@ -89,6 +89,7 @@ import { computeObservability, readUiSettings, writeUiSettings, publicSettings, 
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
 import { listInitiatives, createInitiative, decideInitiative, generateInitiatives } from './initiative.mjs'
+import { reconcileMemories } from './memory-reconcile.mjs'
 import {
   resolveBackgroundModel, validateBackgroundModelSelection,
   normalizeBackgroundModelConfig, publicBackgroundModel,
@@ -5647,6 +5648,16 @@ async function loadDocProposals() {
         })
         const after = (() => { try { return store.getIdentityContract(DEFAULT_SUBJECT) } catch { return null } })()
         return writeSuccess(res, result, { identity: identityViewOf(after) })
+      }
+      if (req.method === 'GET' && url.pathname === '/api/memory-reconcile') {
+        // v2.8.0 记忆可信度对账：只读清单（被引用过 + 被纠正过；纠正后又被引用的算重点）。
+        const subjectId = readSubjectParam(url)
+        const days = Number(url.searchParams.get('days') ?? 7) || 7
+        try {
+          return json(res, 200, reconcileMemories(store.db, { subjectId, now: Date.now(), days }))
+        } catch {
+          return json(res, 200, { ok: false, error: 'reconcile_failed' })
+        }
       }
       if (req.method === 'GET' && url.pathname === '/api/initiatives') {
         // v2.5.0 主动性 v1: list initiative proposals (newest first, max 50).
