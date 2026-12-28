@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1276 条；life-core 零第三方依赖，不需要 npm install
+# 1278 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 141 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
