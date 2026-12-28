@@ -17,6 +17,10 @@ import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
 import {
+  planCandidateAutoReview, runCandidateAutoReview, undoCandidateAutoPromotion,
+  normalizeCandidateAutoReviewLevel,
+} from './candidate-auto-review.mjs'
+import {
   summarizeDiaryBackfill, pruneDeadDiaryRefs, drainDiaryBackfill, createHttpDiaryModel, recordDiaryBackfillAudit,
 } from './diary-backfill.mjs'
 import { DatabaseSync } from 'node:sqlite'
@@ -90,6 +94,7 @@ const usage = `usage:
   node cli.mjs habits-noise <life.db> --dry-run | --apply --ledger <ledger.db> --hwm <ledger.hwm> [--subject <id>]
   node cli.mjs agent-noise <life.db> --dry-run | --apply [--subject <id>]
   node cli.mjs diary-backfill <life.db> --dry-run | --drain [--max n] [--prune-refs] [--model-url URL] [--model-key KEY] [--model-name NAME]
+  node cli.mjs candidate-auto-review <life.db> --level off|A|AB [--apply] [--undo <candidateId>] [--subject id] [--now ms]
       v2.17.0: today-first plan + backlog drain; --drain needs a diary model (or LIFE_DIARY_MODEL_URL/KEY/NAME).
       clean subagent-session capture noise: sessions whose first episode starts with
       "Agent lead sent a message" or is a tool message get their episodes soft-deleted
@@ -223,6 +228,15 @@ const OPTION_SPECS = {
   'memory-hygiene': {
     '--dry-run': { key: 'dryRun', kind: 'flag' },
     '--apply': { key: 'apply', kind: 'flag' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+    '--backup-dir': { key: 'backupDir', kind: 'single' },
+  },
+  'candidate-auto-review': {
+    '--level': { key: 'level', kind: 'single' },
+    '--apply': { key: 'apply', kind: 'flag' },
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--undo': { key: 'undo', kind: 'single' },
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
     '--backup-dir': { key: 'backupDir', kind: 'single' },
@@ -1321,6 +1335,71 @@ async function handleMemoryHygiene(args) {
   console.log(JSON.stringify(result))
 }
 
+async function handleCandidateAutoReview(args) {
+  const { positionals, options } = parseCommandArgs('candidate-auto-review', args)
+  const [dbPath] = positionals
+  if (!dbPath) throw new CliError('CLI_MISSING_ARGS', 'candidate-auto-review requires <life.db> [--level A|AB [--apply]] [--undo <candidateId>]')
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+  if (options.undo) {
+    const result = await withWriterLease({ targetPath: dbPath, label: 'candidate-auto-review' }, async () => {
+      const store = new LifeStore(dbPath, { backup: false })
+      try { return undoCandidateAutoPromotion(store, String(options.undo), { subjectId, now }) } finally { store.close() }
+    })
+    console.log(JSON.stringify({ mode: 'undo', subjectId, ...result }))
+    if (result.ok !== true) process.exitCode = 1
+    return
+  }
+  const level = normalizeCandidateAutoReviewLevel(options.level)
+  if (options.apply === true) {
+    if (level === 'off') throw new CliError('CLI_USAGE', 'candidate-auto-review --apply requires --level A|AB', 2)
+    const backupDir = options.backupDir ?? process.env.LIFE_BACKUP_DIR ?? join(dirname(dbPath), 'backups')
+    const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)
+    const backupPath = join(backupDir, `life-pre-candidate-auto-review-${stamp}.db`)
+    if (existsSync(backupPath)) throw new CliError('BACKUP_EXISTS', `backup already exists: ${backupPath}`, 1)
+    mkdirSync(backupDir, { recursive: true })
+    const result = await withWriterLease({ targetPath: dbPath, label: 'candidate-auto-review' }, async () => {
+      const store = new LifeStore(dbPath, { backup: false })
+      try {
+        const backup = store.backupTo(backupPath)
+        store.writeBackupManifest(backupPath)
+        const run = runCandidateAutoReview(store, { subjectId, level, now })
+        const after = planCandidateAutoReview(store, { subjectId, level, now: now + 1 })
+        return {
+          ok: true, mode: 'apply', subjectId, level,
+          backupPath: backup.destination, backupHash: backup.hash,
+          total: run.total, tiers: run.tiers, reasons: run.reasons,
+          promoted: run.promoted, promotedDue: run.promotedDue, markedB: run.markedB,
+          blockedNow: run.blockedNow, errors: run.errors,
+          remaining: { total: after.total, tiers: after.tiers },
+        }
+      } finally { store.close() }
+    })
+    console.log(JSON.stringify(result))
+    return
+  }
+  // dry-run: read-only; never writes, never creates -wal/-shm.
+  const db = new DatabaseSync(dbPath, { readOnly: true })
+  try {
+    const storeLike = {
+      listCandidates: (sid, status = 'candidate') => db.prepare(
+        'SELECT * FROM encoding_candidates WHERE subject_id = ? AND status = ? ORDER BY created_at').all(sid, status),
+      getEpisode: (id) => db.prepare('SELECT * FROM episodes WHERE id = ?').get(id) ?? null,
+      getSourceEnvelope: (id) => db.prepare('SELECT * FROM source_envelopes WHERE id = ?').get(id) ?? null,
+    }
+    const plan = planCandidateAutoReview(storeLike, { subjectId, level, now })
+    console.log(JSON.stringify({
+      ok: true, mode: 'dry-run', subjectId, level: plan.level, total: plan.total,
+      tiers: plan.tiers, reasons: plan.reasons,
+      plan: {
+        promote: plan.promote.length, promoteDue: plan.promoteDue.length,
+        markB: plan.markB.length, waiting: plan.waiting, manual: plan.manual, blocked: plan.blocked,
+      },
+    }))
+  } finally { db.close() }
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   const [cmd, ...args] = argv
@@ -1423,6 +1502,8 @@ async function main() {
     await handleMemoryHygiene(args)
   } else if (cmd === 'diary-backfill') {
     await handleDiaryBackfill(args)
+  } else if (cmd === 'candidate-auto-review') {
+    await handleCandidateAutoReview(args)
   } else if (cmd === 'agent-noise') {
     await handleAgentNoise(args)
   } else {

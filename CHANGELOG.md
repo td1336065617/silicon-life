@@ -1,5 +1,17 @@
 # 硅基生命 CHANGELOG
 
+## [2.18.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1337/1337；bundle 157/157）
+
+### 新增（候选自动审核分级）
+- 新模块 `life-core/candidate-auto-review.mjs`：`classifyCandidate` A/B/C（A=trusted_user + conf≥0.9 + kind∈fact/preference/decision/goal + 非冲突；B=同口径 conf 0.7–0.9 → provisional 3 天无否决→promote；C=其余人工）；`planCandidateAutoReview` / `runCandidateAutoReview`（幂等；audit `candidate_auto_promoted` 带 rule 快照、`candidate_auto_review` 汇总、`candidate_auto_blocked`）；`undoCandidateAutoPromotion`（inserted → 该 entry tombstone；deduped 保留并报 entryKept）。
+- 设置：ui-settings `candidateAutoReview.level`（off / A / AB，默认 off）；3210 设置页「候选自动审核」卡 + 下拉（POST /api/settings/candidate-auto-review）；候选卡带 tier 标（ui.1041–1043）；i18n 新键 ui.1035–1040；CLIENT_I18N_KEYS +1041/1042/1043。
+- capture tick 读设置跑（level≠off；有变化记 `capture/candidate-auto-review`）；`cli.mjs candidate-auto-review <db> --level A|AB [--apply] [--undo <id>]`（默认 dry-run；apply 先备份 + audit）。
+- 测试：`candidate-auto-review.test.mjs` 8 条；反向验证（去 trust 校验→红 1、去置信阈值→红 4）。设计《硅基生命-设计-v2.18.md》。
+- live：dry-run 69 条 → A 0 / B 1 / C 68（trust_derived 32、kind_not_auto 34、low_confidence 2）；apply AB（备份 `life-pre-candidate-auto-review-20261228160351.db`）：promoted 0、markedB 1；设置=AB，life-ui 已重启。
+- **需 DSH 重启**后 capture tick 的自动审核才生效（重启前只有 CLI 跑）。
+
 ## [2.17.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1329/1329；bundle 157/157）

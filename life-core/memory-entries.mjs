@@ -71,6 +71,21 @@ const ORIGIN_TRUST_CEILING = Object.freeze({
   external_untrusted: 'untrusted',
 })
 
+/**
+ * v2.18: effective trust of a normalized source envelope after the origin
+ * ceiling. Returns 'trusted_user' | 'derived' | 'untrusted' | 'system', or
+ * null when the envelope is missing / not interpretable. The FR-20 gate below
+ * and the candidate auto-review tiers use the very same words.
+ */
+export function effectiveEnvelopeTrust(envelope) {
+  if (!envelope || !envelope.origin_type || !envelope.trust_level) return null
+  if (envelope.origin_type === 'system') return 'system'
+  const ceiling = ORIGIN_TRUST_CEILING[envelope.origin_type] ?? 'untrusted'
+  const declared = TRUST_RANK[envelope.trust_level]
+  if (declared === undefined) return null
+  return (TRUST_RANK[ceiling] ?? 0) < declared ? ceiling : envelope.trust_level
+}
+
 function parseJson(value, fallback) {
   if (value === null || value === undefined) return fallback
   if (typeof value === 'object') return value
@@ -200,12 +215,9 @@ export function gateCandidateForEntry(store, candidate, opts = {}) {
   if (isInstructionLike(content)) return reject('instruction_like')
 
   const { envelope, sourceEnvelopeId } = resolveCandidateEnvelope(store, row, episode, payload)
-  if (!envelope || !envelope.origin_type || !envelope.trust_level) return reject('envelope_missing')
-  if (envelope.origin_type === 'system') return reject('system_origin')
-  const ceiling = ORIGIN_TRUST_CEILING[envelope.origin_type] ?? 'untrusted'
-  const declared = TRUST_RANK[envelope.trust_level]
-  if (declared === undefined) return reject('envelope_missing')
-  const effectiveTrust = (TRUST_RANK[ceiling] ?? 0) < declared ? ceiling : envelope.trust_level
+  const effectiveTrust = effectiveEnvelopeTrust(envelope)
+  if (effectiveTrust === null) return reject('envelope_missing')
+  if (effectiveTrust === 'system') return reject('system_origin')
   if (effectiveTrust === 'untrusted') return reject('untrusted_source')
 
   let derivation = opts.derivation ?? payload.derivation ?? row.derivation ?? 'direct'

@@ -21,6 +21,7 @@ import { readHabitSwitch } from './habit-switch.mjs'
 import { habitRowSummary } from './habit-strength.mjs'
 import { readHeartbeatState } from './heartbeat.mjs'
 import { LOCALES, resolveLocale } from './i18n.mjs'
+import { normalizeCandidateAutoReviewLevel } from './candidate-auto-review.mjs'
 import {
   normalizeWorkspaceSettings, normalizeHintsSettings, normalizeProcessModelSettings,
   resolveWorkspaceEnabled, resolveHintsEnabled, resolveProcessModelGate,
@@ -96,6 +97,9 @@ function normalizeSettings(raw) {
   if (typeof input.locale === 'string' && LOCALES.includes(input.locale.trim().toLowerCase())) {
     out.locale = input.locale.trim().toLowerCase()
   }
+  // v2.18: candidate auto-review level: off | A | AB (default off, fail closed).
+  const autoReview = isPlain(input.candidateAutoReview) ? input.candidateAutoReview : {}
+  out.candidateAutoReview = { level: normalizeCandidateAutoReviewLevel(autoReview.level) }
   if (Number.isFinite(Number(input.updatedAt))) out.updatedAt = Number(input.updatedAt)
   return out
 }
@@ -120,6 +124,7 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     workspace: { ...current.workspace, ...(isPlain(patch.workspace) ? patch.workspace : {}) },
     hints: { ...current.hints, ...(isPlain(patch.hints) ? patch.hints : {}) },
     processModel: { ...current.processModel, ...(isPlain(patch.processModel) ? patch.processModel : {}) },
+    candidateAutoReview: { ...current.candidateAutoReview, ...(isPlain(patch.candidateAutoReview) ? patch.candidateAutoReview : {}) },
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined
@@ -945,5 +950,7 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
         corrupt: view.corrupt,
       }
     })(),
+    // v2.18: candidate auto-review level (off | A | AB).
+    candidateAutoReview: { level: settings.candidateAutoReview?.level ?? 'off' },
   }
 }

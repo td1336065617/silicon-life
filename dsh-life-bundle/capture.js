@@ -29,6 +29,7 @@ import { generateInitiatives, takeApprovedInitiative } from '../life-core/initia
 import { affectToneLine } from '../life-core/affect-channel.mjs'
 import { listRelationshipTerms, relationshipLines } from '../life-core/relationship-recall.mjs'
 import { runReconcileReportIfDue } from '../life-core/reconcile-report.mjs'
+import { runCandidateAutoReview } from '../life-core/candidate-auto-review.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -1708,6 +1709,25 @@ export function apply(ctx, config = {}) {
       }
     } catch (error) {
       log('capture/reconcile-error', { message: String(error?.message ?? error).slice(0, 300) })
+    }
+    // v2.18: candidate auto-review tiers (off | A | AB read from ui settings;
+    // default off). A failure here never touches the timer or the main path.
+    try {
+      const autoLevel = readUiSettings(root).candidateAutoReview?.level ?? 'off'
+      if (autoLevel !== 'off') {
+        const autoResult = runCandidateAutoReview(store, { subjectId, level: autoLevel, now: clock() })
+        if (autoResult.enabled && ((autoResult.promoted?.length ?? 0) + (autoResult.promotedDue?.length ?? 0) + (autoResult.markedB?.length ?? 0)) > 0) {
+          log('capture/candidate-auto-review', {
+            level: autoResult.level,
+            promoted: autoResult.promoted?.length ?? 0,
+            promotedDue: autoResult.promotedDue?.length ?? 0,
+            markedB: autoResult.markedB?.length ?? 0,
+            blocked: autoResult.blockedNow?.length ?? 0,
+          })
+        }
+      }
+    } catch (error) {
+      log('capture/candidate-auto-review-error', { message: String(error?.message ?? error).slice(0, 300) })
     }
     // v1.0 batch 4 (FR-54): graph extraction last in the same 5-minute timer.
     // Default OFF: skipped_disabled is not logged (no noise, no writes).
