@@ -65,7 +65,7 @@ test('redesigned maintenance page has six top-level tabs with plain-language cop
     '时间线：AI 写的日记、反思和自状态变化',
     '治理：这里区分「AI 表达了什么」和「你明确授权了什么」',
     '维护：备份、校验、恢复和删除都集中在这一栏',
-    '设置：连接、配对和高级说明都在这里',
+    '常用开关都在这一页，配对和高级说明收在下面',
   ]) {
     assert.ok(html.includes(copy), `plain-language lead missing: ${copy}`)
   }

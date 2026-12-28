@@ -1864,14 +1864,26 @@ h1{font-size:18px;letter-spacing:.02em}
 .btn-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
 .field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .field-label{font-size:12px;color:var(--muted);font-weight:600}
-.field-row{display:flex;gap:8px;align-items:center}
+.field-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;row-gap:10px}
+.field-row .check{margin:0}
+.field-row > .field-label{white-space:nowrap}
+.field-row > .btn{white-space:nowrap}
 .field-row input{flex:1;min-width:0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .span-2{grid-column:span 2}
-input:not([type]),input[type=text],input[type=password],input[type=file],select{width:100%;font:inherit;font-size:13px;padding:9px 11px;
+input:not([type]),input[type=text],input[type=password],input[type=file]{width:100%;font:inherit;font-size:13px;padding:9px 11px;
   border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);
   transition:border-color .15s,box-shadow .15s}
-input:not([type]):focus,input[type=text]:focus,input[type=password]:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+select{width:auto;min-width:220px;max-width:280px;font:inherit;font-size:13px;padding:9px 11px;
+  border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);
+  transition:border-color .15s,box-shadow .15s}
+textarea{width:100%;min-height:88px;font:inherit;font-size:13px;line-height:1.6;padding:9px 11px;
+  border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);
+  resize:vertical;box-sizing:border-box;overflow-wrap:anywhere}
+input.w-xs{width:110px}
+input.w-sm{width:264px}
+input.w-md{width:480px;max-width:100%}
+input:not([type]):focus,input[type=text]:focus,input[type=password]:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 input::placeholder{color:var(--muted);opacity:.85}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);vertical-align:-2px}
 .check{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--text);margin:12px 0 0}
@@ -1922,6 +1934,17 @@ details.fold{border:1px solid var(--border);border-radius:var(--radius);padding:
 details.fold>summary{cursor:pointer;font-weight:700;font-size:14px;list-style-position:outside}
 details.fold>summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 details.fold[open]>summary{margin-bottom:8px}
+.card details.fold{border:0;border-top:1px solid var(--border);border-radius:0;padding:10px 0 0;box-shadow:none;background:transparent;margin:12px 0 0}
+.card details.fold>summary{font-size:13px;font-weight:600}
+details.fold h4.fold-sub{font-size:13px;font-weight:700;margin:14px 0 4px}
+.settings-group{margin-top:26px}
+.settings-group:first-of-type{margin-top:10px}
+.settings-group-title{font-size:15px;font-weight:700;margin:0 0 10px}
+.settings-group .card{margin-bottom:12px}
+.summary-grid-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.auth-grid{grid-template-columns:1fr 1fr 120px}
+.span-all{grid-column:1/-1}
+.model-grid{grid-template-columns:1fr 2fr}
 details.card-danger{border-color:#fca5a5;background:linear-gradient(0deg,var(--danger-soft),var(--danger-soft)) padding-box,var(--surface)}
 .viz-cards{display:flex;flex-direction:column;gap:10px;margin-top:10px}
 .item{border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--surface-2)}
@@ -1941,8 +1964,11 @@ details.card-danger{border-color:#fca5a5;background:linear-gradient(0deg,var(--d
 .item-editor-error[hidden]{display:none}
 .correction{font-size:12px;color:var(--warn);margin-top:6px;padding-top:6px;border-top:1px dashed var(--border)}
 .conflict{font-size:12px;color:var(--muted);margin-top:4px}
-.notice{font-size:12px;border:1px solid var(--border);border-radius:10px;padding:6px 10px;background:var(--surface-2);
-  display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.notice{font-size:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface-2);
+  display:block;line-height:1.6}
+.notice>b{display:block;margin-bottom:4px}
+.notice>p{margin:6px 0 0}
+.notice .btn-row{margin:8px 0 0}
 .viz-h{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:6px 0 2px}
 .empty{padding:12px;text-align:center;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:12px}
 .raw{margin-top:10px}
@@ -2025,7 +2051,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
     <div class="card" id="card-reconcile">
       <div class="card-head"><h2>${tr('ui.1001')}</h2><button class="btn btn-sm" type="button" onclick="loadReconcile()">${tr('ui.1002')}</button></div>
       <p class="hint">${tr('ui.1025')}</p>
-      <div class="summary-grid">
+      <div class="summary-grid summary-grid-3">
         <div class="stat"><div class="stat-label">${tr('ui.1003')}</div><div class="stat-value" id="reconcileReferenced">—</div></div>
         <div class="stat"><div class="stat-label">${tr('ui.1004')}</div><div class="stat-value" id="reconcileCorrected">—</div></div>
         <div class="stat"><div class="stat-label">${tr('ui.1005')}</div><div class="stat-value" id="reconcileRisk">—</div></div>
@@ -2303,6 +2329,9 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
 
   <section class="tab-panel" id="panel-settings" data-panel="settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
     <p class="lead">${tr('ui.194')}</p>
+    <div class="btn-row"><button class="btn btn-sm" type="button" onclick="refreshSettingsPage()">${tr('ui.051')}</button></div>
+    <div class="settings-group" id="group-daily">
+    <h3 class="settings-group-title">${tr('ui.1029')}</h3>
     <div class="card" id="card-locale">
       <div class="card-head"><h2>${tr('settings.locale.title')}</h2></div>
       <div class="field-row">
@@ -2315,7 +2344,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <p class="hint">${tr('settings.locale.hint')}</p>
     </div>
     <div class="card" id="card-quiet-organize">
-      <div class="card-head"><h2>${tr('ui.195')}</h2><button class="btn btn-sm" type="button" onclick="refreshSettings()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.195')}</h2></div>
       <div class="notice" id="quietNotice" hidden>
         <b>${tr('ui.196')}</b>
         <p>${tr('ui.197')}</p>
@@ -2352,7 +2381,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <div class="hint" id="turnTailStatus"></div>
     </div>
     <div class="card" id="card-context">
-      <div class="card-head"><h2>${tr('ui.213')}</h2><button class="btn btn-sm" type="button" onclick="refreshContextCard()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.213')}</h2></div>
       <p class="hint">${tr('ui.214')}<b>${tr('ui.215')}</b>${tr('ui.216')}</p>
       <div class="field-row">
         <label class="check"><input type="checkbox" id="contextEnabled" onchange="saveContextSwitch('enabled', this.checked)"> ${tr('ui.217')}</label>
@@ -2375,8 +2404,11 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <div id="guardItems" class="hint">${tr('ui.230')}</div>
       </details>
     </div>
+    </div>
+    <div class="settings-group" id="group-memory">
+    <h3 class="settings-group-title">${tr('ui.1030')}</h3>
     <div class="card" id="card-graph-extraction">
-      <div class="card-head"><h2>${tr('ui.231')}</h2><button class="btn btn-sm" type="button" onclick="refreshGraphCard()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.231')}</h2></div>
       <p class="hint">${tr('ui.232')}<b>${tr('ui.233')}</b>${tr('ui.234')}</p>
       <div class="notice" id="graphNotice" hidden>
         <b>${tr('ui.235')}</b>
@@ -2391,7 +2423,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <div class="hint" id="graphExtractionGates"></div>
     </div>
     <div class="card" id="card-processes">
-      <div class="card-head"><h2>${tr('ui.239')}</h2><button class="btn btn-sm" type="button" onclick="refreshProcessSettings()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.239')}</h2></div>
       <div class="notice" id="processesNotice">
         <b>${tr('ui.240')}</b>
         <p>${tr('ui.241')}</p>
@@ -2416,11 +2448,11 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <details class="fold">
         <summary>${tr('ui.248')}</summary>
         <p class="hint">${tr('ui.249')}</p>
-        <div class="form-grid">
+        <div class="form-grid auth-grid">
           <div class="field"><label class="field-label" for="pAuth">${tr('ui.107')}</label><input id="pAuth" placeholder="${tr('ui.279')}"></div>
           <div class="field"><label class="field-label" for="pSession">${tr('ui.108')}</label><input id="pSession" placeholder="${tr('ui.280')}"></div>
           <div class="field"><label class="field-label" for="pEpoch">${tr('ui.109')}</label><input id="pEpoch" placeholder="${tr('ui.281')}"></div>
-          <div class="field span-2"><label class="field-label" for="pTargets">${tr('ui.110')}</label><input id="pTargets" placeholder="${tr('ui.278')}"></div>
+          <div class="field span-all"><label class="field-label" for="pTargets">${tr('ui.110')}</label><input id="pTargets" placeholder="${tr('ui.278')}"></div>
         </div>
         <div class="field-row">
           <button class="btn btn-danger btn-sm" type="button" onclick="purgeInferencesFromUi()">${tr('ui.250')}</button>
@@ -2428,7 +2460,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       </details>
     </div>
     <div class="card" id="card-workspace">
-      <div class="card-head"><h2>${tr('ui.930')}</h2><button class="btn btn-sm" type="button" onclick="refreshWorkspaceCard()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.930')}</h2></div>
       <p class="hint">${tr('ui.931')}</p>
       <div class="field-row">
         <label class="check"><input type="checkbox" id="workspaceEnabled" onchange="saveWorkspaceSwitch(this.checked)"> ${tr('ui.932')}</label>
@@ -2444,53 +2476,8 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <div id="workspaceItems" class="hint"></div>
       <div id="workspaceConflicts"></div>
     </div>
-    <div class="card" id="card-identity">
-      <div class="card-head"><h2>${tr('ui.970')}</h2><button class="btn btn-sm" type="button" onclick="refreshIdentityCard()">${tr('ui.051')}</button></div>
-      <p class="hint">${tr('ui.971')}</p>
-      <div class="field-row">
-        <label class="field-label" for="identityName">${tr('ui.972')}</label>
-        <input id="identityName" maxlength="40">
-        <label class="field-label" for="identitySelfName">${tr('ui.973')}</label>
-        <input id="identitySelfName" maxlength="40">
-      </div>
-      <div class="field-row">
-        <label class="field-label" for="identityTone">${tr('ui.974')}</label>
-        <input id="identityTone" maxlength="60">
-      </div>
-      <div class="field-row">
-        <label class="field-label" for="identityCore">${tr('ui.975')}</label>
-        <textarea id="identityCore" rows="2" maxlength="400"></textarea>
-      </div>
-      <div class="field-row">
-        <label class="field-label" for="identityMustKeep">${tr('ui.976')}</label>
-        <textarea id="identityMustKeep" rows="2" maxlength="600"></textarea>
-      </div>
-      <div class="field-row">
-        <label class="field-label" for="identityMayChange">${tr('ui.977')}</label>
-        <textarea id="identityMayChange" rows="1" maxlength="300"></textarea>
-      </div>
-      <div class="hint" id="identityMeta"></div>
-      <div class="hint" id="identityStatus"></div>
-      <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="saveIdentity()">${tr('common.save')}</button></div>
-    </div>
-    <div class="card" id="card-identity-proposals">
-      <div class="card-head"><h2>${tr('ui.1014')}</h2><button class="btn btn-sm" type="button" onclick="refreshIdentityProposals()">${tr('ui.051')}</button></div>
-      <p class="hint">${tr('ui.1015')}</p>
-      <div id="identityProposalList"></div>
-    </div>
-    <div class="card" id="card-initiative">
-      <div class="card-head"><h2>${tr('ui.984')}</h2><button class="btn btn-sm" type="button" onclick="refreshInitiativeCard()">${tr('ui.051')}</button></div>
-      <p class="hint">${tr('ui.985')}</p>
-      <div id="initiativeList"></div>
-      <div class="field-row">
-        <label class="field-label" for="initiativeContent">${tr('ui.990')}</label>
-        <input id="initiativeContent" maxlength="160">
-        <button class="btn btn-primary btn-sm" type="button" onclick="createInitiativeFromUi()">${tr('ui.991')}</button>
-        <button class="btn btn-sm" type="button" onclick="generateInitiativeFromUi()">${tr('ui.986')}</button>
-      </div>
-    </div>
     <div class="card" id="card-background-model">
-      <div class="card-head"><h2>${tr('ui.911')}</h2><button class="btn btn-sm" type="button" onclick="refreshBackgroundModelCard()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.911')}</h2></div>
       <p class="hint">${tr('ui.912')}</p>
       <div class="notice" id="backgroundModelNotice" hidden>
         <b>${tr('ui.913')}</b>
@@ -2506,17 +2493,15 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         </select>
         <button class="btn btn-primary btn-sm" type="button" onclick="saveBackgroundModel()">${tr('common.save')}</button>
       </div>
-      <div class="field-row" id="backgroundModelDshRow" hidden>
-        <label class="field-label" for="backgroundModelProvider">${tr('ui.920')}</label>
-        <input id="backgroundModelProvider" maxlength="64" placeholder="${tr('ui.921')}">
-        <label class="field-label" for="backgroundModelModel">${tr('ui.922')}</label>
-        <input id="backgroundModelModel" maxlength="128" placeholder="${tr('ui.923')}">
+      <div class="form-grid model-grid" id="backgroundModelDshRow" hidden>
+        <div class="field"><label class="field-label" for="backgroundModelProvider">${tr('ui.920')}</label><input id="backgroundModelProvider" maxlength="64" placeholder="${tr('ui.921')}"></div>
+        <div class="field"><label class="field-label" for="backgroundModelModel">${tr('ui.922')}</label><input id="backgroundModelModel" maxlength="128" placeholder="${tr('ui.923')}"></div>
       </div>
       <p class="hint" id="backgroundModelDshHint" hidden>${tr('ui.928')}</p>
       <div class="hint" id="backgroundModelStatus"></div>
     </div>
     <div class="card" id="card-process-model">
-      <div class="card-head"><h2>${tr('ui.948')}</h2><button class="btn btn-sm" type="button" onclick="refreshProcessModelCard()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.948')}</h2></div>
       <p class="hint">${tr('ui.962')}</p>
       <div class="field-row">
         <label class="check"><input type="checkbox" id="processModelEnabled" onchange="saveProcessModelSwitch(this.checked)"> ${tr('ui.950')}</label>
@@ -2535,15 +2520,53 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <div class="hint" id="processModelProbeResult"></div>
     </div>
     <div class="card" id="card-habit-shadows">
-      <div class="card-head"><h2>${tr('ui.906')}</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">${tr('ui.051')}</button></div>
+      <div class="card-head"><h2>${tr('ui.906')}</h2></div>
       <p class="hint">${tr('ui.907')}</p>
       <div class="field-row">
         <label class="check"><input type="checkbox" id="habitsEnabled" aria-label="${tr('ui.907')}" onchange="saveHabitsSwitch(this.checked)"></label>
       </div>
       <div id="habitShadows" class="hint">${tr('ui.230')}</div>
     </div>
+    </div>
+    <div class="settings-group" id="group-identity">
+    <h3 class="settings-group-title">${tr('ui.1031')}</h3>
+    <div class="card" id="card-identity">
+      <div class="card-head"><h2>${tr('ui.970')}</h2></div>
+      <p class="hint">${tr('ui.971')}</p>
+      <div class="form-grid">
+        <div class="field"><label class="field-label" for="identityName">${tr('ui.972')}</label><input id="identityName" maxlength="40"></div>
+        <div class="field"><label class="field-label" for="identitySelfName">${tr('ui.973')}</label><input id="identitySelfName" maxlength="40"></div>
+        <div class="field span-2"><label class="field-label" for="identityTone">${tr('ui.974')}</label><input id="identityTone" maxlength="60"></div>
+        <div class="field span-2"><label class="field-label" for="identityCore">${tr('ui.975')}</label><textarea id="identityCore" rows="3" maxlength="400"></textarea></div>
+        <div class="field span-2"><label class="field-label" for="identityMustKeep">${tr('ui.976')}</label><textarea id="identityMustKeep" rows="3" maxlength="600"></textarea></div>
+        <div class="field span-2"><label class="field-label" for="identityMayChange">${tr('ui.977')}</label><textarea id="identityMayChange" rows="2" maxlength="300"></textarea></div>
+      </div>
+      <div class="hint" id="identityMeta"></div>
+      <div class="hint" id="identityStatus"></div>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="saveIdentity()">${tr('common.save')}</button></div>
+    </div>
+    <div class="card" id="card-identity-proposals">
+      <div class="card-head"><h2>${tr('ui.1014')}</h2></div>
+      <p class="hint">${tr('ui.1015')}</p>
+      <div id="identityProposalList"></div>
+    </div>
+    <div class="card" id="card-initiative">
+      <div class="card-head"><h2>${tr('ui.984')}</h2></div>
+      <p class="hint">${tr('ui.985')}</p>
+      <div id="initiativeList"></div>
+      <div class="field-row">
+        <label class="field-label" for="initiativeContent">${tr('ui.990')}</label>
+        <input id="initiativeContent" class="w-md" maxlength="160">
+        <button class="btn btn-primary btn-sm" type="button" onclick="createInitiativeFromUi()">${tr('ui.991')}</button>
+        <button class="btn btn-sm" type="button" onclick="generateInitiativeFromUi()">${tr('ui.986')}</button>
+      </div>
+    </div>
+    </div>
+    <div class="settings-group" id="group-advanced">
+    <h3 class="settings-group-title">${tr('ui.1032')}</h3>
     <details class="fold" id="settingsToken">
-      <summary>${tr('ui.253')}</summary>
+      <summary>${tr('ui.1033')}</summary>
+      <h4 class="fold-sub">${tr('ui.253')}</h4>
       <p class="hint">${tr('ui.254')}</p>
       <div class="token-row">
         <span class="token-label">${tr('ui.255')}</span>
@@ -2551,23 +2574,16 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <button class="btn" type="button" onclick="copyToken()">${tr('ui.256')}</button>
       </div>
       <p class="hint">${tr('ui.257')}</p>
-    </details>
-    <details class="fold">
-      <summary>${tr('ui.258')}</summary>
+      <h4 class="fold-sub">${tr('ui.258')}</h4>
       <p class="hint">${tr('ui.259')} <code>${tr('ui.260')}</code> ${tr('ui.261')} <code>LIFE_UI_TOKEN</code> ${tr('ui.262')} <code>x-life-ui-token</code> ${tr('ui.263')}</p>
-    </details>
-    <details class="fold">
-      <summary>${tr('ui.264')}</summary>
+      <h4 class="fold-sub">${tr('ui.264')}</h4>
       <p class="hint">${tr('ui.265')}<code id="settingsDb">—</code>${tr('ui.266')}</p>
-    </details>
-    <details class="fold">
-      <summary>${tr('ui.267')}</summary>
+      <h4 class="fold-sub">${tr('ui.267')}</h4>
       <p class="hint">${tr('ui.268')}</p>
-    </details>
-    <details class="fold">
-      <summary>${tr('ui.269')}</summary>
+      <h4 class="fold-sub">${tr('ui.269')}</h4>
       <p class="hint">${tr('ui.270')}</p>
     </details>
+    </div>
   </section>${docsPanelMarkup(locale)}${graphPanelMarkup(locale)}
   <div class="modal-backdrop" id="importDialog" role="dialog" aria-modal="true" aria-labelledby="importDialogTitle" hidden>
     <div class="modal">
@@ -4172,6 +4188,14 @@ async function generateInitiativeFromUi() {
   const res = await call('/api/initiative/generate', 'POST', {});
   if (res && res.ok === false) { flash(errorText(res), 'danger'); return; }
   await refreshInitiativeCard();
+}
+async function refreshSettingsPage() {
+  const calls = [refreshSettings, refreshContextCard, refreshGraphCard, refreshProcessSettings, refreshWorkspaceCard,
+    refreshIdentityCard, refreshIdentityProposals, refreshInitiativeCard, refreshBackgroundModelCard,
+    refreshProcessModelCard, loadHabitShadows];
+  for (const fn of calls) {
+    try { if (typeof fn === 'function') await fn(); } catch (err) { /* best effort */ }
+  }
 }
 async function refreshSettings() {
   try {
