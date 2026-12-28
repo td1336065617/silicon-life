@@ -91,7 +91,7 @@ test('client.js: page fills 100% height and scrolls inside <main>, not via the h
   assert.ok(nav.includes('minHeight: 0'), 'nav needs min-height 0')
   // <main> is the single scroll area: overflowY auto, overflowX hidden, minHeight 0.
   const content = CLIENT_SOURCE.slice(CLIENT_SOURCE.indexOf('      content: {'), CLIENT_SOURCE.indexOf('      sectionTitle:'))
-  for (const token of ["flex: '1 1 auto'", 'minWidth: 0', 'minHeight: 0', "overflowY: 'auto'", "overflowX: 'hidden'", "boxSizing: 'border-box'", "padding: '18px 22px 36px'"]) {
+  for (const token of ["flex: '1 1 auto'", 'minWidth: 0', 'minHeight: 0', "overflowY: 'auto'", "overflowX: 'hidden'", "boxSizing: 'border-box'", "padding: '20px 26px 40px'"]) {
     assert.ok(content.includes(token), `theme.content (the <main> layout) must contain ${token}`)
   }
   // The duplicate `content` key that shadowed <main> must be gone: the text
