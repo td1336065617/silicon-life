@@ -28,6 +28,7 @@ import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
 import { listRelationshipTerms, relationshipLines } from '../life-core/relationship-recall.mjs'
+import { runReconcileReportIfDue } from '../life-core/reconcile-report.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -1692,6 +1693,21 @@ export function apply(ctx, config = {}) {
       }
     } catch (error) {
       log('capture/heartbeat-error', { message: String(error?.message ?? error).slice(0, 300) })
+    }
+    // v2.11.0: memory reconcile weekly report (at most one per 7 days; a
+    // failure here never touches the timer or the main path).
+    try {
+      const reconciled = runReconcileReportIfDue({ db: store.db, subjectId, now: clock() })
+      if (reconciled?.ran) {
+        log('capture/reconcile-report', {
+          reportId: reconciled.reportId ?? null,
+          totals: reconciled.payload?.totals ?? null,
+        })
+      } else if (reconciled?.reason === 'error') {
+        log('capture/reconcile-skip', { reason: 'error', message: reconciled.message ?? null })
+      }
+    } catch (error) {
+      log('capture/reconcile-error', { message: String(error?.message ?? error).slice(0, 300) })
     }
     // v1.0 batch 4 (FR-54): graph extraction last in the same 5-minute timer.
     // Default OFF: skipped_disabled is not logged (no noise, no writes).

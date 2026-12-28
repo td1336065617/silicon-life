@@ -1,5 +1,20 @@
 # 硅基生命 CHANGELOG
 
+## [2.11.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1313/1313；bundle 149/149）
+
+### 新增
+- **对账周报**（设计《硅基生命-设计-v2.11.md》）：`life-core/reconcile-report.mjs`（findLatestReconcileReport / buildReconcileReportPayload / runReconcileReportIfDue / latestReconcileReportView）。
+  - 每周至多一份报告：读最新 `memory_reconcile_report` audit 行，7 天内 → not_due；否则调 `reconcileMemories()` 写一行 audit_log（event `memory_reconcile_report`，payload：generatedAt/windowDays/totals/correctedStillRecalled(≤10)/correctedCount/referencedTop(≤10)）；异常不抛。
+  - 触发点：`capture.js` 的 `runPolicy` 日常 tick（heartbeat 之后、graph extraction 之前）——try/catch 隔离，失败只记 `capture/reconcile-error`；**改 capture.js，需一次 DSH 重启**。
+- **3210「记忆对账」卡**：overview 新增 `#card-reconcile`（三项 totals + 最近报告时间 + 被纠正名单：old→new / 谁改 / 何时 / 纠正后又引用次数 + 刷新按钮）；`GET /api/memory-reconcile` 新增 `latestReport` 字段。
+- i18n ui.1001–ui.1013（zh+en）；CLIENT_I18N_KEYS 同步页面 JS 的 T() 键。
+- 测试：`reconcile-report.test.mjs`(4，含 HTTP)；反向验证：7 天防重判断改 false → 周报测试红 → 恢复。
+
+### 变更
+- 无（schema 仍 v8；不改召回/信任/表结构）。
+
 ## [2.10.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1309/1309；bundle 149/149）
