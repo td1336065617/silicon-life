@@ -2729,7 +2729,7 @@ window.__ModuleLoader__.load({
                   : h('button', { onClick: () => setConfirmDelete('sandbox:' + String(x.id || '')), style: btn }, tr('common.delete')))),
               (extras.sandbox || []).length === 0 ? h('div', { style: theme.empty }, tr('ui.249')) : null),
             h('div', { style: theme.card },
-              h('div', { style: theme.cardTitle }, tr('ui.250'), ' ', h('span', { style: badge('Muted') }, tr('ui.335'))),
+              h('div', { style: theme.cardTitle }, tr('ui.250'), ' ', h('span', { style: { ...theme.badge, ...theme.badgeMuted } }, tr('ui.335'))),
               (extras.habits || []).map((x) => h('div', { key: x.id, style: row },
                 h('div', { style: theme.meta },
                   h('span', null, x.evidenceState && x.evidenceState !== 'active'

@@ -49,3 +49,13 @@ test('scoped interaction CSS is present and token-based', () => {
   ]) assert.ok(source.includes(frag), `panel CSS must include ${frag}`)
   assert.ok(source.includes("h('style', { 'data-dsh-part': 'life-panel-css' }, LIFE_PANEL_CSS)"), 'panel CSS must be rendered')
 })
+
+test('no helper call / React element is passed in a style prop (crash guard)', () => {
+  // Real crash: the 更多 tab passed `badge('Muted')` (a React element) as
+  // `style`; React does String(value) on style values and died on the
+  // element's $$typeof Symbol, unmounting the whole slot until reload.
+  const off = source.match(/style:\s*[A-Za-z_$][A-Za-z0-9_$]*\s*\(/g) || []
+  assert.deepEqual(off, [], `style prop takes a style object, not a helper call: ${off.join(', ')}`)
+  assert.ok(!source.includes("style: badge("), 'the 更多 tab badge must use theme.badge, not the badge() element helper')
+  assert.ok(source.includes("h('span', { style: { ...theme.badge, ...theme.badgeMuted } }, tr('ui.335'))"), 'the 更多 tab badge uses the muted badge style')
+})
