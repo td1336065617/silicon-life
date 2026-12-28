@@ -108,7 +108,7 @@ import {
   inferenceStatus, latestPurgeAt, affectHandle,
 } from './process-privacy.mjs'
 import {
-  listRelationshipCards, rebuildRelationshipSummary, clearRelationshipReview, resolveRelationshipHandle,
+  listRelationshipCards, rebuildRelationshipSummary, clearRelationshipReview, resolveRelationshipHandle, upsertRelationship, initialRelationshipSummary,
 } from './relationship-service.mjs'
 import {
   writeProcessSwitches, readProcessesNoticeSeen, markProcessesNoticeSeen, readProcessSwitches, processEnabled, PROCESS_NAMES,
@@ -2092,6 +2092,10 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
           <div class="field span-2"><label class="field-label" for="relTargets">${tr('ui.110')}</label><input id="relTargets" placeholder="${tr('ui.278')}"></div>
         </div>
       </details>
+      <div class="field-row">
+        <input id="relationshipTarget" maxlength="40" placeholder="${tr('ui.998')}">
+        <button class="btn btn-primary btn-sm" type="button" onclick="createRelationshipFromUi()">${tr('ui.999')}</button>
+      </div>
       <div id="relationshipCards" class="viz-cards"></div>
     </details>
     <details class="fold" id="card-self-layers">
@@ -3777,6 +3781,16 @@ async function loadSelfLayers() {
     clearNode(box);
     box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
+}
+async function createRelationshipFromUi() {
+  const input = document.getElementById('relationshipTarget');
+  const target = input ? String(input.value || '').trim() : '';
+  if (!target) return;
+  const res = await call('/api/relationships', 'POST', { target: target });
+  if (res && res.ok === false) { flash(errorText(res), 'danger'); return; }
+  if (input) input.value = '';
+  if (res && res.message) flash(res.message, 'ok');
+  loadRelationships();
 }
 function LayerText(layer) {
   return layer && typeof layer.text === 'string' && layer.text.length > 0 ? layer.text : T('ui.527');
@@ -7755,6 +7769,34 @@ async function loadDocProposals() {
         let items = []
         try { items = listRelationshipCards(store, subjectId) } catch { items = [] }
         return json(res, 200, { ok: true, subject: subjectId, items })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/relationships') {
+        // v2.10.0 关系长出来：owner 新建一个关系对象（target）。建好之后，
+        // relationship 过程会在新 episode 提到这个名字时记 evidence。
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.relationship.create')
+        const target = typeof payload.target === 'string' ? payload.target.trim().replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').slice(0, 40) : ''
+        if (!target) throw badRequest('target is required')
+        const result = await runWrite(ctx, {
+          targetId: `relationship:${target}`,
+          snapshot: () => null,
+          mutate: () => {
+            const existing = (store.listRelationships?.(ctx.subjectId) ?? []).find((row) => String(row.target) === target)
+            if (existing) return { action: 'existing', id: existing.id, target }
+            const created = upsertRelationship({
+              store, subjectId: ctx.subjectId, target,
+              evaluation: { action: 'created', proposedSummary: initialRelationshipSummary(target) },
+              source: 'owner',
+            })
+            if (!created.written) throw badRequest(created.reason || 'relationship_create_failed')
+            try { store.recordAudit(ctx.subjectId, 'relationship_created', { id: created.id, target }) } catch {}
+            return created
+          },
+        })
+        let items = []
+        try { items = listRelationshipCards(store, ctx.subjectId) } catch { items = [] }
+        const message = translate(resolveUiLocale({ root: sleepStateRoot, acceptLanguage: headerValue(req, 'accept-language') }), 'ui.1000')
+        return writeSuccess(res, result, { ok: true, items, message })
       }
       if (req.method === 'GET' && url.pathname === '/api/self-state') {
         // FR-34/FR-39: the three live layers ("此刻与近来的我"), sanitized:

@@ -684,6 +684,12 @@ export function upsertRelationship({
 /* -------------------------------------------------------------------------- */
 
 /** Fixed rebuild template: polarity bucket + count only (R19). */
+/** v2.10.0：owner 新建关系对象时的初始摘要（只写称呼，不下判断）。 */
+export function initialRelationshipSummary(target) {
+  const name = String(target ?? '').trim()
+  return name ? `${name}：刚记下的关系对象` : null
+}
+
 export function rebuildSummaryText({ target, polarity, count } = {}) {
   const name = typeof target === 'string' ? target.trim() : ''
   const n = Number(count)

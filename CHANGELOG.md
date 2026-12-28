@@ -1,5 +1,17 @@
 # 硅基生命 CHANGELOG
 
+## [2.10.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1309/1309；bundle 149/149）
+
+### 新增
+- **关系长出来**（设计《硅基生命-设计-v2.10.md》）：`POST /api/relationships` 新建关系对象（owner 写入，writeContext+runWrite，audit `relationship_created`；同名重复幂等）；`initialRelationshipSummary(target)` 初始摘要；3210 关系页「新建关系对象（名字）+ 记下」（i18n `ui.998/999/1000`）。
+- 建完对象后由既有 `relationship` 过程给新 episode 记 evidence → 关系卡证据/摘要 → v2.7 召回加分与 `<life-relations>` 才能吃到真实数据。
+- 测试：`relationship-create.test.mjs`(1)（POST→GET→重复→400/401→handler 记证据→证据增长→audit）；反向验证：新建分支改成直接抛错 → 红 → 恢复。
+
+### 变更
+- 无（schema 仍 v8；未改过程逻辑/召回加分）。
+
 ## [2.9.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1308/1308；bundle 149/149）
