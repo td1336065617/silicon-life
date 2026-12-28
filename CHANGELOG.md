@@ -2,7 +2,7 @@
 
 ## [2.13.0] - 2026-12-28
 
-> 审计：独立审计 audit-core / audit-ux / audit-tests（三路只读子代理，2026-12-28）→ fix（本版）→ **待 recheck** · 可发布（life-core 1313/1313；bundle 157/157）
+> 审计：独立审计 audit-core / audit-ux / audit-tests（三路只读子代理，2026-12-28）→ fix（本版）→ **recheck-v213（窄范围复核：P1/9 P2 全部通过，总评可收口）** · 可发布（life-core 1313/1313；bundle 157/157）
 
 ### 修复（v2.2.1–v2.12.1 审计：P1 ×1 + P2 ×9 + 便宜 P3）
 - **P1 A-1**：`relationship-recall.mjs` normalize 剥 `#hash` 后缀（真实证据 `episode:e1#abcd1234` 此前永不命中 → v2.7 关系加分/标记/`<life-relations>` 数据链是死的）；补真实形态单测，召回加分测试夹具换成真实形态。
@@ -10,7 +10,7 @@
 - **测试补齐**：capture runPolicy → `capture/reconcile-report` 接线测试（F）；relationship-recall 条件断言改无条件；p4 D4b/D5b 负路径；identity-propose fail-closed（无 genesis/权限关/非 active）与非 owner approve 负路径。
 - **便宜 P3**：approve 事务化；`decideIdentityProposal` 只认 owner（approvedBy 写死 `owner`）；GET /api/identity-proposals 用 readSubjectParam；draft 数组 ≤20；delete-inventory scopeDefs 加 initiatives/identity_proposals；对账卡「近 7 天」；关系空态提新入口 + aria-label；ui.1015 不暴露工具名；superseded 文案；`<life-tone>`/`<life-relations>` 固定说明句（capture.js，需 DSH 重启）。
 - 反向验证：不剥 `#` → 红；不去重 → 红；去 owner 校验 → 红；恢复后全绿。设计记录：《硅基生命-设计-v2.13.md》。
-- （A-9 周报 payload 带记忆摘要未改，留 recheck 裁；A-10 未动。）
+- （A-9 周报 payload 带记忆摘要：recheck 裁定可留、下一版顺手改；A-10 未动；C-9 v7→v8 登记定向断言建议下一版补。）
 
 ## [2.12.1] - 2026-12-28
 
