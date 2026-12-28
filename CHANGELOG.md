@@ -1,5 +1,14 @@
 # 硅基生命 CHANGELOG
 
+## [2.2.1] - 2026-12-28
+
+> 审计：自测 + 变异检验（未独立审计）· 可发布（bundle 144/144；lead 复跑）
+
+### 变更（仅样式）
+- DSH「生命记忆」面板改为 DSH 原生设计 token：旧 `--dsw-alias-border / -bg-secondary / -text` 在 DSH 中不存在（深色主题下回退成浅灰 `#d9dee7` 亮边），现用 `--dsw-alias-bg-layer-*`、`--dsw-alias-border-l1..l4`、`--dsw-alias-label-*`、`--dsw-alias-state-*`、`--dsw-radius-*`、`--dsw-font-mono`；点阵底纹、等宽小标签+tabular 数字、激活导航左侧亮条、连接状态 pill 加圆点；去掉紫蓝渐变徽标（改十字准星方块）。
+- 新增面板作用域 CSS（`[data-dsh-part="life-page"]`）：tab/按钮 hover、focus-visible 轮廓、selection、滚动条。
+- 新增 `client-theme.test.mjs`（3 条）：锁 token 契约、无紫色渐变、面板 CSS 存在。
+
 ## [2.2.0] - 2026-12-28
 
 > 审计：audit-v220（独立审计·需先修 P1+4 P2）→ fix-v220 → verify-v220-fix（收窄复核）· 可发布（lead 复跑 1276/141）
