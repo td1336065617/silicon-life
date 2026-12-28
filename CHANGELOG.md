@@ -1,5 +1,17 @@
 # 硅基生命 CHANGELOG
 
+## [2.12.1] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1313/1313；bundle 153/153）
+
+### 修复
+- **sandbox-tools 激活失败（v2.12.0 回归）**：`IDENTITY_PROPOSE_OUTPUT_SCHEMA.epoch` 写成 `type: ['integer', 'null']`，DSH 宿主 JSON Schema 校验器拒绝（`JsonSchemaError: ... epoch.type must be ...`），整个 life-sandbox-tools 插件没有激活（life_note / life_todo / life_reminder / life_identity_propose 全部不可用）。
+  改为与旧 `OUTPUT_SCHEMA` 一致的 `epoch: { oneOf: [{ type: 'integer' }, { type: 'null' }] }`，并补 `additionalProperties: false`（根对象与 error 对象）。
+- 防回归：新增 `dsh-life-bundle/schema-compat.test.mjs` —— 递归扫描 `createSandboxTools` 全部工具的输入/输出 schema，不得出现 `Array.isArray(schema.type)`；并扫 `sandbox-tools.js` 源码不得有 `type: [` 写法。反向验证：改回 type 数组 → 新测试红 → 恢复后绿。
+
+### 变更
+- 无（需 DSH 重启后由 lead 验证插件激活；life-ui 未改）。
+
 ## [2.12.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1313/1313；bundle 152/152）

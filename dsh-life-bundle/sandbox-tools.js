@@ -64,16 +64,18 @@ const IDENTITY_PROPOSE_PARAMETERS = Object.freeze({
 
 const IDENTITY_PROPOSE_OUTPUT_SCHEMA = Object.freeze({
   type: 'object',
+  additionalProperties: false,
   properties: {
     ok: { type: 'boolean' },
     action: { type: 'string' },
     subjectId: { type: 'string' },
-    epoch: { type: ['integer', 'null'] },
+    epoch: { oneOf: [{ type: 'integer' }, { type: 'null' }] },
     id: { type: 'string' },
     summary: { type: 'string' },
     duplicate: { type: 'boolean' },
     error: {
       type: 'object',
+      additionalProperties: false,
       properties: { code: { type: 'string' }, message: { type: 'string' } },
       required: ['code', 'message'],
     },
