@@ -14,6 +14,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, w
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
+import { createInitiative, decideInitiative } from '../life-core/initiative.mjs'
 import {
   NO_RECORD_STATE_FILE,
   apply,
@@ -429,6 +430,44 @@ test('D2: pre-step injects <life-identity> from the identity contract; the block
       const eps = readEpisodes(dbPath, 'sess-I')
       assert.equal(eps.some((e) => String(e.content).includes('<life-identity>')), false,
         'the injected identity block must not be captured as memory')
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('D3: an approved <life-initiative> is injected once and marked used; unapproved ones are not', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-initiative-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const seed = new LifeStore(dbPath)
+    let yesId = null
+    try {
+      const yes = createInitiative(seed.db, { subjectId: 'default', content: '想问你今天过得怎么样', now: 1000 })
+      yesId = yes.id
+      decideInitiative(seed.db, { id: yes.id, subjectId: 'default', decision: 'approve', now: 2000 })
+      createInitiative(seed.db, { subjectId: 'default', content: '这条还没批', now: 3000 })
+    } finally { seed.close() }
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-N', 1)
+      const block = messageTexts(first).find((text) => text.includes('<life-initiative>')) ?? ''
+      assert.ok(block.includes('想问你今天过得怎么样'), 'approved initiative is injected')
+      assert.equal(block.includes('这条还没批'), false, 'unapproved initiative is not injected')
+      const check = new LifeStore(dbPath)
+      try {
+        assert.equal(check.db.prepare('SELECT status FROM initiatives WHERE id = ?').get(yesId).status, 'used')
+      } finally { check.close() }
+      const second = await runPreStep(host.listeners, 'sess-N', 2)
+      assert.equal(messageTexts(second).some((text) => text.includes('<life-initiative>')), false,
+        'a used initiative is never injected twice')
+      const logs = readLogLines(logPath)
+      assert.ok(logs.some((entry) => entry.kind === 'capture/initiative' && entry.id === yesId))
     } finally {
       await disposeAll(host.effects)
     }

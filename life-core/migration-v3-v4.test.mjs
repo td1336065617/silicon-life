@@ -63,7 +63,8 @@ function makeV3Database(dir) {
     for (const table of V4_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
     for (const table of V5_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
     for (const table of V6_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
-    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6)')
+    db.exec('DROP TABLE IF EXISTS initiatives')
+    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6, 7)')
     // Legacy text confidence written by an older process (REAL affinity keeps it TEXT).
     db.prepare(`INSERT INTO encoding_candidates
       (id, subject_id, kind, content, source_ref, status, confidence, created_at, updated_at, payload_json)
@@ -131,8 +132,8 @@ test('v3→v4：后检通过、数据保留、token 回填覆盖、旧表双写�
   const report = runMigrations({ dbPath, backupKey: BACKUP_KEY, now: () => 1_800_000_000_000 })
   assert.equal(report.ok, true)
   assert.equal(report.fromVersion, 3)
-  assert.equal(report.toVersion, 6)
-  assert.deepEqual(report.applied, [4, 5, 6])
+  assert.equal(report.toVersion, 7)
+  assert.deepEqual(report.applied, [4, 5, 6, 7])
   assert.equal(report.noop, false)
   assert.equal(report.postCheck.ok, true, report.postCheck.errors.join('; '))
   assert.equal(report.postCheck.checks.counts.live, 4)
@@ -159,7 +160,7 @@ test('v3→v4：后检通过、数据保留、token 回填覆盖、旧表双写�
   try {
     assert.deepEqual(after.prepare('SELECT id, subject_id, content, deleted, created_at FROM episodes ORDER BY id').all(), episodesBefore)
     assert.equal(after.prepare('SELECT COUNT(*) AS n FROM encoding_candidates').get().n, 3)
-    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6])
+    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7])
     // 新表存在且为空（embeddings 初始为空；memory_entries 不自动回填旧 promoted）。
     for (const table of ['memory_entries', 'embeddings', 'sleep_runs', 'sleep_preimages', 'sleep_watermarks']) {
       assert.equal(after.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n, 0, table)
@@ -194,7 +195,7 @@ test('幂等：v5 上重跑不应用任何步骤、不重复写版本/备份；L
   const dir = tempDir(t)
   const dbPath = makeV3Database(dir)
   const first = runMigrations({ dbPath, backupKey: BACKUP_KEY })
-  assert.deepEqual(first.applied, [4, 5, 6])
+  assert.deepEqual(first.applied, [4, 5, 6, 7])
   const second = runMigrations({ dbPath, backupKey: BACKUP_KEY })
   assert.equal(second.noop, true)
   assert.deepEqual(second.applied, [])
@@ -204,7 +205,7 @@ test('幂等：v5 上重跑不应用任何步骤、不重复写版本/备份；L
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
     const versions = db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version)
-    assert.deepEqual(versions, [1, 2, 3, 4, 5, 6])
+    assert.deepEqual(versions, [1, 2, 3, 4, 5, 6, 7])
     assert.equal(db.prepare('SELECT COUNT(*) AS n FROM episodes_fts_tokens').get().n, 4)
   } finally { db.close() }
 
@@ -215,7 +216,7 @@ test('幂等：v5 上重跑不应用任何步骤、不重复写版本/备份；L
   a.close()
   const b = new LifeStore(dbPath)
   assert.equal(b.migration.noop, true)
-  assert.equal(getSchemaVersion(b.db), 6)
+  assert.equal(getSchemaVersion(b.db), 7)
   b.close()
 })
 
@@ -228,7 +229,7 @@ test('dry-run：在 /tmp 副本上迁移并后检，源库逐字节不变', (t) 
 
   const report = dryRunMigrations({ dbPath })
   assert.equal(report.dryRun, true)
-  assert.deepEqual(report.applied, [4, 5, 6])
+  assert.deepEqual(report.applied, [4, 5, 6, 7])
   assert.equal(report.postCheck.ok, true, report.postCheck.errors.join('; '))
   assert.equal(report.backup, null, 'dry-run 不需要也不应生成真备份')
 
@@ -243,7 +244,7 @@ test('dry-run：在 /tmp 副本上迁移并后检，源库逐字节不变', (t) 
 
   // dry-run 之后真迁移仍可正常执行。
   const real = runMigrations({ dbPath, backupKey: BACKUP_KEY })
-  assert.deepEqual(real.applied, [4, 5, 6])
+  assert.deepEqual(real.applied, [4, 5, 6, 7])
   assert.equal(real.postCheck.ok, true)
 })
 
@@ -338,7 +339,7 @@ test('持 WriterLease：已持有租约才能迁移；失租/未持有直接拒�
   await lease.acquire()
   try {
     const report = runMigrations({ dbPath, lease, backupKey: BACKUP_KEY })
-    assert.deepEqual(report.applied, [4, 5, 6])
+    assert.deepEqual(report.applied, [4, 5, 6, 7])
     assert.equal(report.postCheck.ok, true)
   } finally { lease.close() }
 
@@ -361,8 +362,8 @@ test('持 WriterLease：已持有租约才能迁移；失租/未持有直接拒�
 })
 
 test('MIGRATIONS 注册表：版本 1..6 连续、名与目标一致；缺 backupKey 时既有库升级被拒', (t) => {
-  assert.deepEqual(MIGRATIONS.map((step) => step.version), [1, 2, 3, 4, 5, 6])
-  assert.equal(CURRENT_SCHEMA_VERSION, 6)
+  assert.deepEqual(MIGRATIONS.map((step) => step.version), [1, 2, 3, 4, 5, 6, 7])
+  assert.equal(CURRENT_SCHEMA_VERSION, 7)
   const dir = tempDir(t)
   const dbPath = makeV3Database(dir)
   assert.throws(() => runMigrations({ dbPath }), (error) => {
@@ -384,7 +385,7 @@ test('部署约定：无显式 key 时从 <db dir>/keys/backup.key 取 32 字节
   // 不传 backupKey：LifeStore 走部署约定路径
   const store = new LifeStore(dbPath)
   try {
-    assert.deepEqual(store.migration.applied, [4, 5, 6])
+    assert.deepEqual(store.migration.applied, [4, 5, 6, 7])
     assert.ok(store.migration.backup?.path)
     assert.equal(store.migration.backup.keySource, `file:${keyPath}`)
   } finally { store.close() }

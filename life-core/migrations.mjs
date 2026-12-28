@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 6
+export const CURRENT_SCHEMA_VERSION = 7
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -790,6 +790,23 @@ export function ensureV6Ddl(db) {
   }
 }
 
+/* v7 (v2.5.0): initiatives — 主动性 v1（它想说的话）                            */
+/* -------------------------------------------------------------------------- */
+
+export const V7_NEW_TABLES_DDL = `
+CREATE TABLE IF NOT EXISTS initiatives (
+  id TEXT PRIMARY KEY, subject_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'speak',
+  content TEXT NOT NULL, reason TEXT, source TEXT NOT NULL DEFAULT 'owner', source_ref TEXT,
+  status TEXT NOT NULL DEFAULT 'proposed', created_at INTEGER NOT NULL,
+  decided_at INTEGER, used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_initiatives_subject_status ON initiatives(subject_id, status);
+`
+
+export function ensureV7Ddl(db) {
+  db.exec(V7_NEW_TABLES_DDL)
+}
+
 /* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
@@ -1144,6 +1161,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v6-context-documents-graph',
     apply(db) {
       ensureV6Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 7,
+    name: 'v7-initiatives',
+    apply(db) {
+      ensureV7Ddl(db)
     },
   }),
 ])

@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.5.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1297/1297；bundle 147/147）
+
+### 新增
+- **主动性 v1（它想说的话 · initiatives）**（设计《硅基生命-设计-v2.5.md》）：schema v7 新表 `initiatives` + `life-core/initiative.mjs`（生成/去重/上限/审批/取用）；来源＝到期的牵挂、超时的未决、owner 手写；3210「设置」新卡（列表/批准/拒绝/手写/自动找）；`GET /api/initiatives` 与 `POST /api/initiative/create|decide|generate`；capture 每轮在 leased commit 里尝试生成，并从已批准未用里取一条 → `<life-initiative>` 注入（紧跟 `<life-identity>`，一次性、标 used）；该块被 capture 过滤（`<life-initiative>` + NOISE_PREFIXES），不会被记回。
+- 测试：`initiative.test.mjs`(4)、`initiative-ui.test.mjs`(2)、`p4-capture` D3（approved 注入且 used 一次、未批不注入；反向验证：删注入即红）。
+
+### 变更
+- schema v6→v7（`initiatives` 表 + 索引）：`KNOWN_SCHEMA_VERSIONS`=[1..7]、`STARTABLE_SCHEMA_VERSIONS`=[3..7]；`initiatives` 登记进 delete-inventory 与 governance 的 life.db 表清单；既有迁移/导出/导入测试的版本期望同步到 7。
+- 3210 i18n 新增 ui.984–ui.997（zh/en），CLIENT_I18N_KEYS 同步。
+
+### 已知限制
+- 提案由本地规则生成（牵挂到期/未决超时/owner 手写），不调模型；自动文案是模板。
+- 注入是一次性的（取用即 used）；主模型当轮是否真的提起它无法强制。
+- 无自动外发/行动通道（守 v1 边界）：每 24h 自动生成 ≤2 条、同时 proposed ≤5 条。
+
 ## [2.4.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1291/1291；bundle 146/146）

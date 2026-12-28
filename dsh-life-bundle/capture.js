@@ -25,6 +25,7 @@ import { createSandboxReminderAdapter } from '../life-core/sandbox-reminder-adap
 import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
+import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -804,6 +805,7 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('<life-recall>')) return false
   if (text.trimStart().startsWith('<life-self-state>')) return false
   if (text.trimStart().startsWith('<life-identity>')) return false
+  if (text.trimStart().startsWith('<life-initiative>')) return false
   if (text.trimStart().startsWith('<goal_round>')) return false
   if (text.trimStart().startsWith('[V4.1-Flash State Anchor')) return false
   if (text.trimStart().startsWith('[Turn Delivery Gate]')) return false
@@ -2173,6 +2175,32 @@ export function apply(ctx, config = {}) {
         }
       } catch (error) {
         log('capture/identity-error', { sessionId, turn, message: String(error).slice(0, 300) })
+      }
+
+      // 主动性 v1（v2.5.0）：owner 批准过的「它想说的话」在下一轮注入一次并标 used；
+      // 顺带用本地规则从到期牵挂/超时未决生成新提案（不调模型、不出网）。
+      try {
+        const taken = await runLeased('capture.initiative', (lease) => {
+          return leasedCommit(lease, `initiative:${sessionId}:${String(turn ?? '')}`, () => {
+            let created = 0
+            try { created = generateInitiatives(store.db, { subjectId, now: Date.now() }).created.length } catch { /* best effort */ }
+            const row = takeApprovedInitiative(store.db, { subjectId, now: Date.now() })
+            return { created, row }
+          })
+        }, { waitMs: preStepLeaseWaitMs })
+        if (taken.ok && taken.value && taken.value.row && taken.value.row.content) {
+          const row = taken.value.row
+          extra.push({
+            id: randomUUID(), role: 'user',
+            content: [{ type: 'text', text: `<life-initiative>\n${row.content}\n</life-initiative>` }],
+            source: { kind: 'runtime-context', form: 'snapshot' },
+          })
+          log('capture/initiative', { sessionId, turn, id: row.id, chars: String(row.content).length, created: taken.value.created })
+        } else if (!taken.ok) {
+          log('capture/initiative-skipped', { sessionId, turn, reason: taken.reason ?? 'lease', code: taken.code ?? null })
+        }
+      } catch (error) {
+        log('capture/initiative-error', { sessionId, turn, message: String(error).slice(0, 300) })
       }
       // Sandbox reminder tick: reconcile reminders the core already surfaced,
       // then schedule due reminders as deterministic prospective items. The
