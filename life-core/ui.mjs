@@ -107,8 +107,10 @@ import {
   listRelationshipCards, rebuildRelationshipSummary, clearRelationshipReview, resolveRelationshipHandle,
 } from './relationship-service.mjs'
 import {
-  writeProcessSwitches, readProcessesNoticeSeen, markProcessesNoticeSeen, readProcessSwitches,
+  writeProcessSwitches, readProcessesNoticeSeen, markProcessesNoticeSeen, readProcessSwitches, processEnabled, PROCESS_NAMES,
 } from './process-runner.mjs'
+import { assembleWorkspace, CONFLICT_CHOICES, CONFLICT_PROVENANCE } from './process-workspace.mjs'
+import { resolveWorkspaceEnabled, resolveHintsEnabled } from './life-switches.mjs'
 import {
   CONTEXT_VERSION, SCORING_CONTEXT_V1, TIME_BANDS, TIME_BAND_LABELS, STATE_LABELS,
   readAutotagNoticeSeen, markAutotagNoticeSeen, writeAutotagState, resolveContextEnabled,
@@ -123,6 +125,10 @@ import {
   runGraphExtraction, graphExtractionDisclosureText, GRAPH_EXTRACTION_LIMITS, GRAPH_EXTRACTION_DATA_SCOPE,
   writeGraphExtractionState,
 } from './graph-extraction.mjs'
+import {
+  runProcessModelProbe, processModelTarget, processModelPair, PROCESS_MODEL_NOTICE_VERSION,
+} from './process-model.mjs'
+import { processModelFingerprint } from './life-switches.mjs'
 
 const DEFAULT_SUBJECT = 'default'
 const UI_WRITABLE_STATES = Object.freeze(['active'])
@@ -826,7 +832,7 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered"])
+const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -2374,6 +2380,23 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         </div>
       </details>
     </div>
+    <div class="card" id="card-workspace">
+      <div class="card-head"><h2>${tr('ui.930')}</h2><button class="btn btn-sm" type="button" onclick="refreshWorkspaceCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.931')}</p>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" id="workspaceEnabled" onchange="saveWorkspaceSwitch(this.checked)"> ${tr('ui.932')}</label>
+        <label class="check"><input type="checkbox" id="hintsEnabled" onchange="saveHintsSwitch(this.checked)"> ${tr('ui.933')}</label>
+      </div>
+      <p class="hint" id="hintsDepNote">${tr('ui.934')}</p>
+      <div class="notice" id="hintsNotice" hidden>
+        <b>${tr('ui.913')}</b>
+        <p>${tr('ui.935')}</p>
+        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackHintsNotice()">${tr('ui.936')}</button></div>
+      </div>
+      <div class="hint" id="workspaceStatus">${tr('ui.202')}</div>
+      <div id="workspaceItems" class="hint"></div>
+      <div id="workspaceConflicts"></div>
+    </div>
     <div class="card" id="card-background-model">
       <div class="card-head"><h2>${tr('ui.911')}</h2><button class="btn btn-sm" type="button" onclick="refreshBackgroundModelCard()">${tr('ui.051')}</button></div>
       <p class="hint">${tr('ui.912')}</p>
@@ -2399,6 +2422,21 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       </div>
       <p class="hint" id="backgroundModelDshHint" hidden>${tr('ui.928')}</p>
       <div class="hint" id="backgroundModelStatus"></div>
+    </div>
+    <div class="card" id="card-process-model">
+      <div class="card-head"><h2>${tr('ui.948')}</h2><button class="btn btn-sm" type="button" onclick="refreshProcessModelCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.962')}</p>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" id="processModelEnabled" onchange="saveProcessModelSwitch(this.checked)"> ${tr('ui.950')}</label>
+        <button class="btn btn-primary btn-sm" type="button" id="processModelProbeBtn" onclick="runProcessModelProbeFromUi()">${tr('ui.957')}</button>
+      </div>
+      <div class="notice" id="processModelNotice" hidden>
+        <b>${tr('ui.913')}</b>
+        <p id="processModelNoticeText"></p>
+        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackProcessModelNotice()">${tr('ui.951')}</button></div>
+      </div>
+      <div class="hint" id="processModelStatus">${tr('ui.202')}</div>
+      <div class="hint" id="processModelProbeResult"></div>
     </div>
     <div class="card" id="card-habit-shadows">
       <div class="card-head"><h2>${tr('ui.906')}</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">${tr('ui.051')}</button></div>
@@ -3423,6 +3461,75 @@ async function ackBackgroundModelNotice() {
   await call('/api/settings/background-model', 'POST', { acknowledgeNotice: true });
   await refreshBackgroundModelCard();
 }
+/* ---- v2.1.1 FR-63: background process model switch + data-free probe ---- */
+function renderProcessModelCard(data) {
+  const pm = (data && data.processModel) || {};
+  const box = document.getElementById('processModelEnabled');
+  if (box) box.checked = pm.enabled === true;
+  const target = (pm.provider && pm.model) ? (pm.provider + '/' + pm.model) : T('ui.343');
+  const status = document.getElementById('processModelStatus');
+  if (status) {
+    status.textContent = T('ui.952', {
+      state: pm.enabled === true ? T('ui.953') : T('ui.954'),
+      notice: pm.noticeSeen === true ? T('ui.955') : T('ui.956'),
+      target: target,
+    }) + (pm.enabled === true && pm.skipped ? ' · ' + pm.skipped : '');
+  }
+}
+async function refreshProcessModelCard() {
+  try {
+    const data = await getJson('/api/settings').catch(function () { return null; });
+    if (data) renderProcessModelCard(data);
+  } catch (error) {
+    const status = document.getElementById('processModelStatus');
+    if (status) status.textContent = T('ui.963') + errorText(error);
+  }
+}
+async function saveProcessModelSwitch(checked) {
+  const res = await call('/api/settings/process-model', 'POST', { enabled: checked === true });
+  if (res && res.code === 'PROCESS_MODEL_NOTICE_REQUIRED') {
+    const notice = document.getElementById('processModelNotice');
+    const text = document.getElementById('processModelNoticeText');
+    if (text) text.textContent = T('ui.949', { target: (res.provider && res.model) ? (res.provider + '/' + res.model) : T('ui.343') });
+    if (notice) notice.hidden = false;
+    const box = document.getElementById('processModelEnabled');
+    if (box) box.checked = false;
+    return;
+  }
+  if (res && res.code === 'PROCESS_MODEL_MODEL_REQUIRED') {
+    flash(T('ui.961'), 'danger');
+    const box = document.getElementById('processModelEnabled');
+    if (box) box.checked = false;
+    return;
+  }
+  await refreshProcessModelCard();
+}
+async function ackProcessModelNotice() {
+  const res = await call('/api/settings/process-model', 'POST', { enabled: true, acknowledgeNotice: true });
+  if (res && res.ok !== false) {
+    const notice = document.getElementById('processModelNotice');
+    if (notice) notice.hidden = true;
+    await refreshProcessModelCard();
+  }
+}
+async function runProcessModelProbeFromUi() {
+  const out = document.getElementById('processModelProbeResult');
+  const res = await call('/api/processes/model-probe', 'POST', {});
+  if (out) {
+    if (!res || res.ran !== true) {
+      out.textContent = T('ui.958', { skipped: (res && res.skipped) || 'skipped' });
+    } else if (res.ok === false) {
+      out.textContent = T('ui.960', { outcome: res.outcome || 'error' });
+    } else {
+      out.textContent = T('ui.959', {
+        tokens: Number(res.tokens) || 0,
+        ref: res.egressRef || '-',
+        runKey: res.runKey || '-',
+      });
+    }
+  }
+  await refreshProcessModelCard();
+}
 function processAuthFields(prefix) {
   const auth = value(prefix + 'Auth');
   const session = value(prefix + 'Session');
@@ -3667,6 +3774,95 @@ async function saveUsedWriteback(checked) {
   await call('/api/settings/processes', 'POST', { usedWriteback: checked === true });
   refreshProcessSettings();
 }
+/* ---- v2.1 FR-62/FR-64: workspace read-only card + hints + conflict choices ---- */
+async function refreshWorkspaceCard() {
+  const statusEl = document.getElementById('workspaceStatus');
+  const itemsEl = document.getElementById('workspaceItems');
+  const conflictsEl = document.getElementById('workspaceConflicts');
+  try {
+    const data = await getJson('/api/workspace');
+    const enabled = data && data.enabled === true;
+    const items = (data && Array.isArray(data.items)) ? data.items : [];
+    if (statusEl) {
+      statusEl.textContent = T('ui.943', {
+        state: enabled ? T('ui.353') : T('ui.354'),
+        total: items.length,
+        conflicts: Number(data && data.conflictsOpen) || 0,
+      });
+    }
+    if (itemsEl) {
+      clearNode(itemsEl);
+      if (!enabled) itemsEl.appendChild(el('div', null, T('ui.947')));
+      else if (items.length === 0) itemsEl.appendChild(el('div', null, T('ui.937')));
+      else {
+        for (const item of items) {
+          if (item && item.kind === 'conflict') continue;
+          itemsEl.appendChild(el('div', null, (item.label || '') + (item.sourceBadge ? ' · ' + item.sourceBadge : '')));
+        }
+      }
+    }
+    if (conflictsEl) {
+      clearNode(conflictsEl);
+      if (enabled) {
+        for (const item of items) {
+          if (!item || item.kind !== 'conflict') continue;
+          const ticket = item.conflict && item.conflict.ticketHandle;
+          const box = el('div', 'conflict');
+          box.appendChild(el('div', null, T('ui.938') + ' · ' + (item.label || '')));
+          if (typeof ticket === 'string' && ticket.length > 0) {
+            const row = el('div', 'btn-row');
+            const choices = [
+              ['adopt_a', T('ui.939')], ['adopt_b', T('ui.940')], ['keep_both', T('ui.941')], ['reject_both', T('ui.942')],
+            ];
+            for (const pair of choices) {
+              const btn = el('button', 'btn btn-sm', pair[1]);
+              btn.setAttribute('type', 'button');
+              btn.addEventListener('click', function () { resolveWorkspaceConflict(ticket, pair[0]); });
+              row.appendChild(btn);
+            }
+            box.appendChild(row);
+          }
+          conflictsEl.appendChild(box);
+        }
+      }
+    }
+  } catch (error) {
+    if (statusEl) statusEl.textContent = T('ui.946') + errorText(error);
+    if (itemsEl) clearNode(itemsEl);
+    if (conflictsEl) clearNode(conflictsEl);
+  }
+}
+async function saveWorkspaceSwitch(checked) {
+  await call('/api/settings/workspace', 'POST', { enabled: checked === true });
+  if (typeof refreshSettings === 'function') await refreshSettings();
+  await refreshWorkspaceCard();
+}
+async function saveHintsSwitch(checked) {
+  const res = await call('/api/settings/hints', 'POST', { enabled: checked === true });
+  if (res && res.code === 'HINTS_NOTICE_REQUIRED') {
+    const notice = document.getElementById('hintsNotice');
+    if (notice) notice.hidden = false;
+    const hintEl = document.getElementById('hintsEnabled');
+    if (hintEl) hintEl.checked = false;
+    return;
+  }
+  if (typeof refreshSettings === 'function') await refreshSettings();
+  await refreshWorkspaceCard();
+}
+async function ackHintsNotice() {
+  const res = await call('/api/settings/hints', 'POST', { enabled: true, acknowledgeNotice: true });
+  if (res && res.ok !== false) {
+    const notice = document.getElementById('hintsNotice');
+    if (notice) notice.hidden = true;
+    if (typeof refreshSettings === 'function') await refreshSettings();
+    await refreshWorkspaceCard();
+  }
+}
+async function resolveWorkspaceConflict(ticketHandle, choice) {
+  if (typeof ticketHandle !== 'string' || ticketHandle.length === 0) return;
+  await call('/api/decision/status', 'POST', { id: ticketHandle, status: 'resolved', choice: choice });
+  await refreshWorkspaceCard();
+}
 async function purgeInferencesFromUi() {
   const auth = processAuthFields('p');
   if (!auth) { flash(T('ui.541'), 'danger'); return; }
@@ -3707,6 +3903,23 @@ async function refreshSettings() {
       renderContextCard(data);
       // FR-56: background process model card (three values + disclosure).
       renderBackgroundModelCard(data);
+      // v2.1.1: FR-63 process model switch + disclosure + data-free probe.
+      renderProcessModelCard(data);
+      // v2.1: workspace + hints switches (hints depends on workspace).
+      const wsView = data.workspace || {};
+      const hintsView = data.hints || {};
+      const wsEl = document.getElementById('workspaceEnabled');
+      if (wsEl) wsEl.checked = wsView.enabled === true;
+      const hintsEl = document.getElementById('hintsEnabled');
+      if (hintsEl) {
+        hintsEl.checked = hintsView.stored === true;
+        hintsEl.disabled = wsView.enabled !== true;
+      }
+      const depEl = document.getElementById('hintsDepNote');
+      if (depEl) depEl.hidden = wsView.enabled === true;
+      const hintsNotice = document.getElementById('hintsNotice');
+      if (hintsNotice) hintsNotice.hidden = hintsView.noticeSeen === true;
+      refreshWorkspaceCard();
     }
     const obs = await getJson('/api/observability').catch(function () { return null; });
     if (obs) {
@@ -5221,6 +5434,21 @@ async function loadDocProposals() {
         } catch { view.context = { ...(view.context ?? {}), noticeSeen: false } }
         return json(res, 200, { ok: true, ...view })
       }
+      if (req.method === 'GET' && url.pathname === '/api/workspace') {
+        // v2.1 (FR-62 §4.4): read-only finite workspace projection for the
+        // owner. No body text, no bare ids, no writes; switch off / not
+        // migrated → `{enabled:false, items:[], conflictsOpen:0}`.
+        const subjectId = readSubjectParam(url)
+        const turnId = nonEmptyString(url.searchParams.get('turnId')) ?? null
+        try {
+          const result = assembleWorkspace({
+            store, root: sleepStateRoot, subjectId, now: Date.now(), turnId, env: process.env,
+          })
+          return json(res, 200, { ok: true, ...result })
+        } catch {
+          return json(res, 200, { ok: true, enabled: false, items: [], conflictsOpen: 0 })
+        }
+      }
       if (req.method === 'GET' && url.pathname === '/api/guards') {
         const subjectId = readSubjectParam(url)
         return json(res, 200, {
@@ -5658,12 +5886,38 @@ async function loadDocProposals() {
       if (req.method === 'POST' && url.pathname === '/api/decision/status') {
         const payload = await body(req)
         const ctx = writeContext(req, payload, 'ui.decision.status')
-        const { id, status: decisionStatus, context } = payload
+        const { id, status: decisionStatus, context, choice } = payload
+        // v2.1 §4.3: process conflict tickets are resolved with a fixed
+        // four-value choice on the existing endpoint. No free text is stored
+        // and no new route/column/status enum is added.
+        const isProcessConflict = typeof id === 'string' && (() => {
+          try {
+            const row = findRow(store, 'open_decisions', id)
+            return row && row.subject_id === ctx.subjectId && row.provenance === CONFLICT_PROVENANCE
+          } catch { return false }
+        })()
+        if (isProcessConflict) {
+          if (!CONFLICT_CHOICES.includes(choice) || decisionStatus !== 'resolved') {
+            throw uiError(400, 'CONFLICT_CHOICE_INVALID', 'choice must be one of adopt_a/adopt_b/keep_both/reject_both and status must be resolved', {
+              allowed: [...CONFLICT_CHOICES],
+            })
+          }
+        }
         const result = await runWrite(ctx, {
           targetId: typeof id === 'string' ? id : null,
           snapshot: () => (typeof id === 'string' ? findRow(store, 'open_decisions', id) : null),
           mutate: () => {
             requireEntity(store, 'open_decisions', id, ctx.subjectId, 'open decision')
+            const row = findRow(store, 'open_decisions', id)
+            if (row && row.provenance === CONFLICT_PROVENANCE) {
+              const conflictContext = JSON.stringify({ choice, actor: 'owner' })
+              const changed = store.updateOpenDecision(id, { status: decisionStatus, context: conflictContext })
+              if (!changed) throw badRequest(`open decision ${id} was not updated`, { id })
+              try {
+                store.recordAudit(ctx.subjectId, 'process_conflict_resolved', { conflictHandle: id, choice })
+              } catch { /* audit is best effort */ }
+              return changed
+            }
             const changed = store.updateOpenDecision(id, { status: decisionStatus, context: context ?? null })
             if (!changed) throw badRequest(`open decision ${id} was not updated`, { id })
             return changed
@@ -6344,6 +6598,164 @@ async function loadDocProposals() {
         } catch { /* audit is best effort */ }
         const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         return json(res, 200, { ok: true, habits: view.habits })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/workspace') {
+        // v2.1 §4.4 (FR-62 kill switch): workspace.enabled only. Non-boolean
+        // → 400; audit `workspace_switch_changed {from,to}` only on change.
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        const ctx = writeContext(req, payload, 'ui.settings.workspace')
+        if (typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const before = resolveWorkspaceEnabled({ root: sleepStateRoot, env: process.env }).enabled
+        writeUiSettings(sleepStateRoot, { workspace: { enabled: payload.enabled } })
+        const after = resolveWorkspaceEnabled({ root: sleepStateRoot, env: process.env })
+        if (before !== after.enabled) {
+          try {
+            store.recordAudit(ctx.subjectId, 'workspace_switch_changed', { from: before, to: after.enabled })
+          } catch { /* audit is best effort */ }
+        }
+        return json(res, 200, { ok: true, workspace: { enabled: after.enabled, source: after.source } })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/hints') {
+        // v2.1 §4.4/§6.1 (FR-64): independent hint switch, default off, one
+        // one-time disclosure acknowledgement. Effective = hints ∧ workspace.
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        const ctx = writeContext(req, payload, 'ui.settings.hints')
+        if (typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const current = readUiSettings(sleepStateRoot)
+        const before = resolveHintsEnabled({ root: sleepStateRoot, env: process.env }).stored
+        const currentSeenAt = Number(current.hints?.noticeSeenAt) > 0 ? Number(current.hints.noticeSeenAt) : null
+        if (payload.enabled === true && currentSeenAt === null && payload.acknowledgeNotice !== true) {
+          return json(res, 409, {
+            ok: false, code: 'HINTS_NOTICE_REQUIRED', noticeRequired: true, noticeSeen: false,
+            error: 'hints notice has not been acknowledged',
+            hint: translate(locale, 'ui.935'),
+          })
+        }
+        let noticeSeenAt = currentSeenAt
+        if (payload.acknowledgeNotice === true) noticeSeenAt = Date.now()
+        writeUiSettings(sleepStateRoot, {
+          hints: { enabled: payload.enabled, ...(noticeSeenAt !== null ? { noticeSeenAt } : {}) },
+        })
+        try {
+          const issued = store.db.prepare(`SELECT 1 AS found FROM audit_log
+            WHERE subject_id = ? AND event = 'hints_notice_issued' LIMIT 1`).get(ctx.subjectId)
+          if (!issued && (payload.enabled === true || payload.acknowledgeNotice === true)) {
+            store.recordAudit(ctx.subjectId, 'hints_notice_issued', { version: 'hints-v1' })
+          }
+          if (before !== payload.enabled) {
+            store.recordAudit(ctx.subjectId, 'hints_switch_changed', { from: before, to: payload.enabled })
+          }
+        } catch { /* audit is best effort */ }
+        const view = resolveHintsEnabled({ root: sleepStateRoot, env: process.env })
+        return json(res, 200, {
+          ok: true,
+          hints: {
+            enabled: view.enabled,
+            stored: view.stored,
+            noticeSeenAt: view.noticeSeenAt,
+            noticeSeen: view.noticeSeen,
+            source: view.source,
+            corrupt: view.corrupt,
+          },
+        })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/process-model') {
+        // v2.1.1 §4.4/§5.1 (FR-63 B): separate switch + one-time disclosure
+        // bound to the current (provider, model) target. Effective gate =
+        // enabled ∧ resolveBackgroundModel() usable ∧ noticeFingerprint
+        // matches sha256(provider|model|'process_model')[:16]. 409 until the
+        // owner acknowledges the disclosure for this exact target.
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        const ctx = writeContext(req, payload, 'ui.settings.process-model')
+        if (typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const current = readUiSettings(sleepStateRoot)
+        const beforeRes = resolveBackgroundModel({ settings: current, env: process.env, config: backgroundMainConfig, root: sleepStateRoot })
+        const pair = processModelPair(beforeRes)
+        if (payload.enabled === true && !pair) {
+          return json(res, 409, {
+            ok: false, code: 'PROCESS_MODEL_MODEL_REQUIRED', noticeRequired: false, noticeSeen: false,
+            error: 'background model is off, invalid or unresolved; cannot enable the process model',
+          })
+        }
+        const fp = pair ? processModelFingerprint(pair.provider, pair.model) : null
+        const storedSeenAt = Number(current.processModel?.noticeSeenAt) > 0 ? Number(current.processModel.noticeSeenAt) : null
+        const storedFp = typeof current.processModel?.noticeFingerprint === 'string' ? current.processModel.noticeFingerprint : null
+        const alreadyDisclosed = storedSeenAt !== null && storedFp !== null && fp !== null && storedFp === fp
+        if (payload.enabled === true && !alreadyDisclosed && payload.acknowledgeNotice !== true) {
+          return json(res, 409, {
+            ok: false, code: 'PROCESS_MODEL_NOTICE_REQUIRED', noticeRequired: true, noticeSeen: false,
+            fingerprint: fp, provider: pair.provider, model: pair.model, target: `${pair.provider}/${pair.model}`,
+            error: 'process model notice has not been acknowledged for the current provider/model',
+          })
+        }
+        const before = current.processModel?.enabled === true
+        const seenAt = payload.acknowledgeNotice === true ? Date.now() : storedSeenAt
+        const nextFp = fp ?? storedFp
+        writeUiSettings(sleepStateRoot, {
+          processModel: {
+            enabled: payload.enabled,
+            ...(seenAt !== null ? { noticeSeenAt: seenAt } : {}),
+            ...(nextFp !== null ? { noticeFingerprint: nextFp } : {}),
+          },
+        })
+        try {
+          // One notice row per acknowledged target (a provider/model change
+          // re-arms the disclosure and audits a fresh issue).
+          if (payload.acknowledgeNotice === true && fp !== null && (storedSeenAt === null || storedFp !== fp)) {
+            store.recordAudit(ctx.subjectId, 'process_model_notice_issued', {
+              version: PROCESS_MODEL_NOTICE_VERSION, provider: pair.provider, model: pair.model, fingerprint: fp,
+            })
+          }
+          if (before !== payload.enabled) {
+            store.recordAudit(ctx.subjectId, 'process_model_switch_changed', { from: before, to: payload.enabled })
+          }
+        } catch { /* audit is best effort */ }
+        const after = processModelTarget({
+          root: sleepStateRoot, env: process.env, settings: readUiSettings(sleepStateRoot), config: backgroundMainConfig,
+        })
+        const noticeSeen = after.noticeSeen === true && after.expectedFingerprint !== null
+          && after.noticeFingerprint === after.expectedFingerprint
+        return json(res, 200, {
+          ok: true,
+          processModel: {
+            enabled: after.enabled,
+            noticeSeen,
+            noticeSeenAt: after.noticeSeenAt,
+            fingerprint: after.noticeFingerprint ?? fp,
+            provider: after.provider,
+            model: after.model,
+            resolved: after.provider && after.model ? { provider: after.provider, model: after.model } : null,
+            skipped: after.skipped,
+            source: after.source,
+          },
+        })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/processes/model-probe') {
+        // v2.1.1 §5.3 (FR-63 B): owner-explicit data-free probe. Fixed constant
+        // prompt, no user data, output discarded; gate chain + budget + one
+        // `background_model_call` audit row. Wrapped in the UI writer lease.
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        const subjectId = nonEmptyString(payload.subjectId) ?? DEFAULT_SUBJECT
+        const now = Number.isFinite(Number(payload.now)) ? Number(payload.now) : Date.now()
+        const result = await withUiLease('ui.processes.model-probe', async (lease) => runProcessModelProbe({
+          store, root: sleepStateRoot, env: process.env, subjectId,
+          settings: readUiSettings(sleepStateRoot),
+          config: backgroundMainConfig,
+          model,
+          // Always run the EgressGate: fall back to a fresh gate when the host
+          // did not inject one (the gate is pure and fail-closed by itself).
+          egressCoverage: egressCoverage ?? new EgressCoverageGate(),
+          budget: new ModelBudget({ root: sleepStateRoot ?? undefined, env: process.env }),
+          lease, now, runKey: nonEmptyString(payload.runKey) ?? null,
+        }))
+        return json(res, 200, { ok: result?.ok !== false, ...(result ?? {}) })
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/background-model') {
         // FR-56 §4.1: background process model selection (follow-main / dsh /
@@ -7035,8 +7447,19 @@ async function loadDocProposals() {
         const wantsProcesses = payload.processes
         const wantsHeartbeat = payload.heartbeat
         const wantsWriteback = payload.usedWriteback
-        if (typeof wantsProcesses !== 'boolean' && typeof wantsHeartbeat !== 'boolean' && typeof wantsWriteback !== 'boolean') {
-          throw badRequest('nothing to change: provide processes, heartbeat or usedWriteback as a boolean')
+        const rawPerProcess = payload.perProcess
+        if (rawPerProcess !== undefined && !isPlainObject(rawPerProcess)) throw badRequest('perProcess must be an object')
+        // perProcess: only the five known names with boolean values; unknown
+        // names are ignored and non-booleans dropped. Never writes `processes`.
+        const perPatch = {}
+        if (isPlainObject(rawPerProcess)) {
+          for (const name of PROCESS_NAMES) {
+            if (typeof rawPerProcess[name] === 'boolean') perPatch[name] = rawPerProcess[name]
+          }
+        }
+        if (typeof wantsProcesses !== 'boolean' && typeof wantsHeartbeat !== 'boolean'
+          && typeof wantsWriteback !== 'boolean' && Object.keys(perPatch).length === 0) {
+          throw badRequest('nothing to change: provide processes, heartbeat, usedWriteback or perProcess')
         }
         if (wantsWriteback === true && typeof payload.usedWriteback === 'boolean') {
           // The writeback switch is independent and off by default; it never
@@ -7062,15 +7485,40 @@ async function loadDocProposals() {
         if (typeof wantsHeartbeat === 'boolean') patch.heartbeat = wantsHeartbeat
         else if (wantsProcesses === true) patch.heartbeat = true
         if (typeof wantsWriteback === 'boolean') patch.usedWriteback = wantsWriteback
+        if (isPlainObject(rawPerProcess)) patch.perProcess = perPatch
+        const before = readProcessSwitches({ root: sleepStateRoot, env: process.env })
         const next = writeProcessSwitches(sleepStateRoot, patch, { actor: 'owner' })
         const resolved = readProcessSwitches({ root: sleepStateRoot, env: process.env })
+        // v2.1: process_switch_changed only when a value actually changed;
+        // perProcess writes one row per changed process. Boolean/name only.
+        try {
+          for (const field of ['processes', 'heartbeat', 'usedWriteback']) {
+            if (before[field] !== resolved[field]) {
+              store.recordAudit(ctx.subjectId, 'process_switch_changed', { field, from: before[field], to: resolved[field] })
+            }
+          }
+          for (const name of Object.keys(perPatch)) {
+            const from = Object.hasOwn(before.perProcess ?? {}, name) ? before.perProcess[name] : null
+            const to = Object.hasOwn(resolved.perProcess ?? {}, name) ? resolved.perProcess[name] : null
+            if (from !== to) {
+              store.recordAudit(ctx.subjectId, 'process_switch_changed', { field: 'perProcess', process: name, from, to })
+            }
+          }
+        } catch { /* audit is best effort */ }
         let status = null
         try { status = inferenceStatus({ store, root: sleepStateRoot, subjectId: ctx.subjectId, env: process.env }) } catch { status = null }
+        const habitEnabled = readHabitSwitch({ root: sleepStateRoot, env: process.env }).enabled
+        const enabled = Object.fromEntries(PROCESS_NAMES.map((name) => [
+          name,
+          processEnabled(name, resolved, name === 'habit' ? habitEnabled : undefined),
+        ]))
         return json(res, 200, {
           ok: true,
           processes: resolved.processes === true,
           heartbeat: resolved.heartbeat === true,
           usedWriteback: resolved.usedWriteback === true,
+          perProcess: resolved.perProcess ?? {},
+          enabled,
           noticeSeen: status ? status.notice.seen === true : true,
           noticeSeenAt: next.noticeSeenAt ?? noticeSeenAt,
           status,
@@ -7178,7 +7626,10 @@ async function loadDocProposals() {
       }
       if (req.method === 'GET' && url.pathname === '/api/extras') {
         return json(res, 200, {
-          decisions: store.listOpenDecisions('default'),
+          // v2.1 §4.3: process conflict tickets never appear in the DSH panel
+          // list (it only has a single "resolved" button; the owner resolves
+          // them with the four-way choice in the 3210 workspace card).
+          decisions: store.listOpenDecisions('default').filter((decision) => decision.provenance !== CONFLICT_PROVENANCE),
           sandbox: store.listSandboxItems('default'),
           habits: store.listHabitPatterns('default').map(habitRowSummary),
           prospective: store.listProspective('default'),

@@ -15,11 +15,17 @@ import { embeddingStatus, resolveEmbedConfig } from './embeddings.mjs'
 import { DEFAULT_SLEEP_POLICY, readSleepNoticeSeen, readSleepState, sanitizeSleepReceipt } from './sleep.mjs'
 import { estimateTokens, sanitizeContent } from './trust-gate.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
-import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches } from './process-runner.mjs'
+import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches, processEnabled } from './process-runner.mjs'
+import { PROCESSES, registryEntry } from './process-registry.mjs'
 import { readHabitSwitch } from './habit-switch.mjs'
 import { habitRowSummary } from './habit-strength.mjs'
 import { readHeartbeatState } from './heartbeat.mjs'
 import { LOCALES, resolveLocale } from './i18n.mjs'
+import {
+  normalizeWorkspaceSettings, normalizeHintsSettings, normalizeProcessModelSettings,
+  resolveWorkspaceEnabled, resolveHintsEnabled, resolveProcessModelGate,
+} from './life-switches.mjs'
+import { assembleWorkspace } from './process-workspace.mjs'
 import {
   resolveContextEnabled, resolveContextAutotagEnabled, resolveContextTraceEnabled,
 } from './context.mjs'
@@ -79,6 +85,11 @@ function normalizeSettings(raw) {
   // on invalid input; invalid values are preserved so GET /api/settings can
   // flag `invalid:true` instead of silently rewriting them).
   out.backgroundModel = normalizeBackgroundModelConfig(input.backgroundModel)
+  // v2.1: workspace / hints / processModel sections (single validator in
+  // life-switches.mjs; always present, empty object when unset).
+  out.workspace = normalizeWorkspaceSettings(input.workspace)
+  out.hints = normalizeHintsSettings(input.hints)
+  out.processModel = normalizeProcessModelSettings(input.processModel)
   // v1.0 batch 5 (FR-50): interface locale (zh default, en fallback). Only the
   // two supported locales are persisted; anything else falls back to default.
   if (typeof input.locale === 'string' && LOCALES.includes(input.locale.trim().toLowerCase())) {
@@ -105,6 +116,9 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     embed: { ...current.embed, ...(isPlain(patch.embed) ? patch.embed : {}) },
     context: { ...current.context, ...(isPlain(patch.context) ? patch.context : {}) },
     habits: { ...current.habits, ...(isPlain(patch.habits) ? patch.habits : {}) },
+    workspace: { ...current.workspace, ...(isPlain(patch.workspace) ? patch.workspace : {}) },
+    hints: { ...current.hints, ...(isPlain(patch.hints) ? patch.hints : {}) },
+    processModel: { ...current.processModel, ...(isPlain(patch.processModel) ? patch.processModel : {}) },
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined
@@ -384,24 +398,41 @@ function quietOrganizeSummary(sleep, settings, env) {
  * (rendered as "未知"); nothing here returns raw input/output text or ids.
  */
 function processSummary(store, root, subjectId, env) {
-  let switches = { processes: null, heartbeat: null, usedWriteback: null, sources: null, corrupt: false }
+  let switches = { processes: null, heartbeat: null, usedWriteback: null, perProcess: null, sources: null, corrupt: false }
   try {
     const resolved = readProcessSwitches({ root, env })
     switches = {
       processes: resolved.processes,
       heartbeat: resolved.heartbeat,
       usedWriteback: resolved.usedWriteback,
+      perProcess: resolved.perProcess ?? null,
       sources: resolved.sources,
       corrupt: resolved.corrupt === true,
     }
   } catch { /* unreadable switch file: keep null (未知) */ }
-  const items = PROCESS_NAMES.map((process) => ({
-    process,
-    lastRunAt: null,
-    lastStatus: null,
-    paused: null,
-    consecutiveFailures: null,
-  }))
+  let habitEnabled = null
+  try { habitEnabled = readHabitSwitch({ root, env }).enabled } catch { habitEnabled = null }
+  const items = PROCESS_NAMES.map((process) => {
+    const entry = registryEntry(process)
+    let enabled = null
+    try {
+      enabled = switches.processes === null
+        ? null
+        : processEnabled(process, {
+          processes: switches.processes,
+          perProcess: switches.perProcess ?? {},
+        }, process === 'habit' ? habitEnabled : undefined)
+    } catch { enabled = null }
+    return {
+      process,
+      processVersion: entry?.version ?? null,
+      enabled,
+      lastRunAt: null,
+      lastStatus: null,
+      paused: null,
+      consecutiveFailures: null,
+    }
+  })
   try {
     const rows = store.db.prepare('SELECT process, last_run_at, last_status, consecutive_failures, paused FROM process_state WHERE subject_id = ?').all(subjectId)
     const byProcess = new Map(rows.map((row) => [row.process, row]))
@@ -416,9 +447,15 @@ function processSummary(store, root, subjectId, env) {
   } catch { /* process_state not migrated yet: every item stays 未知 */ }
   return {
     enabled: switches.processes,
+    perProcess: switches.perProcess,
     sources: switches.sources,
     corrupt: switches.corrupt,
     items,
+    // Declared-only entries are visible by name/version and report that their
+    // gate is the pre-existing one (never the `processes` switch).
+    declared: PROCESSES.filter((entry) => entry.kind === 'declared').map((entry) => ({
+      process: entry.id, processVersion: entry.version, kind: 'declared', gate: 'existing', enabled: null,
+    })),
   }
 }
 
@@ -488,8 +525,8 @@ function habitSummary(store, subjectId, { root = null, env = process.env, now = 
   })
   let enabled = null
   try {
-    const processes = readProcessSwitches({ root, env }).processes
-    enabled = Boolean(processes) && readHabitSwitch({ root, env }).enabled
+    const switches = readProcessSwitches({ root, env })
+    enabled = processEnabled('habit', switches, readHabitSwitch({ root, env }).enabled)
   } catch { enabled = null }
   let lastRun = null
   let noiseSkipped = null
@@ -571,6 +608,12 @@ function backgroundModelSummary(store, root, subjectId, env, config, settings) {
       }
     }
   } catch { /* partial schema: leave nulls */ }
+  let processModelGate
+  try {
+    processModelGate = resolveProcessModelGate({ root, env, model: resolution })
+  } catch {
+    processModelGate = { enabled: false, noticeSeen: false, source: 'default', corrupt: false, skipped: 'skipped_disabled' }
+  }
   return {
     current: resolution.current,
     resolved: resolution.resolved ?? null,
@@ -578,6 +621,34 @@ function backgroundModelSummary(store, root, subjectId, env, config, settings) {
     source: resolution.source,
     lastSwitch,
     lastError,
+    // v2.1 NFR-33: the FR-63 switch shape (default off; v2.1.1 consumer).
+    processModel: {
+      enabled: processModelGate.enabled === true,
+      noticeSeen: processModelGate.noticeSeen === true,
+    },
+  }
+}
+
+/**
+ * v2.1 NFR-33: workspace read-model counts (never any item text). Uses the
+ * same assembly as GET /api/workspace so the two views cannot disagree.
+ */
+function workspaceSummary(store, root, subjectId, env, now) {
+  try {
+    const result = assembleWorkspace({ store, root, subjectId, now, env })
+    if (result.enabled !== true) {
+      return { enabled: false, total: null, byKind: null, conflictsOpen: null }
+    }
+    const byKind = {}
+    for (const item of result.items) byKind[item.kind] = (byKind[item.kind] ?? 0) + 1
+    return {
+      enabled: true,
+      total: result.items.length,
+      byKind,
+      conflictsOpen: Number(result.conflictsOpen) || 0,
+    }
+  } catch {
+    return { enabled: null, total: null, byKind: null, conflictsOpen: null }
   }
 }
 
@@ -771,6 +842,7 @@ export function computeObservability(store, {
     docs: docsSummary(store, subjectId),
     graph: graphSummary(store, root, subjectId, env, settings, now),
     context: contextSummary(store, root, subjectId, env, settings, now),
+    workspace: workspaceSummary(store, root, subjectId, env, now),
     goals: goalItems(store, subjectId, now),
     turnTail: { mode: resolveTurnTailMode({ settings, env }) },
     settings,
@@ -823,5 +895,39 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
     // selections are reported (`invalid:true`, effective mode `off`) instead
     // of being silently rewritten.
     backgroundModel: publicBackgroundModel(resolveBackgroundModel({ settings, env, config, root })),
+    // v2.1 §4.4: three new switches. Effective views, defaults all false.
+    workspace: (() => {
+      const view = resolveWorkspaceEnabled({ root, env })
+      return { enabled: view.enabled, source: view.source, corrupt: view.corrupt }
+    })(),
+    hints: (() => {
+      const view = resolveHintsEnabled({ root, env })
+      return {
+        enabled: view.enabled,
+        stored: view.stored,
+        noticeSeenAt: view.noticeSeenAt,
+        noticeSeen: view.noticeSeen,
+        source: view.source,
+        corrupt: view.corrupt,
+      }
+    })(),
+    processModel: (() => {
+      // v2.1.1 §4.4/§5.1: effective view for the FR-63 switch. The background
+      // model resolution is passed so the disclosure fingerprint can be
+      // compared with the current (provider, model) target.
+      const resolution = resolveBackgroundModel({ settings, env, config, root })
+      const view = resolveProcessModelGate({ root, env, settings, model: resolution })
+      return {
+        enabled: view.enabled,
+        noticeSeenAt: view.noticeSeenAt,
+        noticeSeen: view.noticeSeen,
+        fingerprint: view.noticeFingerprint,
+        provider: view.provider,
+        model: view.model,
+        skipped: view.skipped,
+        source: view.source,
+        corrupt: view.corrupt,
+      }
+    })(),
   }
 }

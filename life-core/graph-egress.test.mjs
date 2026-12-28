@@ -25,12 +25,26 @@ const BASELINE_SURFACES = [
 const unit = (text, extra = {}) => ({ id: 'u1', text, sensitivity: 'normal', ...extra })
 
 /* 1 ---------------------------------------------------------------------- */
-test('graph egress: SURFACES/COVERAGE_MATRIX are 13 — exactly one new surface (GRAPH_EXTRACTION), both gateRequired', () => {
+test('graph egress: SURFACES/COVERAGE_MATRIX are 14 — v2.1.1 adds PROCESS_MODEL (data-free probe), both gateRequired', () => {
   assert.equal(SURFACES.GRAPH_EXTRACTION, 'graph_extraction')
-  assert.equal(Object.keys(SURFACES).length, 13)
-  assert.equal(Object.keys(COVERAGE_MATRIX).length, 13)
+  assert.equal(Object.keys(SURFACES).length, 14)
+  assert.equal(Object.keys(COVERAGE_MATRIX).length, 14)
   const added = Object.keys(COVERAGE_MATRIX).filter((id) => !BASELINE_SURFACES.includes(id))
-  assert.deepEqual(added, ['graph_extraction'], '12 -> 13 adds only graph_extraction')
+  assert.deepEqual(added, ['graph_extraction', 'process_model'], '12 -> 14 adds graph_extraction and process_model')
+  const processModel = COVERAGE_MATRIX.process_model
+  assert.equal(processModel.id, 'process_model')
+  assert.equal(processModel.gateRequired, true)
+  assert.equal(processModel.modelCall, true)
+  assert.equal(processModel.destination, 'cloud_model')
+  assert.equal(processModel.purpose, 'process_model')
+  assert.equal(processModel.memoryPersistence, false)
+  assert.equal(processModel.storage, 'none')
+  assert.equal(processModel.thirdParty, 'deny_request')
+  assert.equal(processModel.noRecord, 'deny')
+  assert.equal(processModel.redactPii, 'always')
+  assert.equal(processModel.requiresAuthorization, false)
+  assert.equal(processModel.requiresExportApproval, false)
+  assert.equal(processModel.requiresInterception, false)
   const policy = COVERAGE_MATRIX.graph_extraction
   assert.equal(policy.id, 'graph_extraction')
   assert.equal(policy.gateRequired, true)
@@ -60,7 +74,7 @@ test('graph egress: a normal graph_extraction request is allowed, receipted unde
   assert.equal(gate.receipts.length, 1)
   const coverage = gate.coverage()
   assert.equal(coverage.allSurfacesListed, true)
-  assert.equal(coverage.surfaces.length, 13)
+  assert.equal(coverage.surfaces.length, 14)
   assert.ok(coverage.modelCallSurfaces.includes('graph_extraction'))
   assert.equal(coverage.nonModelSurfaces.includes('graph_extraction'), false)
   assert.equal(coverage.surfaces.find((s) => s.id === 'graph_extraction').gateRequired, true)

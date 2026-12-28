@@ -18,6 +18,7 @@ import {
   markProcessesNoticeSeen, processGate, runProcess, createProcessTick, sanitizeProcessReceipt,
   claimQueueRows,
 } from './process-runner.mjs'
+import { registryEntry, registryParamsHash } from './process-registry.mjs'
 
 const NOW = new Date(2026, 11, 25, 12, 0, 0).getTime()
 const DAY = localDayOf(NOW)
@@ -473,12 +474,12 @@ test('sanitizeProcessReceipt drops raw text keys and truncates long strings', ()
 test('zero model calls and no egress surface change', () => {
   assert.deepEqual(Object.keys(SURFACES), [
     'MAIN', 'DIARY', 'REFLECTION', 'ENCODING', 'SLEEP', 'EMBEDDING', 'WAKE', 'TELEMETRY', 'ERROR_STACK', 'LOGS', 'EXPORT', 'PROACTIVE',
-    'GRAPH_EXTRACTION',
+    'GRAPH_EXTRACTION', 'PROCESS_MODEL',
   ])
   assert.deepEqual(Object.keys(COVERAGE_MATRIX), [
     'main_conversation', 'background_diary', 'background_reflection', 'background_encoding', 'background_sleep',
     'background_embedding', 'wake', 'dsh_telemetry', 'error_stack', 'logs', 'export', 'proactive_message',
-    'graph_extraction',
+    'graph_extraction', 'process_model',
   ])
   const source = readFileSync(new URL('./process-runner.mjs', import.meta.url), 'utf8')
   assert.equal(/fetch\s*\(|node:https?|https?:\/\//.test(source), false, 'runner must not call the network')
@@ -654,4 +655,173 @@ test('timing: the serial tick stamps each run with its own start time', async (t
   assert.equal(new Set(rows.map((row) => row.started_at)).size, PROCESS_NAMES.length,
     'each process starts at its own clock read, not the tick start')
   assert.ok(rows.every((row) => row.finished_at >= row.started_at))
+})
+
+test('v2.1: perProcess only tightens — processes=false + perProcess[sentiment]=true is skipped_disabled with 0 runs/writes', (t) => {
+  const { dir, store } = setup(t, { enable: false })
+  markProcessesNoticeSeen(store, 'default', { root: dir, now: NOW })
+  writeProcessSwitches(dir, { processes: false, perProcess: { sentiment: true } }, { now: NOW })
+  const gate = processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW })
+  assert.equal(gate.allowed, false)
+  assert.equal(gate.skipped, 'skipped_disabled')
+  assert.equal(gate.reason, 'disabled')
+  seedQueue(store, 'sentiment', 1)
+  const before = counts(store)
+  const result = runProcess(params(dir, store, { bucket: 'pp-off' }))
+  assert.equal(result.skipped, 'skipped_disabled')
+  assert.equal(result.recorded, false)
+  assert.deepEqual(counts(store), before, '0 new run, 0 new writes')
+  assert.equal(readProcessSwitches({ root: dir, env: {} }).perProcess.sentiment, true)
+
+  // processes=true + perProcess.sentiment=false → that process is skipped,
+  // the others still run; removing the override restores it.
+  writeProcessSwitches(dir, { processes: true, perProcess: { sentiment: false } }, { now: NOW })
+  assert.equal(processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW }).skipped, 'skipped_disabled')
+  assert.equal(processGate({ store, root: dir, env: {}, process: 'relationship', now: NOW }).allowed, true)
+  assert.equal(processGate({ store, root: dir, env: {}, process: 'habit', now: NOW }).allowed, true)
+  writeProcessSwitches(dir, { perProcess: { sentiment: true } }, { now: NOW })
+  assert.equal(processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW }).allowed, true)
+  // Unknown keys / non-booleans are dropped by the switch writer.
+  const written = writeProcessSwitches(dir, { perProcess: { sentiment: false, unknown: false, habit: 'yes' } }, { now: NOW })
+  assert.deepEqual(written.perProcess, { sentiment: false })
+  // Sources: per-process entries report file vs default.
+  const resolved = readProcessSwitches({ root: dir, env: {} })
+  assert.equal(resolved.sources.perProcess.sentiment, 'file')
+  assert.equal(resolved.sources.perProcess.narrative, 'default')
+})
+
+test('v2.1: habit needs perProcess AND habits.enabled; daily caps come from the registry (habit 2, sentiment 24)', (t) => {
+  const { dir, store } = setup(t)
+  // perProcess.habit=true is not enough when the second-layer habit switch is off.
+  writeFileSync(join(dir, 'ui-settings.json'), JSON.stringify({ version: 1, habits: { enabled: false } }), { mode: 0o600 })
+  writeProcessSwitches(dir, { processes: true, perProcess: { habit: true } }, { now: NOW })
+  const habitGate = processGate({ store, root: dir, env: {}, process: 'habit', now: NOW })
+  assert.equal(habitGate.allowed, false)
+  assert.equal(habitGate.skipped, 'skipped_disabled')
+  assert.equal(habitGate.reason, 'habit_disabled')
+  // With habits.enabled true the gate allows and reports the registry cap 2.
+  writeFileSync(join(dir, 'ui-settings.json'), JSON.stringify({ version: 1, habits: { enabled: true } }), { mode: 0o600 })
+  const allowedHabit = processGate({ store, root: dir, env: {}, process: 'habit', now: NOW })
+  assert.equal(allowedHabit.allowed, true)
+  assert.equal(allowedHabit.cap, 2)
+  const allowedSentiment = processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW })
+  assert.equal(allowedSentiment.cap, 24)
+  const allowedNarrative = processGate({ store, root: dir, env: {}, process: 'narrative', now: NOW })
+  assert.equal(allowedNarrative.cap, 6, 'perDay null defers to PROCESS_LIMITS.perDay')
+
+  // Seed daily runs directly: 2 habit runs → rate limited; 24 sentiment runs → rate limited.
+  const insertRun = (id, processName, startedAt) => store.db.prepare(`INSERT INTO process_runs
+    (id, run_key, process, subject_id, trigger, epoch, status, started_at, attempts)
+    VALUES (?, ?, ?, 'default', 'timer', 1, 'succeeded', ?, 1)`).run(id, `seed:${id}`, processName, startedAt)
+  insertRun('h1', 'habit', NOW - 1000)
+  insertRun('h2', 'habit', NOW - 500)
+  const limitedHabit = processGate({ store, root: dir, env: {}, process: 'habit', now: NOW })
+  assert.equal(limitedHabit.skipped, 'skipped_rate_limit')
+  assert.equal(limitedHabit.cap, 2)
+  for (let i = 0; i < 24; i += 1) insertRun(`s${i}`, 'sentiment', NOW - 1000 + i)
+  const limitedSentiment = processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW })
+  assert.equal(limitedSentiment.skipped, 'skipped_rate_limit')
+  assert.equal(limitedSentiment.cap, 24)
+  // Explicit limits override the registry cap (test/caller escape hatch).
+  const override = processGate({ store, root: dir, env: {}, process: 'sentiment', now: NOW, limits: { perDay: 100 } })
+  assert.equal(override.allowed, true)
+})
+
+test('v2.1: receipts carry processVersion/processParamsHash; first-run audit once, version/params change audits, failed run does not', (t) => {
+  const { dir, store } = setup(t)
+  seedQueue(store, 'sentiment', 1)
+  const version = registryEntry('sentiment').version
+  const paramsHash = registryParamsHash(registryEntry('sentiment'))
+  const auditRows = () => store.db.prepare("SELECT * FROM audit_log WHERE event = 'process_version_first_run' ORDER BY created_at, rowid").all()
+
+  const first = runProcess(params(dir, store, { bucket: 'v1' }))
+  assert.equal(first.status, 'succeeded')
+  assert.equal(first.receipt.receipt.processVersion, version)
+  assert.equal(first.receipt.receipt.processParamsHash, paramsHash)
+  let rows = auditRows()
+  assert.equal(rows.length, 1)
+  let payload = JSON.parse(rows[0].payload_json)
+  assert.deepEqual(payload, {
+    process: 'sentiment', version, paramsHash, fromVersion: null, fromParamsHash: null,
+  })
+
+  // Same version/params second run → no new audit row.
+  seedQueue(store, 'sentiment', 1)
+  const second = runProcess(params(dir, store, { bucket: 'v2' }))
+  assert.equal(second.status, 'succeeded')
+  assert.equal(auditRows().length, 1, 'same version + same params does not re-audit')
+
+  // Version change: make the latest success receipt carry an older version.
+  const latest = store.db.prepare(`SELECT run_key, output_json FROM process_runs
+    WHERE process = 'sentiment' AND status = 'succeeded' ORDER BY started_at DESC, rowid DESC LIMIT 1`).get()
+  const oldReceipt = JSON.parse(latest.output_json)
+  store.db.prepare('UPDATE process_runs SET output_json = ? WHERE run_key = ?')
+    .run(JSON.stringify({ ...oldReceipt, processVersion: 'sentiment-v0' }), latest.run_key)
+  seedQueue(store, 'sentiment', 1)
+  const third = runProcess(params(dir, store, { bucket: 'v3' }))
+  assert.equal(third.status, 'succeeded')
+  rows = auditRows()
+  assert.equal(rows.length, 2)
+  payload = JSON.parse(rows[1].payload_json)
+  assert.equal(payload.fromVersion, 'sentiment-v0')
+  assert.equal(payload.version, version)
+  assert.equal(payload.fromParamsHash, paramsHash)
+
+  // Params change: same version, different params hash.
+  const latest2 = store.db.prepare(`SELECT run_key, output_json FROM process_runs
+    WHERE process = 'sentiment' AND status = 'succeeded' ORDER BY started_at DESC, rowid DESC LIMIT 1`).get()
+  const receipt2 = JSON.parse(latest2.output_json)
+  store.db.prepare('UPDATE process_runs SET output_json = ? WHERE run_key = ?')
+    .run(JSON.stringify({ ...receipt2, processParamsHash: 'oldhash000000000' }), latest2.run_key)
+  seedQueue(store, 'sentiment', 1)
+  const fourth = runProcess(params(dir, store, { bucket: 'v4' }))
+  assert.equal(fourth.status, 'succeeded')
+  rows = auditRows()
+  assert.equal(rows.length, 3)
+  payload = JSON.parse(rows[2].payload_json)
+  assert.equal(payload.fromVersion, version)
+  assert.equal(payload.fromParamsHash, 'oldhash000000000')
+
+  // Failed run writes no version audit; the retry that succeeds writes one (first success for that run).
+  const failedSetup = setup(t)
+  seedQueue(failedSetup.store, 'sentiment', 1)
+  const failing = handlerFor('sentiment', { plan: [], apply: [] }, { failPlan: true })
+  const failed = runProcess(params(failedSetup.dir, failedSetup.store, { bucket: 'fail', handler: failing }))
+  assert.equal(failed.status, 'failed')
+  assert.equal(failedSetup.store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE event = 'process_version_first_run'").get().n, 0)
+  const retry = runProcess(params(failedSetup.dir, failedSetup.store, { bucket: 'fail' }))
+  assert.equal(retry.status, 'succeeded')
+  assert.equal(failedSetup.store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE event = 'process_version_first_run'").get().n, 1)
+})
+
+test('v2.1: failure isolation — a throwing handler / missing handler / lease error never stops the next process', async (t) => {
+  const { dir, store } = setup(t)
+  const handlers = {
+    sentiment: handlerFor('sentiment', { plan: [], apply: [] }, { failPlan: true }),
+    relationship: handlerFor('relationship'),
+    metacognition: handlerFor('metacognition'),
+    // narrative intentionally missing → skipped_no_work/no_handler
+    habit: handlerFor('habit'),
+  }
+  const tick = createProcessTick({
+    store, root: dir, env: {}, clock: () => NOW, subjectId: 'default', handlers, log: () => {},
+    runLeased: async (label, fn) => {
+      if (label === 'capture.process.relationship') throw Object.assign(new Error('boom'), { code: 'TEST_TICK_FAIL' })
+      return { ok: true, value: fn(fakeLease()) }
+    },
+  })
+  const result = await tick({ trigger: 'timer' })
+  assert.equal(result.busy, false)
+  assert.deepEqual(result.results.map((item) => item.process), PROCESS_NAMES)
+  const byName = Object.fromEntries(result.results.map((item) => [item.process, item]))
+  assert.equal(byName.sentiment.status, 'failed')
+  assert.equal(byName.relationship.status, 'failed')
+  assert.equal(byName.relationship.error, 'TEST_TICK_FAIL')
+  assert.equal(byName.metacognition.recorded, true)
+  assert.equal(byName.narrative.skipped, 'skipped_no_work')
+  assert.equal(byName.narrative.reason, 'no_handler')
+  assert.equal(byName.habit.recorded, true, 'processes after the throwing ones still run')
+  // One failed process's state does not pause the others.
+  const paused = store.db.prepare("SELECT process FROM process_state WHERE paused = 1").all()
+  assert.deepEqual(paused.map((row) => row.process), [])
 })

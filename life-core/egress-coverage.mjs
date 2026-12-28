@@ -43,6 +43,10 @@ export const SURFACES = Object.freeze({
   PROACTIVE: 'proactive_message',
   // v1.0 batch 4 (FR-54 / NFR-27): the only new outbound surface.
   GRAPH_EXTRACTION: 'graph_extraction',
+  // v2.1.1 (FR-63, B minimal deliverable): background process model surface.
+  // The probe carries a fixed constant prompt (no user data); the switch is
+  // off by default and `modelCall` stays false on every registered process.
+  PROCESS_MODEL: 'process_model',
 })
 
 const S = SURFACES
@@ -284,6 +288,23 @@ export const COVERAGE_MATRIX = Object.freeze({
     requiresInterception: false,
     disclosure: '图谱抽取把最近经历/资料摘录发往云端模型，只产出待确认候选；默认关闭，需一次性披露、EgressGate 与每日≤2次预算。',
   }),
+  [S.PROCESS_MODEL]: Object.freeze({
+    id: S.PROCESS_MODEL,
+    label: '过程模型',
+    destination: 'cloud_model',
+    purpose: 'process_model',
+    modelCall: true,
+    gateRequired: true,
+    memoryPersistence: false,
+    storage: 'none',
+    thirdParty: 'deny_request',
+    noRecord: 'deny',
+    redactPii: 'always',
+    requiresAuthorization: false,
+    requiresExportApproval: false,
+    requiresInterception: false,
+    disclosure: '过程模型调用会把过程摘要发往云端模型；默认关闭，需一次性披露、EgressGate 与每日≤2次预算；输出只作候选。',
+  }),
 })
 
 export const SURFACE_ALIASES = Object.freeze({
@@ -338,6 +359,9 @@ export const SURFACE_ALIASES = Object.freeze({
   graph_extraction: S.GRAPH_EXTRACTION,
   graph_extract: S.GRAPH_EXTRACTION,
   '图谱抽取': S.GRAPH_EXTRACTION,
+  process_model: S.PROCESS_MODEL,
+  processModel: S.PROCESS_MODEL,
+  '过程模型': S.PROCESS_MODEL,
 })
 
 const TRUSTED_ORIGINS = new Set([

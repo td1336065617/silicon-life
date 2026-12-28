@@ -4,7 +4,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from './index.mjs'
@@ -25,7 +25,7 @@ const NOW = new Date(2026, 11, 25, 12, 0, 0).getTime()
 test('ui-settings: missing file -> defaults; write merges sections atomically with 0600', () => {
   const dir = mkdtempSync(join(tmpdir(), 'life-obs-'))
   try {
-    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {}, habits: {}, backgroundModel: {} })
+    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {}, habits: {}, backgroundModel: {}, workspace: {}, hints: {}, processModel: {} })
     const written = writeUiSettings(dir, { quietOrganize: { enabled: true, noticeSeenAt: 123 }, turnTail: { mode: 'transparent' } }, { now: 555 })
     assert.equal(written.quietOrganize.enabled, true)
     assert.equal(written.turnTail.mode, 'transparent')
@@ -72,11 +72,12 @@ test('computeObservability: shape, null for missing sources, goals <= 2 with tru
     addGoal('g3', '已经过期的目标', NOW - 1000)
     const obs = computeObservability(store, { root: dir, now: NOW, subjectId: 'default', env: {} })
     assert.equal(obs.ok, true)
-    for (const key of ['backup', 'budget', 'selfState', 'traces', 'lease', 'sleep', 'embed', 'quietOrganize', 'goals', 'turnTail', 'settings', 'model']) {
+    for (const key of ['backup', 'budget', 'selfState', 'traces', 'lease', 'sleep', 'embed', 'quietOrganize', 'goals', 'turnTail', 'settings', 'model', 'workspace']) {
       assert.ok(key in obs, `missing ${key}`)
     }
     // FR-56: background-model observability shape (default follow-main).
-    assert.deepEqual(Object.keys(obs.model).sort(), ['current', 'invalid', 'lastError', 'lastSwitch', 'resolved', 'source'])
+    assert.deepEqual(Object.keys(obs.model).sort(), ['current', 'invalid', 'lastError', 'lastSwitch', 'processModel', 'resolved', 'source'])
+    assert.deepEqual(obs.model.processModel, { enabled: false, noticeSeen: false })
     assert.equal(obs.model.current, 'follow-main')
     assert.equal(obs.model.invalid, false)
     assert.equal(obs.model.lastSwitch, null)
@@ -194,4 +195,80 @@ test('NFR-26: context observability {enabled,tagsCount,guardsCount,lastApplied,l
   store.db.exec('DROP TABLE context_tags')
   obs = computeObservability(store, { root: dir, now: NOW, subjectId: 'default', env: {} })
   assert.equal(obs.context.tagsCount, null)
+})
+
+test('v2.1 ui-settings: workspace/hints/processModel sections, whitelist drop, publicSettings effective views + sources', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-obs-v21-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  // Defaults: all three sections exist and are empty; every switch is off.
+  const defaults = readUiSettings(dir)
+  assert.deepEqual(defaults.workspace, {})
+  assert.deepEqual(defaults.hints, {})
+  assert.deepEqual(defaults.processModel, {})
+  let view = publicSettings(dir, { env: {} })
+  assert.deepEqual(view.workspace, { enabled: false, source: 'default', corrupt: false })
+  assert.equal(view.hints.enabled, false)
+  assert.equal(view.hints.stored, false)
+  assert.equal(view.hints.noticeSeen, false)
+  assert.equal(view.hints.noticeSeenAt, null)
+  assert.equal(view.hints.source, 'default')
+  assert.equal(view.processModel.enabled, false)
+  assert.equal(view.processModel.noticeSeen, false)
+  assert.equal(view.processModel.fingerprint, null)
+
+  // Writing workspace only touches its own section; other sections survive.
+  writeUiSettings(dir, { quietOrganize: { enabled: true }, workspace: { enabled: true } }, { now: 100 })
+  const afterWorkspace = readUiSettings(dir)
+  assert.equal(afterWorkspace.workspace.enabled, true)
+  assert.equal(afterWorkspace.quietOrganize.enabled, true)
+  assert.deepEqual(afterWorkspace.hints, {})
+  assert.deepEqual(afterWorkspace.processModel, {})
+  view = publicSettings(dir, { env: {} })
+  assert.deepEqual(view.workspace, { enabled: true, source: 'ui-settings', corrupt: false })
+
+  // Non-boolean enabled is dropped (not written through), fingerprint must be 16 hex.
+  writeUiSettings(dir, {
+    workspace: { enabled: 'yes' },
+    hints: { enabled: true, noticeSeenAt: 555 },
+    processModel: { enabled: true, noticeSeenAt: 777, noticeFingerprint: 'not-a-hex-fp' },
+  })
+  const whitelisted = readUiSettings(dir)
+  assert.deepEqual(whitelisted.workspace, {}, 'invalid enabled is dropped, not written through')
+  assert.deepEqual(whitelisted.hints, { enabled: true, noticeSeenAt: 555 })
+  assert.deepEqual(whitelisted.processModel, { enabled: true, noticeSeenAt: 777 })
+  assert.equal(whitelisted.processModel.noticeFingerprint, undefined, 'invalid fingerprint dropped')
+  view = publicSettings(dir, { env: {} })
+  assert.equal(view.workspace.enabled, false)
+  assert.equal(view.hints.enabled, false, 'hints effective = hints ∧ workspace')
+  assert.equal(view.hints.noticeSeen, true)
+  assert.equal(view.processModel.enabled, true)
+  assert.equal(view.processModel.noticeSeen, false, 'no valid fingerprint → notice not seen')
+  writeUiSettings(dir, { workspace: { enabled: true } })
+  view = publicSettings(dir, { env: {} })
+  assert.equal(view.hints.enabled, true, 'hints effective = hints ∧ workspace')
+  writeUiSettings(dir, { processModel: { enabled: true, noticeSeenAt: 777, noticeFingerprint: '0123456789abcdef' } })
+  view = publicSettings(dir, { env: {} })
+  assert.equal(view.processModel.fingerprint, '0123456789abcdef')
+  assert.equal(view.processModel.noticeSeen, true)
+
+  // env is used when the file does not set the switch; file wins over env.
+  const envDir = mkdtempSync(join(tmpdir(), 'life-obs-v21-env-'))
+  t.after(() => rmSync(envDir, { recursive: true, force: true }))
+  let envView = publicSettings(envDir, { env: { LIFE_WORKSPACE_ENABLED: '1' } })
+  assert.equal(envView.workspace.enabled, true)
+  assert.equal(envView.workspace.source, 'env')
+  envView = publicSettings(envDir, { env: { LIFE_WORKSPACE_ENABLED: '1', LIFE_HABIT_HINT_ENABLED: '1' } })
+  assert.equal(envView.hints.enabled, true, 'env hints + env workspace')
+  writeUiSettings(envDir, { workspace: { enabled: false } })
+  envView = publicSettings(envDir, { env: { LIFE_WORKSPACE_ENABLED: '1', LIFE_HABIT_HINT_ENABLED: '1' } })
+  assert.equal(envView.workspace.enabled, false, 'file wins over env')
+  assert.equal(envView.hints.enabled, false, 'hints need the workspace switch too')
+
+  // Corrupt settings file: fall back to env/default and flag corrupt, never throw.
+  writeFileSync(join(envDir, 'ui-settings.json'), '{not json', { mode: 0o600 })
+  envView = publicSettings(envDir, { env: { LIFE_HABIT_HINT_ENABLED: '1' } })
+  assert.equal(envView.workspace.corrupt, true)
+  assert.equal(envView.workspace.enabled, false)
+  assert.equal(envView.hints.enabled, false, 'corrupt → workspace off, so hints stay off')
+  assert.equal(envView.hints.corrupt, true)
 })

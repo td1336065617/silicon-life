@@ -29,6 +29,8 @@ const ALL_SURFACES = [
   'dsh_telemetry', 'error_stack', 'logs', 'export', 'proactive_message',
   // v1.0 batch 4 (FR-54 / NFR-27): the only new surface, 12 -> 13.
   'graph_extraction',
+  // v2.1.1 (FR-63 B): process_model, 13 -> 14 (data-free probe only).
+  'process_model',
 ]
 function extrasFor(surface) {
   if (surface === 'export') return { exportApproved: true, previewConfirmed: true }
@@ -652,7 +654,7 @@ test('factory, compatibility alias and decide() are wired', () => {
   const viaDecide = gate.decide({ surface: 'main_conversation', units: [unit('hello')] })
   assert.equal(viaDecide.allowed, true)
   assert.equal(gate.receipts.length, 1)
-  assert.equal(Object.keys(SURFACES).length, 13)
+  assert.equal(Object.keys(SURFACES).length, 14, 'v2.1.1: +process_model')
   assert.deepEqual(
     [...new Set(Object.values(SURFACES))].sort(),
     [...ALL_SURFACES].sort(),

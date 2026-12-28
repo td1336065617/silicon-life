@@ -1,5 +1,40 @@
 # 硅基生命 CHANGELOG
 
+## [2.1.0] - 2026-12-28
+
+> 审计：audit-v210（独立审计）· 可发布 → fix-v210（3 条 P2；lead 自测+变异检验，未再独立审计）· lead 复跑 1262/141
+
+### 新增
+- **FR-61 过程注册与统一调度**：新增 `life-core/process-registry.mjs`——**8 条注册表**（5 条可调度 `sentiment`/`relationship`/`metacognition`/`narrative`/`habit` + 3 条 `declared`（`encoding`/`consolidation`/`prospective`）只登记不重写，加载期校验）；`process-runner.mjs` 改从注册表读过程名/触发器/日额，**统一调度 + 单过程失败隔离**；开关公式 **`processes ∧ (perProcess[name] ?? true)`**（`perProcess` 只可收紧，`processes=false+perProcess=true` 仍关；`habit` 再 ∧ `habits.enabled`）；`habit` 预算引用 `HABIT_LIMITS.perDay=2` 单一事实源；回执写 `processVersion`/`processParamsHash`，版本/参数变更首跑写 **`process_version_first_run`** 审计（失败不写）。`life-switches.mjs` 统一 file>env>default（损坏不抛），`/api/settings` 增 `processes`/`perProcess`/`hints` 三节与 validator。
+- **FR-62 有限工作空间与冲突仲裁**：新增 `life-core/process-workspace.mjs` `assembleWorkspace` **读时装配**（maxItems 12 / 每类 4 / hint 1 / 摘要 120 / 证据 3 / 14 天 TTL，信封无正文无裸 id）；`GET /api/workspace`；`process-metacognition.mjs` 过程冲突票写既有 `open_decisions`（**`provenance='process:workspace'`**、确定性 id、**`INSERT OR IGNORE`**、resolved 后 **14 天抑制**、变化才审计）；`/api/decision/status` **四选一复核**（`CONFLICT_CHOICE_INVALID`/`resolved`/`context`/`process_conflict_resolved`），3210 工作空间卡；**guard 过滤冲突票**（bare + 各 `kind:` 前缀 handle 命中即整项剔除、票行保留、撤销后恢复）、`/api/extras` 过滤、面板只读卡；**不进召回/注入**。
+- **FR-64 习惯倾向提示（独立开关，默认关）**：新增 `life-core/habit-hint.mjs` **规则模板**（F1–F8；guard/读失败/删除/指令式/纠正 fail-closed；≤60 字；zh/en；无原文）；**每轮 ≤1 条**，**只进 workspace**（`habit-hint.mjs` 仅 `process-workspace` 调用），带**来源徽标**、`isInstructionLike` 过滤、guard 隐藏；**hints 开/关 golden 逐字节一致**（`habit-hint-golden.test.mjs`：召回/候选/分数/注入文本/trace/标签一致，0 模型调用）。
+- **FR-63 B 后台过程模型调用（最小可交付）**：`egress-coverage.mjs` **`SURFACES` 13→14**（仅 `process_model`，`COVERAGE_MATRIX` 同步）；披露门按 `(provider,model,'process_model')` **指纹**比对（换目标须重新确认）；`process_model` 预算 **2/日**；新 `process-model.mjs` **无数据固定探针**（`LIFE probe v1…`，不解析不落表）、`background_model_call` 审计白名单 10 字段（无 prompt/正文/密钥/输出）、`skipped_no_model`（0 预算 0 审计）、`skipped_model_config`/`skipped_notice`/`skipped_budget` 不写审计；`POST /api/settings/process-model`（未 ack 409 `PROCESS_MODEL_NOTICE_REQUIRED`、目标不可用 409 `PROCESS_MODEL_MODEL_REQUIRED`、审计仅变化）与 `POST /api/processes/model-probe`；3210 卡 + 面板只读卡；**63.2–63.4（真实过程调用/输出候选解析/周期路径）未验，留 v2.2**。
+- **测试**：`cd life-core && node --test` **1262/1262**、`cd dsh-life-bundle && node --test` **141/141**（默认发现口径）；根文件口径 `node --test *.test.mjs` 实跑 **1260/138**（默认发现另含 `life-core/test.mjs` 2 条与 `dsh-life-bundle/core/core.test.mjs` 3 条）。自 v2.0.0 的 1215/137 增 **+47/+4**：`process-registry` 5、`process-settings` 5、`habit-hint` 7、`process-workspace` 11、`process-model` 13、`habit-hint-golden` 1、`process-runner` +4、`observability` +1；bundle `process-workspace-boundary` 3、`client-process-model` 1。
+
+### 修复
+- **P2 reason 名统一 `disabled`（audit-v210）**：设计卷把 gate 关的返回 reason 统一为既有词 `disabled`（与 v1.0 `processes` 关一致；`perProcess[name]=false` 仍为 `process_disabled`），实现/测试未动。
+- **P2 冲突票过 guard（audit-v210）**：开票时 `options_json.evidenceHandles` 追加对象 handle（`relationship:{relId}`/`self_state:{versionId}`/`memory_entry:{entryId}`，仍只 hash 无裸 id）；装配时按 bare + 各 `kind:` 前缀算 `ev_` handle 与票面比对，任一命中整项剔除、票行保留、撤销后恢复，`conflictsOpen` 只计可见票。
+- **P2 hints golden（audit-v210）**：新增 `habit-hint-golden.test.mjs`，锁「提示开/关时召回与注入逐字节一致」且 hint 不进注入。
+
+### 变更
+- **`SURFACES` 13→14**（仅 `process_model` 外发面）；`COVERAGE_MATRIX` 与 `egress-coverage`/`graph-egress`/`process-privacy`/`background-model` 的 golden 全量同步。
+- **新开关默认关**：`hints`（倾向提示，独立开关）、`processModel`（后台过程模型调用）默认关，`perProcess` 默认全开但只可收紧；关时行为回 v2.0.0（hints 关→工作空间无 hint；processModel 关→0 调用 0 预算）。`processes` 仍默认 0（既有）。
+- schema 仍 **v6**（不加表/列，冲突票复用既有 `open_decisions`）；不新增被调度过程（8 条中 5 可调度 + 3 declared）、不重写既有 5 过程与既有 5 个后台调用；工作空间/提示不进召回/注入。
+- i18n 3210 `ui.930–963`、面板 `ui.342–348`（zh/en 对齐、`CLIENT_I18N_KEYS` 同步）。
+
+### 升级注意
+- 本版不升 schema、不改库、无迁移步骤；升级后所有新开关默认关，按需在 3210 设置页开启（读披露后 ack）。
+- `perProcess` 只可收紧：`processes=true` 时逐过程关；`processes=false` 时 `perProcess=true` 不会打开。
+- 后台过程模型先用 `POST /api/processes/model-probe` 显式触发一次无数据探针（扣 `process_model` 2/日预算；3210 独立进程无模型端口时 `skipped_no_model`、0 预算 0 审计）；披露指纹按 `(provider,model,'process_model')`，换 provider/model 或未 ack 返回 409。
+- `SURFACES` 13→14；按面清单断言的下游 golden 已同步。
+
+### 已知限制
+- **FR-63 真实调用 63.2–63.4 未验**（真实过程调用/输出候选解析/周期调用路径/输出指令扫描），留 v2.2；本版只有 B 最小可交付（surface+披露指纹+预算+无数据探针+审计）。
+- **FR-57–59 未开始**（跨设备三件，v2.2）；**FR-55 未采纳**（Q1）。
+- **TE-B/TE-C 未执行**（FR-52 仍部分）；**C9 待校准**（旧 2 条 `and` 噪声行清除路径已提供，真实库未动）。
+- 工作空间只在 3210 读时装配、不注入主路径；hints 为规则模板（无模型语义），只显示 cue/action 词元；FR-63 真实调用无输出解析/回写。
+- audit-v210 的 3 条 P2 由 fix-v210 修复（lead 自测+变异检验，未再独立审计）；无新表、无 schema 变更。
+
 ## [2.0.0] - 2026-12-28
 
 > 审计：audit-v200（独立审计·需先修）→ fix-v200 → verify-v200-fix（收窄复核）· 可发布（lead 复跑 1215/137）

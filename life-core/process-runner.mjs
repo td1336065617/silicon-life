@@ -20,6 +20,11 @@ import { join } from 'node:path'
 
 import { writePrivateJsonAtomic } from './budget.mjs'
 import { readHabitSwitch } from './habit-switch.mjs'
+import {
+  PROCESS_NAMES, PROCESS_TRIGGERS, SCHEDULABLE_PROCESS_NAMES, registryEntry, registryParamsHash,
+} from './process-registry.mjs'
+
+export { PROCESS_NAMES, PROCESS_TRIGGERS }
 
 /**
  * Monotonic milliseconds for duration measurement. It is never persisted as a
@@ -39,7 +44,6 @@ function readMonotonic(source) {
   return Number.isFinite(n) ? n : null
 }
 
-export const PROCESS_NAMES = Object.freeze(['sentiment', 'relationship', 'metacognition', 'narrative', 'habit'])
 export const PROCESS_RUN_VERSION = 'process-runner-v1'
 export const PROCESS_LIMITS = Object.freeze({
   maxInput: 40,
@@ -56,7 +60,6 @@ export const PROCESS_LIMITS = Object.freeze({
 export const PROCESS_SWITCH_FILE = 'processes-state.json'
 export const PROCESS_NOTICE_VERSION = 'processes-v1'
 export const PROCESS_NOTICE_EVENT = 'processes_notice_seen'
-export const PROCESS_TRIGGERS = Object.freeze(['timer', 'turn', 'owner', 'manual', 'startup'])
 
 /** Allowed `skipped` values (FR-29 返回形状). */
 export const PROCESS_SKIPPED_CODES = Object.freeze([
@@ -225,7 +228,24 @@ export function readProcessSwitches({ root = null, env = process.env } = {}) {
     : null
   sources.noticeSeenAt = noticeSeenAt !== null ? 'file' : 'none'
 
-  return { processes, heartbeat, usedWriteback, noticeSeenAt, sources, corrupt: file.corrupt === true }
+  // v2.1 (FR-61; D3): per-process switches live in the same file, default
+  // inherited (`?? true`). `perProcess` can only tighten — never open the
+  // master switch. Non-boolean/unknown entries are ignored.
+  const rawPer = isPlainObject(state.perProcess) ? state.perProcess : {}
+  const perProcess = {}
+  const perSources = {}
+  for (const name of PROCESS_NAMES) {
+    const value = rawPer[name]
+    if (typeof value === 'boolean') {
+      perProcess[name] = value
+      perSources[name] = file.corrupt ? 'default' : 'file'
+    } else {
+      perSources[name] = 'default'
+    }
+  }
+  sources.perProcess = perSources
+
+  return { processes, heartbeat, usedWriteback, noticeSeenAt, perProcess, sources, corrupt: file.corrupt === true }
 }
 
 /**
@@ -247,8 +267,32 @@ export function writeProcessSwitches(root, patch = {}, { now = Date.now(), actor
   else if (patch.processes === true) next.heartbeat = true
   if (typeof patch.usedWriteback === 'boolean') next.usedWriteback = patch.usedWriteback
   if (Number.isFinite(Number(patch.noticeSeenAt)) && Number(patch.noticeSeenAt) > 0) next.noticeSeenAt = Number(patch.noticeSeenAt)
+  if (isPlainObject(patch.perProcess)) {
+    // Only the five known process names with boolean values are merged; an
+    // unknown name or a non-boolean is dropped. Not passing perProcess never
+    // touches the stored map (so changing `processes` alone cannot write it).
+    const merged = isPlainObject(base.perProcess) ? { ...base.perProcess } : {}
+    for (const name of PROCESS_NAMES) {
+      if (typeof patch.perProcess[name] === 'boolean') merged[name] = patch.perProcess[name]
+    }
+    next.perProcess = Object.fromEntries(PROCESS_NAMES.filter((name) => typeof merged[name] === 'boolean').map((name) => [name, merged[name]]))
+  }
   writePrivateJsonAtomic(root, PROCESS_SWITCH_FILE, next)
   return next
+}
+
+/**
+ * Formula (design §3.3, fixed): enabled(name) = processes ∧ (perProcess[name] ?? true);
+ * habit additionally needs `habits.enabled` (window: processGate reads it fresh).
+ * `perProcess` only tightens — with `processes:false` nothing runs.
+ */
+export function processEnabled(name, switches, habitEnabled = null) {
+  if (!PROCESS_NAMES.includes(name)) return false
+  if (switches?.processes !== true) return false
+  const per = switches?.perProcess
+  if (isPlainObject(per) && per[name] === false) return false
+  if (name === 'habit' && habitEnabled === false) return false
+  return true
 }
 
 /** Read whether the processes notice was acknowledged (audit row is authoritative). */
@@ -379,6 +423,12 @@ export function processGate({ store, root = null, env = process.env, subjectId =
   const L = { ...PROCESS_LIMITS, ...(limits ?? {}) }
   const switches = readProcessSwitches({ root, env })
   if (!switches.processes) return { allowed: false, reason: 'disabled', skipped: 'skipped_disabled' }
+  // v2.1 formula: processes ∧ (perProcess[name] ?? true). perProcess can only
+  // tighten: `processes=false` above already returned, and `perProcess:true`
+  // can never re-open the master switch.
+  if (isPlainObject(switches.perProcess) && switches.perProcess[processName] === false) {
+    return { allowed: false, reason: 'process_disabled', skipped: 'skipped_disabled' }
+  }
   // FR-60 §3.2 (U1): the habit process follows the master `processes` switch
   // and then its own second-layer switch. Every other process is unchanged.
   if (processName === 'habit' && !readHabitSwitch({ root, env }).enabled) {
@@ -393,7 +443,16 @@ export function processGate({ store, root = null, env = process.env, subjectId =
   const queueSize = countPendingQueue(store, processName, subjectId)
   if (queueSize > Number(L.maxQueue)) return { allowed: false, reason: 'queue_budget', skipped: 'skipped_budget', queueSize }
   const runsToday = countRunsToday(store, processName, subjectId, now)
-  const cap = processName === 'sentiment' ? Number(L.sentimentPerDay) : Number(L.perDay)
+  // Daily cap single source of truth: registry.budget.perDay (null → the
+  // legacy PROCESS_LIMITS.perDay=6; habit = HABIT_LIMITS.perDay=2; sentiment
+  // = 24). An explicit `limits.perDay` / `limits.sentimentPerDay` still
+  // overrides for tests and callers.
+  const entry = registryEntry(processName)
+  let cap
+  if (limits && Object.hasOwn(limits, 'perDay')) cap = Number(limits.perDay)
+  else if (processName === 'sentiment' && limits && Object.hasOwn(limits, 'sentimentPerDay')) cap = Number(limits.sentimentPerDay)
+  else if (entry && entry.budget.perDay !== null && entry.budget.perDay !== undefined) cap = Number(entry.budget.perDay)
+  else cap = Number(L.perDay)
   if (runsToday >= cap) return { allowed: false, reason: 'daily_rate_limit', skipped: 'skipped_rate_limit', runsToday, cap }
   return { allowed: true, reason: 'ok', skipped: null, lifecycle, state, queueSize, runsToday, cap }
 }
@@ -607,8 +666,10 @@ export function runProcess({
   const runId = `process_run:${runKey}`
   const base = { process: processName, trigger, runKey, runId }
 
-  // Gate: switch → notice → active → paused → quota.
-  const gate = processGate({ store, root, env, subjectId, process: processName, now, limits: L })
+  // Gate: switch → notice → active → paused → quota. The raw `limits` object
+  // is passed so an explicit perDay override stays distinguishable from the
+  // merged defaults (the daily cap itself comes from the registry).
+  const gate = processGate({ store, root, env, subjectId, process: processName, now, limits })
   if (!gate.allowed) return gateSkipped(base, gate)
 
   // Lease fast check (the real fencing happens inside lease.commit).
@@ -751,8 +812,31 @@ export function runProcess({
         processName, subjectId, cursorJson: nextCursor, lastRunAt: now, lastStatus: 'succeeded',
         consecutiveFailures: 0, paused: 0, pausedReason: null, now,
       })
+      // FR-61.4: version / params hash in the receipt + one first-run audit
+      // row when the (process, subject) has no previous successful receipt
+      // carrying the same version AND params hash. Dedupe compares the
+      // previous success receipt; no new table, no new column.
+      const registry = registryEntry(processName)
+      const processVersion = registry?.version ?? null
+      const processParamsHash = registry ? registryParamsHash(registry) : null
+      let prevVersion = null
+      let prevParamsHash = null
+      try {
+        const prevRow = db.prepare(`SELECT output_json FROM process_runs
+          WHERE process = ? AND subject_id = ? AND status = 'succeeded' AND run_key <> ?
+          ORDER BY started_at DESC, rowid DESC LIMIT 1`).get(processName, subjectId, runKey)
+        const prevReceipt = parseJson(prevRow?.output_json, {})
+        if (typeof prevReceipt?.processVersion === 'string') prevVersion = prevReceipt.processVersion
+        if (typeof prevReceipt?.processParamsHash === 'string') prevParamsHash = prevReceipt.processParamsHash
+      } catch { prevVersion = null; prevParamsHash = null }
       let outputJsonText = '{}'
-      try { outputJsonText = JSON.stringify(sanitizeReceiptForStorage(plan.receipt ?? {})) } catch { outputJsonText = '{}' }
+      try {
+        outputJsonText = JSON.stringify(sanitizeReceiptForStorage({
+          ...(plan.receipt ?? {}),
+          processVersion,
+          processParamsHash,
+        }))
+      } catch { outputJsonText = '{}' }
       if (outputJsonText === undefined || outputJsonText === null || outputJsonText.length === 0) outputJsonText = '{}'
       const firstCreated = claimed.reduce((min, row) => Math.min(min, Number(row.created_at) || now), now)
       upsertRunRow(db, {
@@ -768,6 +852,14 @@ export function runProcess({
           runKey, process: processName, status: 'succeeded', inputCount, outputCount: ops.length, attempts: attemptNumber,
         })
       } catch { /* audit must not undo a committed receipt */ }
+      if (prevVersion === null || prevParamsHash === null || prevVersion !== processVersion || prevParamsHash !== processParamsHash) {
+        try {
+          store.recordAudit?.(subjectId, 'process_version_first_run', {
+            process: processName, version: processVersion, paramsHash: processParamsHash,
+            fromVersion: prevVersion, fromParamsHash: prevParamsHash,
+          })
+        } catch { /* audit must not undo a committed receipt */ }
+      }
       const row = selectRun(store, runKey)
       return {
         ...base, recorded: true, duplicate: false, skipped: null, status: 'succeeded',
@@ -831,7 +923,8 @@ export function createProcessTick({
   handlers = {}, runLeased, log = () => {}, limits = null,
 } = {}) {
   let busy = false
-  const L = { ...PROCESS_LIMITS, ...(limits ?? {}) }
+  const rawLimits = limits
+  const L = { ...PROCESS_LIMITS, ...(rawLimits ?? {}) }
   const handlerFor = (name) => {
     if (Array.isArray(handlers)) return handlers.find((item) => item?.name === name) ?? null
     return handlers?.[name] ?? (handlers?.name === name ? handlers : null)
@@ -848,19 +941,26 @@ export function createProcessTick({
         return { ran: false, busy: false, reason: 'unavailable', trigger, bucket: resolvedBucket, results: [] }
       }
       const results = []
-      for (const processName of PROCESS_NAMES) {
-        const handler = handlerFor(processName)
-        if (!handler) { results.push({ process: processName, recorded: false, skipped: 'skipped_no_work', reason: 'no_handler' }); continue }
+      for (const processName of SCHEDULABLE_PROCESS_NAMES) {
         let leased
         const perRunNow = () => (typeof clock === 'function' ? clock() : Number(clock))
         try {
+          const handler = handlerFor(processName)
+          if (!handler) { results.push({ process: processName, recorded: false, skipped: 'skipped_no_work', reason: 'no_handler' }); continue }
           leased = await runLeased(`capture.process.${processName}`, (lease) => runProcess({
             store, root, env, clock: perRunNow, subjectId, process: processName, trigger,
-            bucket: resolvedBucket, handler, lease, limits: L,
+            bucket: resolvedBucket, handler, lease, limits: rawLimits,
           }), { waitMs: Number(L.leaseWaitMs) })
         } catch (error) {
+          // Failure isolation: one process throwing never stops the others;
+          // the error is logged and a failed result is reported for this
+          // process, then the loop moves on to the next registry entry.
           log('process/tick-error', { process: processName, code: errorCode(error) })
-          leased = { ok: false, reason: 'error', code: errorCode(error) }
+          results.push({
+            process: processName, recorded: false, duplicate: false,
+            skipped: null, status: 'failed', error: errorCode(error),
+          })
+          continue
         }
         if (leased && leased.ok === false) {
           results.push({

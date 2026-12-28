@@ -329,10 +329,11 @@ test('FR-39 sensitive vocabulary scans clean and the egress surface count is unc
   // the network or the egress module.
   const source = readFileSync(fileURLToPath(new URL('./process-privacy.mjs', import.meta.url)), 'utf8')
   assert.equal(/\bfetch\s*\(|https?:\/\/|from '\.\/egress/.test(source), false)
-  // NFR-16: no new egress surface or coverage entry (v1.0 batch 4 adds exactly
-  // one: GRAPH_EXTRACTION / graph_extraction, so 12 -> 13).
-  assert.equal(Object.keys(SURFACES).length, 13)
-  assert.equal(Object.keys(COVERAGE_MATRIX).length, 13)
+  // NFR-16: no new egress surface or coverage entry from this module. The
+  // registry grew 12 -> 13 in v1.0 (graph_extraction) and 13 -> 14 in v2.1.1
+  // (process_model, FR-63 data-free probe); process-privacy itself adds none.
+  assert.equal(Object.keys(SURFACES).length, 14, 'v2.1.1: +process_model')
+  assert.equal(Object.keys(COVERAGE_MATRIX).length, 14, 'v2.1.1: +process_model')
 })
 
 test('FR-39 inferenceStatus reads switch file changes immediately (owner file > env > 0)', (t) => {

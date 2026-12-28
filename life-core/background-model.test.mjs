@@ -30,6 +30,7 @@ import {
   validateBackgroundModelSelection,
 } from './background-model.mjs'
 import { SURFACES } from './egress-coverage.mjs'
+import { PROCESSES } from './process-registry.mjs'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const UI_TOKEN = 'ui-background-model-test-token-2026'
@@ -419,22 +420,35 @@ test('FR-56: 3210 server without injected truth reports follow-main unresolved; 
   }
 })
 
-test('FR-56 v2.0.0 DoD ④ golden: no consumer reads backgroundModel; egress surfaces unchanged; 0 process_model consumption', () => {
+test('FR-56 v2.0.0 DoD ④ golden (v2.1.1: +process_model): no consumer reads backgroundModel; egress surfaces 14; only FR-63 allowlist consumes process_model', () => {
   // The selection is pre-configuration only: no runtime source may read it.
   const captureSource = readFileSync(join(HERE, '..', 'dsh-life-bundle', 'capture.js'), 'utf8')
   assert.equal(/backgroundModel|LIFE_BACKGROUND_MODEL/.test(captureSource), false, 'capture.js must not read backgroundModel')
   const coreSource = readFileSync(join(HERE, 'core.mjs'), 'utf8')
   assert.equal(/backgroundModel|LIFE_BACKGROUND_MODEL/.test(coreSource), false, 'core.mjs must not read backgroundModel')
-  // No source file consumes the process_model budget phase (tests only).
+  // v2.1.1: FR-63 ships the data-free probe consumer. Only the listed files
+  // may mention or consume `process_model`; every other runtime source must
+  // stay free of it (the probe is the single consumer, not a process).
+  const fr63Allowed = new Set([
+    'budget.mjs', 'egress-coverage.mjs', 'life-switches.mjs', 'process-model.mjs',
+    'process-registry.mjs', 'process-workspace.mjs', 'habit-hint.mjs',
+    'ui.mjs', 'observability.mjs',
+  ])
   const sources = readdirSync(HERE).filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
   for (const name of sources) {
-    if (name === 'budget.mjs') continue
+    if (fr63Allowed.has(name)) continue
     const text = readFileSync(join(HERE, name), 'utf8')
-    assert.equal(text.includes('process_model'), false, `${name} must not consume process_model in v2.0.0`)
+    assert.equal(text.includes('process_model'), false, `${name} must not consume process_model (only the FR-63 allowlist may)`)
   }
-  // Egress surfaces stay at 13; no new process_model surface in v2.0.0.
-  assert.equal(Object.keys(SURFACES).length, 13)
-  assert.equal(Object.keys(SURFACES).includes('process_model'), false)
+  // The only model port caller is the data-free probe; every registered
+  // process keeps modelCall:false (no process has a real model-call path).
+  assert.equal(PROCESSES.every((entry) => entry.modelCall === false), true, 'all processes stay modelCall:false in v2.1')
+  const probeSource = readFileSync(join(HERE, 'process-model.mjs'), 'utf8')
+  assert.equal(/\.complete\s*\(/.test(probeSource), true, 'the probe is the FR-63 model caller')
+  // Egress surfaces: v2.0.0 13 → v2.1.1 14 (+process_model).
+  assert.equal(Object.keys(SURFACES).length, 14)
+  assert.equal(Object.keys(SURFACES).includes('PROCESS_MODEL'), true)
+  assert.equal(Object.values(SURFACES).includes('process_model'), true)
   // Existing 5 background call sites keep their config main-chain construction.
   for (const needle of [
     'resolveModelBudgetLimits',

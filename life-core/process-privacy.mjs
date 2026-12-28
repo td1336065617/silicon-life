@@ -16,7 +16,9 @@
  */
 import { assertDeleteAuthorization } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
-import { PROCESS_NAMES, readProcessSwitches, readProcessesNoticeSeen } from './process-runner.mjs'
+import { PROCESS_NAMES, readProcessSwitches, readProcessesNoticeSeen, processEnabled } from './process-runner.mjs'
+import { PROCESSES, registryEntry } from './process-registry.mjs'
+import { readHabitSwitch } from './habit-switch.mjs'
 import {
   resolveEvidenceHandle,
   resolveRelationshipHandle,
@@ -498,17 +500,20 @@ export function latestPurgeAt(store, subjectId = 'default') {
  */
 export function inferenceStatus({ store, root = null, subjectId = 'default', env = process.env } = {}) {
   const db = dbOf(store)
-  let switches = { processes: null, heartbeat: null, usedWriteback: null, sources: null, corrupt: false }
+  let switches = { processes: null, heartbeat: null, usedWriteback: null, perProcess: null, sources: null, corrupt: false }
   try {
     const resolved = readProcessSwitches({ root, env })
     switches = {
       processes: resolved.processes,
       heartbeat: resolved.heartbeat,
       usedWriteback: resolved.usedWriteback,
+      perProcess: resolved.perProcess ?? null,
       sources: resolved.sources,
       corrupt: resolved.corrupt === true,
     }
   } catch { /* unreadable switch file: stays unknown (null) */ }
+  let habitEnabled = null
+  try { habitEnabled = readHabitSwitch({ root, env }).enabled } catch { habitEnabled = null }
   let notice = { seen: false, seenAt: null }
   try {
     const resolved = readProcessesNoticeSeen(store, subjectId, { root })
@@ -528,7 +533,12 @@ export function inferenceStatus({ store, root = null, subjectId = 'default', env
       WHERE subject_id = ? AND layer IN ('slow','mid','fast')`).get(subjectId)?.n ?? 0)
   } catch { counts.self_state_layers = null }
   const processes = PROCESS_NAMES.map((process) => ({
-    process, lastRunAt: null, lastStatus: null, paused: null, consecutiveFailures: null,
+    process,
+    processVersion: registryEntry(process)?.version ?? null,
+    enabled: switches.processes === null
+      ? null
+      : processEnabled(process, { processes: switches.processes, perProcess: switches.perProcess ?? {} }, process === 'habit' ? habitEnabled : undefined),
+    lastRunAt: null, lastStatus: null, paused: null, consecutiveFailures: null,
   }))
   try {
     const rows = db.prepare('SELECT process, last_run_at, last_status, consecutive_failures, paused FROM process_state WHERE subject_id = ?').all(subjectId)
@@ -548,6 +558,11 @@ export function inferenceStatus({ store, root = null, subjectId = 'default', env
     notice,
     counts,
     processes,
+    // v2.1: declared entries are visible by name/version and only report their
+    // pre-existing gate (they are never controlled by `processes`/`perProcess`).
+    declared: PROCESSES.filter((entry) => entry.kind === 'declared').map((entry) => ({
+      process: entry.id, processVersion: entry.version, kind: 'declared', gate: 'existing', enabled: null,
+    })),
     purgeAt: latestPurgeAt(store, subjectId),
   }
 }

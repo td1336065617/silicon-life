@@ -42,13 +42,20 @@ test('no recall / injection / authorization path reads habit_patterns', () => {
   // -privacy must never feed habits into inference or ranking).
   const topLevel = readdirSync(HERE).filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
   for (const file of topLevel.filter((name) => /^process-.*\.mjs$/.test(name))) {
-    if (file === 'process-runner.mjs' || file === 'process-privacy.mjs') continue
+    // v2.1: `process-registry.mjs` is declaration-only (input names + the
+    // habit per-day budget constant); it reads no table (asserted below).
+    if (file === 'process-runner.mjs' || file === 'process-privacy.mjs' || file === 'process-registry.mjs') continue
     const text = readFileSync(join(HERE, file), 'utf8')
     assert.equal(text.includes('habit_patterns'), false, `${file} must not read habit_patterns`)
     assert.equal(text.includes('habit-strength'), false, `${file} must not import the habit module`)
   }
   const runner = readFileSync(join(HERE, 'process-runner.mjs'), 'utf8')
   assert.equal(runner.includes('habit_patterns'), false, 'process-runner only registers the habit handler')
+  // The registry only DECLARES the habit input and imports the per-day budget
+  // constant; it must never query a table or import the store.
+  const registry = readFileSync(join(HERE, 'process-registry.mjs'), 'utf8')
+  assert.equal(/SELECT\s|db\.prepare|FROM\s+habit_patterns|from\s+['"]\.\/index\.mjs['"]/.test(registry), false,
+    'process-registry must stay pure data + validation')
 
   // Allowed readers (design §3.7 "允许读"): display / management / governance
   // only. Every top-level module that mentions habit_patterns must be listed
@@ -66,6 +73,10 @@ test('no recall / injection / authorization path reads habit_patterns', () => {
     ['cli.mjs', 'habits-noise CLI (dry-run read / apply delete)'],
     ['habit-noise.mjs', 'tombstone-first noise cleanup helper'],
     ['process-privacy.mjs', 'purge governance ONLY: process_purge tombstone ids + DELETE'],
+    // v2.1.0: FR-64 hint selector (called only by process-workspace; never by
+    // recall/injection) and the declaration-only process registry.
+    ['habit-hint.mjs', 'FR-64 hint selector: read-only, guard/trust-gate filtered, workspace-only'],
+    ['process-registry.mjs', 'declarative registry: habit input name + per-day budget constant only'],
   ])
   for (const file of topLevel) {
     const text = readFileSync(join(HERE, file), 'utf8')

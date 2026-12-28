@@ -19,6 +19,9 @@
  *   { name:'metacognition', ops, plan(input), apply({store, subjectId, op, now}) }
  */
 import { createHash } from 'node:crypto'
+import {
+  CONFLICT_QUESTIONS, METACOGNITION_PROCESS_VERSION, NARRATIVE_PROCESS_VERSION, RELATIONSHIP_PROCESS_VERSION,
+} from './process-registry.mjs'
 
 export const METACOG_LIMITS = Object.freeze({
   windowDays: 7,
@@ -35,6 +38,10 @@ export const METACOG_MID_MAX_CHARS = 40
 
 const DAY_MS = 86_400_000
 const COLLECT_LIMIT = 40
+const CONFLICT_SUPPRESS_DAYS = 14
+const CONFLICT_MAX_PER_RUN = 3
+const CONFLICT_PROVENANCE = 'process:workspace'
+const CONFLICT_DIMENSIONS = Object.freeze(['relationship_polarity', 'self_narrative_correction'])
 
 /* -------------------------------------------------------------------------- */
 /* Small helpers                                                               */
@@ -78,6 +85,24 @@ function parseCursor(cursor) {
   const c = cursor && typeof cursor === 'object' && !Array.isArray(cursor) ? cursor : {}
   const inputAt = Number(c.input_at)
   return { input_at: Number.isFinite(inputAt) && inputAt > 0 ? inputAt : 0 }
+}
+
+function sha256Hex(value) {
+  return createHash('sha256').update(String(value)).digest('hex')
+}
+
+/** Opaque claim handle: deterministic, never a raw row/entry id. */
+function claimHandleFor(subjectId, value) {
+  return `claim_${sha256Hex(`${subjectId}\u0000${value}`).slice(0, 16)}`
+}
+
+function evidenceHandleFor(subjectId, ref) {
+  return `ev_${sha256Hex(`${subjectId}\u0000${ref}`).slice(0, 12)}`
+}
+
+/** Deterministic conflict ticket base id (includes the subject). */
+export function conflictTicketBaseId({ subjectId = 'default', dimension, objectRef, claimsDigest }) {
+  return `wsconflict:${sha256Hex(`${subjectId}|${dimension}|${objectRef}|${claimsDigest}`).slice(0, 24)}`
 }
 
 /* -------------------------------------------------------------------------- */
@@ -310,6 +335,185 @@ function traceCount(db, now) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* FR-62 conflict tickets (v2.1): open_conflict op, dedupe inside the run tx   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Build `open_conflict` ops for the two v2.1 dimensions:
+ *   ① relationship evidence polarity conflict (relationships.review_needed=1)
+ *   ② self narrative vs correction (stale_claims + a narrative version ≤14d)
+ * Options carry handles only (hashed); the question is the fixed vocabulary.
+ * The insert/dedupe decision runs in `apply` inside the same run transaction.
+ */
+export function buildConflictOps({ store, subjectId = 'default', signals = {}, now = Date.now() } = {}) {
+  const db = store?.db
+  if (!db || typeof db.prepare !== 'function') return []
+  const ops = []
+  const expiresAt = Number(now) + CONFLICT_SUPPRESS_DAYS * DAY_MS
+
+  // ① relationship evidence polarity conflict.
+  try {
+    const relationships = db.prepare(`SELECT id, version, review_needed, updated_at FROM relationships
+      WHERE subject_id = ? AND review_needed = 1 ORDER BY updated_at DESC, id LIMIT ?`).all(subjectId, CONFLICT_MAX_PER_RUN)
+    for (const rel of relationships) {
+      if (ops.length >= CONFLICT_MAX_PER_RUN) break
+      let evidence = []
+      try {
+        evidence = db.prepare(`SELECT evidence_ref, polarity FROM relationship_evidence
+          WHERE relationship_id = ? AND subject_id = ? AND state = 'active' ORDER BY observed_at DESC, id LIMIT 50`).all(rel.id, subjectId)
+      } catch { evidence = [] }
+      const support = uniqueStrings(evidence.filter((row) => row.polarity === 'support').map((row) => row.evidence_ref))
+      const oppose = uniqueStrings(evidence.filter((row) => row.polarity !== 'support').map((row) => row.evidence_ref))
+      const refs = uniqueStrings([`relationship:${rel.id}`, ...evidence.map((row) => row.evidence_ref)])
+      const claimsDigest = sha256Hex(JSON.stringify({ version: Number(rel.version) || 1, support, oppose })).slice(0, 24)
+      const sides = [
+        {
+          side: 'a', process: 'relationship', version: RELATIONSHIP_PROCESS_VERSION,
+          claimHandle: claimHandleFor(subjectId, `support|${rel.id}|${support.join(',')}`),
+          // The relationship object itself is carried as an opaque handle so
+          // workspace guard filtering can hide the ticket when the owner
+          // guards the relationship (no raw id is stored).
+          evidenceHandles: [
+            evidenceHandleFor(subjectId, `relationship:${rel.id}`),
+            ...support.slice(0, 2).map((ref) => evidenceHandleFor(subjectId, ref)),
+          ],
+        },
+        {
+          side: 'b', process: 'relationship', version: RELATIONSHIP_PROCESS_VERSION,
+          claimHandle: claimHandleFor(subjectId, `oppose|${rel.id}|${oppose.join(',')}`),
+          evidenceHandles: oppose.slice(0, 3).map((ref) => evidenceHandleFor(subjectId, ref)),
+        },
+      ]
+      ops.push({
+        op: 'open_conflict',
+        dimension: 'relationship_polarity',
+        objectRef: rel.id,
+        claimsDigest,
+        question: CONFLICT_QUESTIONS.relationship_polarity,
+        options: sides,
+        expiresAt,
+        evidence_refs: refs.length > 0 ? refs : [`relationship:${rel.id}`],
+      })
+    }
+  } catch { /* a broken relationship table yields no ticket */ }
+
+  // ② self narrative vs a correction (stale claim + a narrative version ≤14d).
+  try {
+    const narrative = db.prepare(`SELECT id, version, layer, created_at FROM self_state_versions
+      WHERE subject_id = ? AND layer IN ('slow', 'mid') AND source = 'process:narrative' AND created_at >= ?
+      ORDER BY created_at DESC, version DESC LIMIT 1`).get(subjectId, Number(now) - CONFLICT_SUPPRESS_DAYS * DAY_MS)
+    if (narrative) {
+      for (const claim of Array.isArray(signals.stale_claims) ? signals.stale_claims : []) {
+        if (ops.length >= CONFLICT_MAX_PER_RUN) break
+        const entryId = String(claim?.entry_id ?? claim?.entryId ?? '')
+        if (entryId.length === 0) continue
+        const refs = uniqueStrings(Array.isArray(claim?.evidence_refs) && claim.evidence_refs.length > 0
+          ? claim.evidence_refs
+          : [`memory_entry:${entryId}`])
+        const claimsDigest = sha256Hex(JSON.stringify({
+          narrative: Number(narrative.version) || 0, layer: narrative.layer, reason: claim.reason ?? null, refs,
+        })).slice(0, 24)
+        const sides = [
+          {
+            side: 'a', process: 'narrative', version: NARRATIVE_PROCESS_VERSION,
+            claimHandle: claimHandleFor(subjectId, `narrative|${narrative.id}|${narrative.version}`),
+            // Opaque handle of the narrative version (guard target), see above.
+            evidenceHandles: [evidenceHandleFor(subjectId, `self_state:${narrative.id}`)],
+          },
+          {
+            side: 'b', process: 'metacognition', version: METACOGNITION_PROCESS_VERSION,
+            claimHandle: claimHandleFor(subjectId, `correction|${entryId}|${claim.reason ?? ''}`),
+            evidenceHandles: [
+              evidenceHandleFor(subjectId, `memory_entry:${entryId}`),
+              ...refs.slice(0, 2).map((ref) => evidenceHandleFor(subjectId, ref)),
+            ],
+          },
+        ]
+        ops.push({
+          op: 'open_conflict',
+          dimension: 'self_narrative_correction',
+          objectRef: entryId,
+          claimsDigest,
+          question: CONFLICT_QUESTIONS.self_narrative_correction,
+          options: sides,
+          expiresAt,
+          evidence_refs: refs,
+        })
+      }
+    }
+  } catch { /* a broken self-state table yields no ticket */ }
+
+  return ops
+}
+
+/**
+ * Apply one `open_conflict` op inside the run transaction.
+ * Dedupe rules (design §4.3):
+ *   - any same-prefix row still open/waiting/review_due → no insert, no audit
+ *   - latest same-prefix row resolved/expired within 14 days → suppress
+ *   - otherwise generation = same-prefix row count; INSERT OR IGNORE;
+ *     audit `process_conflict_opened` only when changes === 1
+ */
+export function applyOpenConflict({ store, subjectId = 'default', op, now = Date.now() } = {}) {
+  const db = store?.db
+  if (!db || typeof db.prepare !== 'function') throw Object.assign(new Error('store db required'), { code: 'METACOG_INVALID_OP' })
+  const dimension = String(op?.dimension ?? '')
+  if (!CONFLICT_DIMENSIONS.includes(dimension)) {
+    throw Object.assign(new Error(`unknown conflict dimension: ${dimension}`), { code: 'METACOG_INVALID_DIMENSION' })
+  }
+  const objectRef = String(op?.objectRef ?? '')
+  const claimsDigest = String(op?.claimsDigest ?? '')
+  if (!objectRef || !claimsDigest) {
+    throw Object.assign(new Error('open_conflict requires objectRef and claimsDigest'), { code: 'METACOG_INVALID_OP' })
+  }
+  const baseId = conflictTicketBaseId({ subjectId, dimension, objectRef, claimsDigest })
+  const rows = db.prepare(`SELECT id, status, updated_at FROM open_decisions
+    WHERE subject_id = ? AND (id = ? OR id LIKE ?) ORDER BY updated_at DESC, id DESC`)
+    .all(subjectId, baseId, `${baseId}:g%`)
+  for (const row of rows) {
+    if (['open', 'waiting', 'review_due'].includes(row.status)) return { inserted: false, reason: 'inflight', conflictHandle: baseId }
+  }
+  if (rows.length > 0) {
+    const latest = rows[0]
+    const latestAt = Number(latest.updated_at) || 0
+    if (['resolved', 'expired'].includes(latest.status) && latestAt > Number(now) - CONFLICT_SUPPRESS_DAYS * DAY_MS) {
+      return { inserted: false, reason: 'suppressed', conflictHandle: baseId }
+    }
+  }
+  const generation = rows.length
+  const id = generation === 0 ? baseId : `${baseId}:g${generation}`
+  const options = (Array.isArray(op?.options) ? op.options : [])
+    .filter((side) => side && typeof side === 'object' && typeof side.claimHandle === 'string')
+    .map((side) => ({
+      side: String(side.side ?? ''),
+      process: typeof side.process === 'string' ? side.process : null,
+      version: typeof side.version === 'string' ? side.version : null,
+      claimHandle: String(side.claimHandle),
+      evidenceHandles: Array.isArray(side.evidenceHandles)
+        ? side.evidenceHandles.filter((handle) => typeof handle === 'string').slice(0, 3)
+        : [],
+    }))
+  if (options.length < 2) {
+    throw Object.assign(new Error('open_conflict needs two sides'), { code: 'METACOG_INVALID_OP' })
+  }
+  const expiresAt = Number.isFinite(Number(op?.expiresAt)) && Number(op.expiresAt) > 0
+    ? Number(op.expiresAt)
+    : Number(now) + CONFLICT_SUPPRESS_DAYS * DAY_MS
+  const question = CONFLICT_QUESTIONS[dimension]
+  const changes = db.prepare(`INSERT OR IGNORE INTO open_decisions
+    (id, subject_id, question, status, context, created_at, updated_at, options_json, wait_condition_json,
+     condition_status, review_at, expected_outcome, action_ref, action_idempotency_key, result_ref, wake_id, provenance, expires_at)
+    VALUES (?, ?, ?, 'open', NULL, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, NULL, NULL, ?, ?)`)
+    .run(id, subjectId, question, now, now, JSON.stringify(options), JSON.stringify({ type: 'manual_review' }), CONFLICT_PROVENANCE, expiresAt).changes
+  if (Number(changes) === 1) {
+    try {
+      store.recordAudit?.(subjectId, 'process_conflict_opened', { dimension, conflictHandle: baseId })
+    } catch { /* audit is best effort; the ticket is the record */ }
+  }
+  return { inserted: Number(changes) === 1, id, conflictHandle: baseId }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Handler                                                                     */
 /* -------------------------------------------------------------------------- */
 
@@ -338,12 +542,13 @@ function writeMid(store, subjectId, text, evidence, previousText, now) {
 
 export const metacognitionHandler = {
   name: METACOG_PROCESS_NAME,
-  ops: Object.freeze(['write_self_state']),
+  ops: Object.freeze(['write_self_state', 'open_conflict']),
   plan({ store, subjectId = 'default', cursor = {}, now = Date.now(), limits = {} }) {
     const db = store.db
     const signals = computeMetacogSignals({ store, subjectId, now })
     const parsed = parseCursor(cursor)
     const inputAt = latestInputAt(db, subjectId, now)
+    const conflictOps = buildConflictOps({ store, subjectId, signals, now })
     const hasSignals = signals.injected > 0 || signals.corrected > 0
       || signals.stale_claims.length > 0 || signals.overclaim_flags.length > 0
       || signals.conflict_unresolved > 0
@@ -353,7 +558,10 @@ export const metacognitionHandler = {
     if (!hasSignals || inputAt <= parsed.input_at || inputAt <= 0) return { ops: [], skip: 'no_work' }
 
     // FR-34 / R18: mid is shared with FR-33, combined ≤ 3/day.
-    if (midWritesToday(db, subjectId, now) >= METACOG_MID_PER_DAY) return { ops: [], skip: 'rate_limit' }
+    const midCapped = midWritesToday(db, subjectId, now) >= METACOG_MID_PER_DAY
+    // The mid ceiling only blocks the mid phrase; open_conflict tickets still
+    // run when the ceiling is reached.
+    if (midCapped && conflictOps.length === 0) return { ops: [], skip: 'rate_limit' }
 
     const phrase = midExperiencePhrase(signals)
     const scanned = traceCount(db, now)
@@ -363,31 +571,41 @@ export const metacognitionHandler = {
 
     if (!phrase) {
       // Counts still land in the receipt; nothing is injected.
-      return { ops: [], cursorAfter, receipt: { ...receipt, mid_written: false }, inputCount }
+      return { ops: conflictOps, cursorAfter, receipt: { ...receipt, mid_written: false }, inputCount }
     }
     const previousText = previousMidText(db, subjectId)
     if (previousText === phrase) {
-      return { ops: [], cursorAfter, receipt: { ...receipt, mid_written: false, mid_duplicate: true }, inputCount }
+      return { ops: conflictOps, cursorAfter, receipt: { ...receipt, mid_written: false, mid_duplicate: true }, inputCount }
     }
     const evidence = midEvidence(db, subjectId, signals, now)
     if (evidence.length === 0) {
-      return { ops: [], cursorAfter, receipt: { ...receipt, mid_written: false, mid_evidence_missing: true }, inputCount }
+      return { ops: conflictOps, cursorAfter, receipt: { ...receipt, mid_written: false, mid_evidence_missing: true }, inputCount }
+    }
+    if (midCapped) {
+      return { ops: conflictOps, cursorAfter, receipt: { ...receipt, mid_written: false, mid_rate_limited: true }, inputCount }
     }
     return {
-      ops: [{
-        op: 'write_self_state',
-        layer: 'mid',
-        text: phrase,
-        source: METACOG_SOURCE,
-        evidence_refs: evidence,
-        previous_text: previousText,
-      }],
+      ops: [
+        {
+          op: 'write_self_state',
+          layer: 'mid',
+          text: phrase,
+          source: METACOG_SOURCE,
+          evidence_refs: evidence,
+          previous_text: previousText,
+        },
+        ...conflictOps,
+      ],
       cursorAfter,
       receipt: { ...receipt, mid_written: true },
       inputCount,
     }
   },
   apply({ store, subjectId = 'default', op, now = Date.now() }) {
+    if (op?.op === 'open_conflict') {
+      applyOpenConflict({ store, subjectId, op, now })
+      return
+    }
     if (op.op !== 'write_self_state') {
       throw Object.assign(new Error(`unknown metacognition op: ${op.op}`), { code: 'PROCESS_INVALID_OPS' })
     }

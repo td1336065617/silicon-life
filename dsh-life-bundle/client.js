@@ -457,6 +457,13 @@ window.__ModuleLoader__.load({
         'ui.339': '（主链解析为 {provider}/{model}）',
         'ui.340': '配置无效，已按「关」处理',
         'ui.341': '在本地 3210 设置页的「后台过程模型」卡修改；仅预配置，当前不改变既有后台调用。',
+        'ui.342': '后台过程模型（只读；本版仅无数据探针）',
+        'ui.343': '状态：{state} · 披露：{notice} · 目标：{target}',
+        'ui.344': '在本地 3210 设置页的「后台过程模型」卡切换与确认；本版只提供无数据探针（不含用户数据），真实过程调用尚未启用。',
+        'ui.345': '已开启',
+        'ui.346': '已关闭',
+        'ui.347': '已确认',
+        'ui.348': '未确认',
         'msg.nextStep': '\n下一步：',
         'correction.old': '原：',
         'correction.now': ' → 现：',
@@ -961,6 +968,13 @@ window.__ModuleLoader__.load({
         'ui.339': ' (main chain resolves to {provider}/{model})',
         'ui.340': 'Invalid configuration; treated as Off',
         'ui.341': 'Edit in the Background process model card on the local 3210 settings page; pre-configuration only, it does not change existing background calls today.',
+        'ui.342': 'Background process model (read-only; this version runs a data-free probe only)',
+        'ui.343': 'Status: {state} · disclosure: {notice} · target: {target}',
+        'ui.344': 'Toggle and acknowledge in the Background process model card on the local 3210 settings page; this version only provides a data-free probe (no user data), and real process calls are not enabled yet.',
+        'ui.345': 'On',
+        'ui.346': 'Off',
+        'ui.347': 'Acknowledged',
+        'ui.348': 'Not acknowledged',
         'msg.nextStep': '\nNext step: ',
         'correction.old': 'Was: ',
         'correction.now': ' → now: ',
@@ -2615,6 +2629,22 @@ window.__ModuleLoader__.load({
             h('div', { style: theme.hint }, line),
             h('div', { style: theme.cardHint }, tr('ui.341')));
         })(),
+        // v2.1.1 FR-63: process model switch + one-time disclosure state is
+        // display-only in this panel. The data-free probe stays owner-explicit
+        // on the local 3210 page; this panel never writes or calls.
+        (function () {
+          const pm = settingsView && settingsView.processModel ? settingsView.processModel : null;
+          if (!pm) return null;
+          const target = (pm.provider && pm.model) ? (pm.provider + '/' + pm.model) : tr('ui.015');
+          return h('div', { style: theme.card, 'data-dsh-part': 'life-process-model' },
+            h('div', { style: theme.cardTitle }, tr('ui.342')),
+            h('div', { style: theme.hint }, tr('ui.343', {
+              state: pm.enabled === true ? tr('ui.345') : tr('ui.346'),
+              notice: pm.noticeSeen === true ? tr('ui.347') : tr('ui.348'),
+              target: target,
+            })),
+            h('div', { style: theme.cardHint }, tr('ui.344')));
+        })(),
         extras === null
           ? h('div', { style: theme.hint }, loadingHint(tr('ui.237')))
           : h('div', null,
@@ -2626,11 +2656,11 @@ window.__ModuleLoader__.load({
               (extras.prospective || []).length === 0 ? h('div', { style: theme.empty }, tr('ui.239')) : null),
             h('div', { style: theme.card },
               h('div', { style: theme.cardTitle }, tr('ui.240')),
-              (extras.decisions || []).map((x) => h('div', { key: x.id, style: row },
+              (extras.decisions || []).filter((x) => x && x.provenance !== 'process:workspace').map((x) => h('div', { key: x.id, style: row },
                 h('div', { style: theme.meta }, badge(x.status || '', 'Muted'), h('span', null, new Date(x.created_at).toLocaleString())),
                 h('div', { style: theme.bodyText }, x.question),
                 h('button', { onClick: () => run('/api/decision/status', { id: x.id, status: 'resolved', context: 'resolved from panel' }), style: btn }, tr('ui.241')))),
-              (extras.decisions || []).length === 0 ? h('div', { style: theme.empty }, tr('ui.242')) : null),
+              (extras.decisions || []).filter((x) => x && x.provenance !== 'process:workspace').length === 0 ? h('div', { style: theme.empty }, tr('ui.242')) : null),
             h('div', { style: theme.card },
               h('div', { style: theme.cardTitle }, tr('ui.243')),
               h('div', { style: theme.cardHint }, tr('ui.244')),
