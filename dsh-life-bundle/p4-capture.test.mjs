@@ -476,6 +476,35 @@ test('D3: an approved <life-initiative> is injected once and marked used; unappr
   }
 })
 
+test('D4: a live affect marker injects one <life-tone> line (and only then)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-tone-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const seed = new LifeStore(dbPath)
+    try {
+      seed.addAffectMarker({
+        id: 'aff-tone', subjectId: 'default', kind: 'worry', intensity: 0.9,
+        causeSummary: 'x', evidenceRefs: [], createdAt: Date.now(), expiresAt: Date.now() + 3600_000,
+      })
+    } finally { seed.close() }
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-T', 1)
+      const block = messageTexts(first).find((text) => text.includes('<life-tone>')) ?? ''
+      assert.ok(block.includes('此刻我有点担心——先问清楚，再给结论。'), 'tone hint follows the live affect kind')
+      const logs = readLogLines(logPath)
+      assert.ok(logs.some((entry) => entry.kind === 'capture/tone' && entry.affectKind === 'worry'))
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('E: prospective reminder has no internal id or exact ISO timestamp', () => {
   const now = Date.UTC(2026, 11, 24, 12, 0, 0)
   assert.equal(relativeDueLabel(now - 1000, now), '（已到期）')

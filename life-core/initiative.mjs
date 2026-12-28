@@ -12,6 +12,7 @@
  *   initiatives(id, subject_id, kind, content, reason, source, source_ref, status, created_at, decided_at, used_at)
  */
 import { randomUUID } from 'node:crypto'
+import { liveAffect } from './affect-channel.mjs'
 
 export const INITIATIVE_LIMITS = Object.freeze({
   contentChars: 160,
@@ -21,6 +22,9 @@ export const INITIATIVE_LIMITS = Object.freeze({
   openDecisionAgeMs: 48 * 3600 * 1000,
   dedupeWindowMs: 30 * 24 * 3600 * 1000,
   autoWindowMs: 24 * 3600 * 1000,
+  // v2.6.0 情绪→开口窄通道：活情绪 ≥ 0.6 时，一天最多额外提一条「想说」的提案。
+  affectIntensity: 0.6,
+  affectWindowMs: 24 * 3600 * 1000,
 })
 
 export const INITIATIVE_KINDS = Object.freeze(['speak', 'ask', 'do'])
@@ -90,7 +94,7 @@ export function generateInitiatives(db, { subjectId = 'default', now = Date.now(
   const created = []
   let skipped = 0
   let budget = Math.max(0, INITIATIVE_LIMITS.maxAutoPer24h - autoCreatedToday(db, subjectId, now))
-  if (budget <= 0) return { created, skipped }
+  if (budget > 0) {
   try {
     const rows = db.prepare(`SELECT id, content, due_at, status FROM prospective_items
       WHERE subject_id = ? AND due_at IS NOT NULL AND due_at <= ? AND content IS NOT NULL
@@ -126,8 +130,30 @@ export function generateInitiatives(db, { subjectId = 'default', now = Date.now(
       }
     } catch { /* open_decisions missing on a bare test store */ }
   }
+  }
+  // v2.6.0 情绪→决策窄通道（只影响「要不要开口提一句」，仍需 owner 批准）：
+  // 明显还活着的情绪 ≥ affectIntensity 时，一天最多额外生成一条 source='affect' 的提案。
+  try {
+    const recent = Number(db.prepare(`SELECT COUNT(*) AS n FROM initiatives
+      WHERE subject_id = ? AND source = 'affect' AND created_at >= ?`).get(subjectId, now - INITIATIVE_LIMITS.affectWindowMs).n) || 0
+    if (recent === 0) {
+      const live = liveAffect({ db, subjectId, now })
+      if (live && live.intensity >= INITIATIVE_LIMITS.affectIntensity) {
+        const label = AFFECT_WORDS[live.kind] ?? '起伏'
+        const res = createInitiative(db, {
+          subjectId, kind: 'speak',
+          content: `此刻我心里有点${label}——想跟你说说，你有空吗？`,
+          reason: `活着的情绪（${label}）`, source: 'affect', sourceRef: `affect:${live.markerId}`, now,
+        })
+        if (res.ok && !res.duplicate) created.push(res.id); else skipped += 1
+      }
+    }
+  } catch { /* affect table missing or unreadable: stays silent */ }
+
   return { created, skipped }
 }
+
+const AFFECT_WORDS = Object.freeze({ warmth: '暖', frustration: '烦', worry: '惦记', relief: '释然', uncertain: '没底' })
 
 /** owner 审批：approve → approved；decline → declined（只允许对 proposed 操作）。 */
 export function decideInitiative(db, { id, subjectId = 'default', decision, now = Date.now() } = {}) {

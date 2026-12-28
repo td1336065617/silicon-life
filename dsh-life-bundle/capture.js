@@ -26,6 +26,7 @@ import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
+import { affectToneLine } from '../life-core/affect-channel.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -806,6 +807,7 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('<life-self-state>')) return false
   if (text.trimStart().startsWith('<life-identity>')) return false
   if (text.trimStart().startsWith('<life-initiative>')) return false
+  if (text.trimStart().startsWith('<life-tone>')) return false
   if (text.trimStart().startsWith('<goal_round>')) return false
   if (text.trimStart().startsWith('[V4.1-Flash State Anchor')) return false
   if (text.trimStart().startsWith('[Turn Delivery Gate]')) return false
@@ -2201,6 +2203,22 @@ export function apply(ctx, config = {}) {
         }
       } catch (error) {
         log('capture/initiative-error', { sessionId, turn, message: String(error).slice(0, 300) })
+      }
+
+      // 情绪→决策窄通道（v2.6.0）：有活的情绪标记时，注入一行「语气提示」。
+      // 它只提醒怎么说，不是事实、不是新指令；<life-tone> 不回写记忆。
+      try {
+        const tone = affectToneLine({ store, subjectId, now: Date.now() })
+        if (tone && tone.text) {
+          extra.push({
+            id: randomUUID(), role: 'user',
+            content: [{ type: 'text', text: `<life-tone>\n${tone.text}\n</life-tone>` }],
+            source: { kind: 'runtime-context', form: 'snapshot' },
+          })
+          log('capture/tone', { sessionId, turn, affectKind: tone.kind, intensity: Math.round(Number(tone.intensity) * 100) / 100 })
+        }
+      } catch (error) {
+        log('capture/tone-error', { sessionId, turn, message: String(error).slice(0, 300) })
       }
       // Sandbox reminder tick: reconcile reminders the core already surfaced,
       // then schedule due reminders as deterministic prospective items. The

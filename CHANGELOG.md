@@ -1,5 +1,19 @@
 # 硅基生命 CHANGELOG
 
+## [2.6.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1299/1299；bundle 148/148）
+
+### 新增
+- **情绪→决策窄通道**（设计《硅基生命-设计-v2.6.md》）：`life-core/affect-channel.mjs`（liveAffect / affectToneLine / TONE_LINES）。
+  - **tone**：有活的情绪标记（衰减后 ≥0.3、年龄 ≤24h）时，capture 注入一行 `<life-tone>`（≤60 字，按最强情绪 kind 的固定语气句）；一次性；该块加入 capture 过滤与 turn-capture NOISE_PREFIXES，不回写记忆；日志 `capture/tone`（affectKind/intensity）。
+  - **开口**：`generateInitiatives` 增加 source='affect' 来源——活情绪 ≥0.6 且 24h 内没有 affect 提案时，生成一条 kind='speak' 提案「此刻我心里有点{暖|烦|惦记|释然|没底}——想跟你说说，你有空吗？」（仍为 proposed，需 owner 批准后走 v2.5 注入链）。
+- 测试：`affect-channel.test.mjs`(2)、`p4-capture` D4（tone 注入+日志；反向验证：关注入即红）。
+
+### 变更
+- 设计修正：草案里的「情绪进 workspace 排序」经核对是空操作（observation 本就排第一且无全局数值分），改为 tone + 开口两通道，已写入《硅基生命-设计-v2.6.md》。
+- 不需要新开关：情绪标记由 processes 开关驱动，关掉即静默；不改 facts/召回/权重/身份/外发。
+
 ## [2.5.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1297/1297；bundle 147/147）
