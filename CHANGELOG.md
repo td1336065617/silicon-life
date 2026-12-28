@@ -1,5 +1,18 @@
 # 硅基生命 CHANGELOG
 
+## [2.12.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1313/1313；bundle 152/152）
+
+### 新增
+- **模型写身份候选**（设计《硅基生命-设计-v2.12.md》）：`dsh-life-bundle/sandbox-tools.js` 第 4 个 DSH 工具 `life_identity_propose`（name/selfName/tone/constitutionCore/mustKeep/mayChange/summary/rationale，全可选至少一项 → `createIdentityProposal`；genesis/权限/lifecycle 校验；软失败 `IDENTITY_DRAFT_EMPTY`/`IDENTITY_PROPOSAL_LIMIT`）。只写候选，不碰契约；描述与 render 都写明需 owner 在 3210 批准。
+- **3210「身份候选」卡**：照 `GET /api/identity-proposals` 列出候选（待批/已批准/已驳回 + summary/rationale/时间），待批行有 批准/驳回 → `POST /api/identity-proposal/decide`，批准后刷新身份卡；i18n `ui.1014`–`ui.1021`（zh+en），`CLIENT_I18N_KEYS` 加入 JS 用到的 1016–1021。
+- 测试：`dsh-life-bundle/identity-propose-tool.test.mjs`(3)（工具→proposal→approve→契约 v2；空 draft/上限/duplicate；HTTP 列表+decide+401）；反向验证：去掉 name 接线 → 红 → 恢复。
+
+### 变更
+- 无（schema 仍 v8；不改 capture/召回）。
+- **部署注记**：改了 sandbox-tools.js 的工具注册，需 DSH 重启后生效（由 lead 统一安排）。
+
 ## [2.11.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1313/1313；bundle 149/149）

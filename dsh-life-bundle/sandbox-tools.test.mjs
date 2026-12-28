@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
 import {
   TOOL_NAMES,
+  IDENTITY_PROPOSE_TOOL,
   apply,
   createSandboxTools,
   getSharedWriter,
@@ -36,28 +37,33 @@ async function run(tool, store, subjectId, args) {
   return toolFor(tool, store, subjectId).execute(args, { signal: new AbortController().signal })
 }
 
-test('registers life_note, life_todo and life_reminder on ctx.tools', () => {
+test('registers life_note, life_todo, life_reminder and life_identity_propose on ctx.tools', () => {
   const store = makeStore()
   const registered = []
   const definitions = apply(
     { tools: { register(tool) { registered.push(tool); return () => {} } } },
     { store, subjectId: 'subject-1' },
   )
-  assert.deepEqual(registered.map((tool) => tool.name), TOOL_NAMES)
-  assert.deepEqual(definitions.map((tool) => tool.name), TOOL_NAMES)
+  const allTools = [...TOOL_NAMES, IDENTITY_PROPOSE_TOOL]
+  assert.deepEqual(registered.map((tool) => tool.name), allTools)
+  assert.deepEqual(definitions.map((tool) => tool.name), allTools)
   for (const definition of definitions) {
     assert.equal(definition.host, 'independent')
     assert.equal(definition.parameters.type, 'object')
     assert.equal(definition.parameters.additionalProperties, false)
-    assert.deepEqual(definition.parameters.required, ['action'])
     assert.equal(definition.output.schema.type, 'object')
     assert.equal(typeof definition.output.render, 'function')
     assert.equal(typeof definition.execute, 'function')
     assert.match(definition.description, /local/)
+    if (definition.name === IDENTITY_PROPOSE_TOOL) {
+      assert.equal(Object.hasOwn(definition.parameters.properties, 'action'), false, 'identity tool has no action param')
+      continue
+    }
+    assert.deepEqual(definition.parameters.required, ['action'])
   }
   assert.deepEqual(
     registerSandboxTools({ tools: { register() {} } }, { store, subjectId: 'subject-1' }).map((tool) => tool.name),
-    TOOL_NAMES,
+    allTools,
   )
   assert.throws(
     () => registerSandboxTools({}, { store, subjectId: 'subject-1' }),
@@ -341,7 +347,7 @@ test('apply uses an ambient lifeStore service and a supplied writer without clos
     effect(fn) { disposers.push(fn()) },
   }
   const definitions = apply(ctx, { subjectId: 's1', writer })
-  assert.deepEqual(definitions.map((tool) => tool.name), TOOL_NAMES)
+  assert.deepEqual(definitions.map((tool) => tool.name), [...TOOL_NAMES, IDENTITY_PROPOSE_TOOL])
   const note = definitions.find((tool) => tool.name === 'life_note')
   const created = await note.execute({ action: 'create', content: 'shared' })
   assert.equal(created.ok, true)

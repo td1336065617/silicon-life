@@ -18,6 +18,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
+import { createIdentityProposal } from '../life-core/identity-proposal.mjs'
 import { SingleWriter } from '../life-core/single-writer.mjs'
 import {
   DUE_REMINDER_LIMITS,
@@ -39,6 +40,45 @@ export const TOOL_ACTIONS = Object.freeze({
   life_note: ['create', 'list', 'revoke'],
   life_todo: ['create', 'list', 'complete', 'reopen', 'revoke'],
   life_reminder: ['create', 'list', 'revoke'],
+})
+
+/** v2.12.0: the model can write a candidate identity draft for the owner to review. */
+export const IDENTITY_PROPOSE_TOOL = 'life_identity_propose'
+
+export const IDENTITY_PROPOSE_DESCRIPTION = 'Propose a candidate identity-contract change (name / selfName / tone / constitutionCore / mustKeep / mayChange) in this subject\'s local life db. This only records a proposal (status: proposed) for the owner to review; it does NOT change the active identity contract. The owner must approve it in the 3210 settings page before any version changes. Pass at least one field.'
+
+const IDENTITY_PROPOSE_PARAMETERS = Object.freeze({
+  type: 'object',
+  additionalProperties: false,
+  properties: {
+    name: { type: 'string', description: 'Proposed name (candidate only; at most 40 chars).' },
+    selfName: { type: 'string', description: 'Proposed self-reference / first-person form (candidate only).' },
+    tone: { type: 'string', description: 'Proposed tone / voice (candidate only).' },
+    constitutionCore: { type: 'array', items: { type: 'string' }, description: 'Proposed core values list.' },
+    mustKeep: { type: 'array', items: { type: 'string' }, description: 'Proposed must-keep list.' },
+    mayChange: { type: 'array', items: { type: 'string' }, description: 'Proposed changeable list.' },
+    summary: { type: 'string', description: 'Optional one-line human summary of the proposal (at most 200 chars).' },
+    rationale: { type: 'string', description: 'Optional why-this-now note (at most 200 chars).' },
+  },
+})
+
+const IDENTITY_PROPOSE_OUTPUT_SCHEMA = Object.freeze({
+  type: 'object',
+  properties: {
+    ok: { type: 'boolean' },
+    action: { type: 'string' },
+    subjectId: { type: 'string' },
+    epoch: { type: ['integer', 'null'] },
+    id: { type: 'string' },
+    summary: { type: 'string' },
+    duplicate: { type: 'boolean' },
+    error: {
+      type: 'object',
+      properties: { code: { type: 'string' }, message: { type: 'string' } },
+      required: ['code', 'message'],
+    },
+  },
+  required: ['ok', 'action', 'subjectId', 'epoch'],
 })
 
 export const SANDBOX_LIMITS = Object.freeze({
@@ -649,6 +689,77 @@ function makeExecute(tool, store, subjectId, writer) {
   }
 }
 
+function identityProposalErrorText(code) {
+  if (code === 'IDENTITY_DRAFT_EMPTY') return 'draft is empty: pass at least one of name / selfName / tone / constitutionCore / mustKeep / mayChange'
+  if (code === 'IDENTITY_PROPOSAL_LIMIT') return 'too many pending identity proposals; the owner must decide first'
+  return code || 'identity proposal failed'
+}
+
+function renderIdentityProposeValue(value) {
+  if (!value?.ok) {
+    const code = value?.error?.code ?? 'ERROR'
+    const message = value?.error?.message ?? 'unknown error'
+    return [{ type: 'text', text: `${IDENTITY_PROPOSE_TOOL} failed: ${code} - ${message}` }]
+  }
+  return [{
+    type: 'text',
+    text: `${IDENTITY_PROPOSE_TOOL} ${value.action}: ${value.id} [proposed${value.duplicate ? ', duplicate' : ''}] ${preview(String(value.summary ?? ''))} - needs owner approval`,
+  }]
+}
+
+/** v2.12.0: the fourth DSH tool — write a candidate identity draft (never the contract itself). */
+export function createIdentityProposeTool({ store, subjectId = 'default', writer = null } = {}) {
+  return {
+    name: IDENTITY_PROPOSE_TOOL,
+    host: 'independent',
+    description: IDENTITY_PROPOSE_DESCRIPTION,
+    parameters: IDENTITY_PROPOSE_PARAMETERS,
+    output: { schema: IDENTITY_PROPOSE_OUTPUT_SCHEMA, render: (_args, value) => renderIdentityProposeValue(value) },
+    execute: async (args, exec) => {
+      exec?.signal?.throwIfAborted?.()
+      const run = () => {
+        const epoch = safeEpoch(store, subjectId)
+        try {
+          readContext(store, subjectId, { requireActive: true, expectedEpoch: null })
+          const draft = {}
+          const voice = {}
+          if (typeof args?.name === 'string') voice.name = args.name
+          if (typeof args?.selfName === 'string') voice.selfName = args.selfName
+          if (typeof args?.tone === 'string') voice.tone = args.tone
+          if (Object.keys(voice).length > 0) draft.voiceAndName = voice
+          for (const key of ['constitutionCore', 'mustKeep', 'mayChange']) {
+            if (Array.isArray(args?.[key])) draft[key] = args[key]
+          }
+          const created = createIdentityProposal(store.db, {
+            subjectId, draft,
+            summary: typeof args?.summary === 'string' ? args.summary : null,
+            rationale: typeof args?.rationale === 'string' ? args.rationale : null,
+          })
+          if (!created.ok) {
+            return {
+              ok: false, action: 'propose', subjectId, epoch,
+              error: { code: created.code, message: identityProposalErrorText(created.code) },
+            }
+          }
+          return {
+            ok: true, action: 'propose', subjectId, epoch,
+            id: created.id, summary: created.summary, duplicate: created.duplicate === true,
+          }
+        } catch (error) {
+          if (error instanceof SandboxToolError) {
+            return {
+              ok: false, action: 'propose', subjectId, epoch: error.epoch ?? epoch,
+              error: { code: error.code, message: error.message },
+            }
+          }
+          throw error
+        }
+      }
+      return writer && typeof writer.submit === 'function' ? writer.submit(run) : run()
+    },
+  }
+}
+
 /**
  * Build the three DSH tool definitions without touching any global state.
  * `store` is a LifeStore instance or a compatible test double.
@@ -661,7 +772,7 @@ export function createSandboxTools({ store, subjectId = 'default', writer = null
   if (!store || typeof store.listSandboxItems !== 'function' || typeof store.addSandboxItem !== 'function') {
     throw new TypeError('createSandboxTools requires a LifeStore-compatible store')
   }
-  return TOOL_NAMES.map((tool) => ({
+  const definitions = TOOL_NAMES.map((tool) => ({
     name: tool,
     host: 'independent',
     description: DESCRIPTIONS[tool],
@@ -672,6 +783,8 @@ export function createSandboxTools({ store, subjectId = 'default', writer = null
     },
     execute: makeExecute(tool, store, subjectId, writer),
   }))
+  definitions.push(createIdentityProposeTool({ store, subjectId, writer }))
+  return definitions
 }
 
 /**
