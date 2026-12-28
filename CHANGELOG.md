@@ -1,5 +1,18 @@
 # 硅基生命 CHANGELOG
 
+## [2.15.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1321/1321；bundle 157/157）
+
+### 新增
+- **召回质量报告**（设计《硅基生命-设计-v2.15.md》）：`life-core/recall-quality-report.mjs`（`buildRecallQualityReport` / `renderRecallQualityMarkdown` / `lookupInjectedContent` / `RECALL_QUALITY_LIMITS`）+ 薄 CLI `life-core/scripts/recall-quality-report.mjs <life.db> [--days N] [--json] [--samples N] [--out file.md] [--subject id]`（readOnly 打开；不写库）。
+  - 指标：注入>0 占比、注入条数分布、reason、degraded、延迟 p50/p95、avgTokens、routes、impression tier、trust、重复注入 top（join episode/memory_entry 短内容+role）、correctedStillRecalled（复用 memory-reconcile 口径）、suppressed/rejections 原因 top、按天趋势；`--samples N` 抽检样本（cue + 注入条目内容 ≤160 字 + score/tier/trust）。
+- 测试：`recall-quality-report.test.mjs`(3)：指标断言（注入率 0.75 / 分布 / p50 150、p95 300 / e1 重复 3 次 / correctedStillRecalled 1 / 样本截断）/ 空库与坏 trace JSON 不抛 / CLI 只读 JSON 输出；反向验证：注入计数改坏 → 红 → 恢复。
+- live 只读样例：窗口内 95 条可解析 trace、77 条注入>0（81.1%）、注入 109 条（1.42/注入轮）、p50 56ms / p95 302ms、degraded 67。
+
+### 变更
+- 无（只读脚本，不改召回/存储；未改 ui、未改 capture）。
+
 ## [2.14.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1318/1318；bundle 157/157）
