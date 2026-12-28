@@ -1,5 +1,36 @@
 # 硅基生命 CHANGELOG
 
+## [2.0.0] - 2026-12-28
+
+> 审计：audit-v200（独立审计·需先修）→ fix-v200 → verify-v200-fix（收窄复核）· 可发布（lead 复跑 1215/137）
+
+### 新增
+- **FR-60 习惯引擎 v1（记录/影子，默认开）**：习惯从「影子」升为长期状态——`HABIT_OUTCOMES` 增 `failure`（`failureFactor=0.80`）、`paramsVersion='habit-v2'` + `paramsHash`；`result` 列改存 JSON sidecar（evidenceRefs≤24 / time_band / evidenceState / guardTouched），对外统一走 `habitRowSummary` 安全投影（`/api/extras`、`/api/habit-shadows`、`/api/habits` 不再外露裸 episode id）；证据传播 `detachHabitEvidence` 与 `deleteEpisode`/`setGuard` 同事务（删源→`insufficient`，guard→`guarded` 优先）；既有习惯不再依赖窗口 cue 阈值。两层开关 `habit-switch.mjs`（`ui-settings.habits.enabled` > env `LIFE_HABIT_ENABLED` > 默认 `true`，坏文件 fail-safe）；`observability.habits`、`settings.habits`、`GET /api/habits`、`POST /api/habits/correct`、`POST /api/habit/delete`（墓碑 + `habit_cleared{count}`）；3210 新习惯卡（开关/披露/列表/「这条不对」/「这次没发生」/两步清除），DSH 面板只读安全摘要（禁 `x.result` 拼接），i18n 3210 `ui.902–910` + 面板 `ui.333–336`。写闸审计：habit delete/correct 的 `diff` 为空，新审计记录不含 `evidenceRefs`/cue/action/episode id。
+- **FR-56 后台过程模型选择（轻量，仅配置层）**：`ui-settings.json.backgroundModel` 三值（`follow-main` 默认 / `dsh` 指定 provider·model / `off`）+ env `LIFE_BACKGROUND_MODEL`，优先级 ui-settings > env > 默认；新 `background-model.mjs`（provider≤64 无 `/`、model≤128；未知 mode 或 `dsh` 缺 provider·model → `BACKGROUND_MODEL_INVALID` 且 effective `off`，fail-closed 不回落）；`GET/POST /api/settings/background-model`（非法 400 + `background_model_invalid` 审计、不写配置）；切换写 `background_model_changed {from,to,provider,model,noticeSeen}`；`/api/observability.model {current,lastSwitch,lastError,resolved,invalid,source}`；`budget` 增 `process_model` 2/日（`maxProcessModelCallsPerDay:2` + env），第 3 次 `daily_phase_limit`；3210 设置卡 `ui.911–929`、面板只读卡 `ui.337–341`。**本版无消费者**（0 调用、0 消耗）。
+- **PR-1 判别度过滤与旧噪声清除路径（C9 前置）**：`habit-strength.mjs` 增 `maxCueShare/maxActionShare=0.25`（严格 `<`，N=scanned，action 背景=同 subject+session+turn 的 assistant 行）、`noiseSkipped` 计数、guard episode 排除；`habit-noise.mjs`（`findHabitNoise` 纯函数、`deleteHabitRowsWithTombstone` 墓碑先行+单事务+计数审计）；`cli.mjs habits-noise --dry-run|--apply`（dry-run readOnly 且 sha 不变；apply 需 `--ledger/--hwm` 存在、持租约、HWM 校验、tombstone first、重放不复活）。
+- **测试**：`cd life-core && node --test` **1215/1215**、`cd dsh-life-bundle && node --test` **137/137**（默认发现口径）；根文件口径 `node --test *.test.mjs` 为 **1213/134**（默认发现另含 `life-core/test.mjs` 2 条与 `dsh-life-bundle/core/core.test.mjs` 3 条）。自 v1.0.2 的 1173/134 增 **+42/+3**：`habit-discrimination` 7、`habit-switch` 2、`habit-noise` 6、`habit-engine` 7、`habit-redline` 4、`background-model` 11、`budget` +1、C9 停用词 3；bundle `client-habits` 1、`client-background-model` 1、`capture-context` +1。
+
+### 修复
+- **guarded 不再自动 success（audit-v200）**：`plan` 从既有行 `result` 建 `guardedHabitIds`，候选循环与既有习惯直配均跳过 guarded，`apply` 对已有 guarded 行直接返回（strength/计数/evidence 零变化），`collectFadeOps` 也跳过；3210 非 active 行隐藏「这条不对/这次没发生」只留「清除」，`/api/habits/correct` 服务端同样拒绝 guarded（400）。为什么：guarded（别提/隐私）是硬边界，不该被新一轮成功计数覆盖。
+- **follow-main 不再编造目标（audit-v200）**：`mainChain` 去掉硬编码兜底，仅当注入 config 同时含 provider+model，或 env `LIFE_PLUGIN_PROVIDER`/`LIFE_PLUGIN_MODEL`，或 `<root>/plugin-main.json` 才算 `resolved`，否则 `resolved:null` 并显示占位 `ui.929`；`capture.js` 启动后把生效主链写 `<root>/plugin-main.json`（0600 原子、best-effort）；`ui.mjs` 仅采信真实注入 `model`，状态行不再出现假 `qianwen/...`。为什么：配置页不能显示一个并未生效的模型。
+- **非字符串 mode fail-closed（audit-v200）**：`normalizeBackgroundModelConfig` 保留存在的非字符串 `mode`，`resolveBackgroundModel` 的 settings 分支按 `mode!==undefined` 进入校验；env 仅 `undefined` 视为缺失，`null`/number/bool/object/array/空串一律 `BACKGROUND_MODEL_INVALID`→`off`。
+- **护栏补强（audit-v200 建议）**：`habit-redline.test.mjs` 补全禁读清单并动态覆盖全部 `process-*.mjs`（`habit_patterns` 读者白名单含 `import-preview`/`cli`/`habit-noise` 等）；`habits-noise --apply` 的 ledger/HWM 存在性与一致性校验移入 `withWriterLease` 回调内（仍 fail-closed，持租约+缺 ledger 先报 `WRITER_LEASE_BUSY`、释放后报 `HABIT_LEDGER_MISSING`、零删除）。
+
+### 变更
+- 习惯引擎**默认开**（`habits.enabled` 默认 `true`；关时回到 v1.0.2 只记录行为），仍只记录不进召回/注入/授权；schema 仍 **v6**（不加表/列，无迁移）；`SURFACES` 仍 13（无新外发面）；现有 5 个后台调用（编码/巩固、日记、反思、安静整理、图谱抽取）**不重路由**，仍走插件 `config` 主链；3210 旧「影子习惯」卡换为新习惯卡（删字典 `ui.251/252/463`）。
+- PR-1 的旧 2 条 `and` 噪声行由 `habits-noise --apply`（墓碑先行）一次性清除，CLI 走写闸，不提供 3210 dry-run 入口。
+
+### 升级注意
+- 本版不升 schema、不改库、不新增外发面，无迁移步骤；`LIFE_HABIT_ENABLED=0` 可一键回到 v1.0.2 仅影子的行为。
+- 后台模型默认 `follow-main`、且本版无调用消费者；要指定模型可写 `ui-settings.json.backgroundModel`（或 env `LIFE_BACKGROUND_MODEL`），非法值会 fail-closed 为 `off` 并在设置页显示 `invalid`（不会回退 follow-main）。
+- 升级后 3210 设置页若显示「未解析」占位，说明 `<root>/plugin-main.json` 尚未生成（capture 重启后写入）或未注入 model——属预期，不误导为某一具体模型。
+
+### 已知限制
+- **FR-56 只有配置层**：本版无消费者——后台过程模型调用在 v2.1 的 FR-63 才验调用、`process_model` egress surface 与 trace；现有调用不重路由已由回归锁定。3210 独立进程的 follow-main `resolved` 取注入/桥文件，不读 DSH 内部；provider/model 为输入框（候选枚举留 FR-63）。
+- **FR-57–59 与 FR-61–64 未开始**（批次 v2.1/v2.2）：跨设备三件只做预备；过程注册/工作空间/冲突/倾向提示未实现。
+- **TE-B / TE-C 未执行**（FR-52 仍「部分」）；C9 仍待校准（旧 2 条 `and` 行清除路径已提供，真实库未动）；C9 复查中的同类噪声（`life→core`、`message→core`）由 PR-1 的判别度过滤处理，待 C9 复查确认。
+- 3210 无 `habits-noise` dry-run 预览入口（仅 CLI）；习惯 context 仅 `time_band`（未取 scene）；guarded 为「只可清」，`insufficient` 仍允许新独立证据累计回 active。
+
 ## [1.0.2] - 2026-12-28
 
 > 审计：audit-v102（独立复核）· 可发布（audit-v101 发现 → fix-v101 + te-a-tagged 两路修闭环合流；lead 复跑 life-core 1173/1173、dsh-life-bundle 134/134 全绿）

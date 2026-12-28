@@ -68,6 +68,20 @@ function seedCoffeeCohort(store, { base = NOW + 1000, prefix = 'e' } = {}) {
     seedEpisode(store, { id: `${prefix}-u${index + 1}`, content: user, role: 'user', createdAt: at, turnId })
     seedEpisode(store, { id: `${prefix}-a${index + 1}`, content: assistant, role: 'assistant', createdAt: at + 400, turnId })
   })
+  padWindow(store, { base: base + 10000, prefix: `${prefix}p` })
+}
+
+/**
+ * PR-1 (v2.0): 12 unique user+assistant filler turns so the window is 15 and
+ * the 3-episode cohort is 20% (< maxCueShare/maxActionShare = 25%).
+ */
+function padWindow(store, { base = NOW + 50000, count = 12, prefix = 'pad' } = {}) {
+  for (let index = 0; index < count; index += 1) {
+    const at = base + index * 1000
+    const turnId = `t-${prefix}-${index}`
+    seedEpisode(store, { id: `${prefix}-u${index}`, content: `zzq${prefix}${index}`, role: 'user', createdAt: at, turnId })
+    seedEpisode(store, { id: `${prefix}-a${index}`, content: `wwk${prefix}${index}`, role: 'assistant', createdAt: at + 400, turnId })
+  }
 }
 
 function habitRows(store) {
@@ -77,10 +91,11 @@ function habitRows(store) {
 test('FR-38 constants, habit id (sha256 subject|cue|action) and subject scoping', () => {
   assert.deepEqual({ ...HABIT_LIMITS }, {
     min: 0.05, max: 0.95, reinforceDelta: 0.10, weakenFactor: 0.70, fadeFactor: 0.80,
-    fadeAfterDays: 30, minCueEpisodes: 3, minActionCount: 2, maxPerSubject: 200,
+    fadeAfterDays: 30, failureFactor: 0.80, minCueEpisodes: 3, minActionCount: 2,
+    maxCueShare: 0.25, maxActionShare: 0.25, maxPerSubject: 200,
     updatesPerRun: 5, perDay: 2,
   })
-  assert.deepEqual([...HABIT_OUTCOMES], ['success', 'corrected', 'faded'])
+  assert.deepEqual([...HABIT_OUTCOMES], ['success', 'failure', 'corrected', 'faded'])
   assert.equal(HABIT_SOURCE, 'process:habit')
   const expected = `habit:${createHash('sha256').update('default|咖啡|散步').digest('hex')}`
   assert.equal(habitId('default', '咖啡', '散步'), expected)
@@ -147,7 +162,7 @@ test('FR-38 extraction thresholds: cue >= 3 user episodes, action >= 2 assistant
   const { store } = setup(t)
   seedCoffeeCohort(store)
   const extracted = extractHabitCandidates({ store, subjectId: 'default', cursor: {}, limit: 40 })
-  assert.equal(extracted.scanned, 3)
+  assert.equal(extracted.scanned, 15)
   assert.equal(extracted.candidates.length, 3, 'one independent observation per cue episode')
   const expectedId = habitId('default', '咖啡', '散步')
   for (const candidate of extracted.candidates) {
@@ -183,6 +198,68 @@ test('FR-38 extraction thresholds: cue >= 3 user episodes, action >= 2 assistant
   seedEpisode(otherTurn.store, { id: 'a1', role: 'assistant', content: '去散步吧', turnId: 'other', createdAt: NOW + 1400 })
   seedEpisode(otherTurn.store, { id: 'a2', role: 'assistant', content: '一起散步', turnId: 'other2', createdAt: NOW + 2400 })
   assert.equal(extractHabitCandidates({ store: otherTurn.store, subjectId: 'default', cursor: {}, limit: 40 }).candidates.length, 0)
+})
+
+// C9 (v0.9.x calibration): real data showed habit_patterns rows
+// cue="and" -> action="dsh"/"core". `tokenize()` lowercases ASCII words, so
+// English function words must be filtered before a token becomes a cue/action.
+test('FR-38 C9: English stopword "and" never becomes a habit cue (old code produced cue="and")', (t) => {
+  const { store } = setup(t)
+  const rows = [
+    ['we and you', 'core dsh and core'],
+    ['this and that', 'core dsh and dsh'],
+    ['they and them', 'core dsh and core'],
+  ]
+  rows.forEach(([user, assistant], index) => {
+    const turnId = `t-and-${index + 1}`
+    const at = NOW + 1000 + index * 1000
+    seedEpisode(store, { id: `and-u${index + 1}`, content: user, role: 'user', createdAt: at, turnId })
+    seedEpisode(store, { id: `and-a${index + 1}`, content: assistant, role: 'assistant', createdAt: at + 400, turnId })
+  })
+  padWindow(store, { base: NOW + 50000, prefix: 'andp' })
+  const extracted = extractHabitCandidates({ store, subjectId: 'default', cursor: {}, limit: 40 })
+  const stopwordHabits = extracted.candidates.filter(
+    (candidate) => candidate.cue === 'and' || candidate.action === 'and',
+  )
+  assert.deepEqual(stopwordHabits, [], '"and" must not become a cue or action')
+  assert.equal(extracted.candidates.length, 0, 'stopword-only user episodes must yield no candidate')
+})
+
+test('FR-38 C9: Chinese content cue still extracts after English stopword filtering', (t) => {
+  const { store } = setup(t)
+  seedCoffeeCohort(store)
+  const extracted = extractHabitCandidates({ store, subjectId: 'default', cursor: {}, limit: 40 })
+  assert.equal(extracted.candidates.length, 3)
+  for (const candidate of extracted.candidates) {
+    assert.equal(candidate.cue, '咖啡')
+    assert.equal(candidate.action, '散步')
+  }
+})
+
+test('FR-38 C9: English content word "coffee" still extracts (>=3 user episodes, action >=2)', (t) => {
+  const { store } = setup(t)
+  const rows = [
+    ['I drink coffee and tea', 'we go walk and run'],
+    ['coffee and cake', 'walk and talk'],
+    ['more coffee and water', 'we walk and rest'],
+  ]
+  rows.forEach(([user, assistant], index) => {
+    const turnId = `t-coffee-${index + 1}`
+    const at = NOW + 1000 + index * 1000
+    seedEpisode(store, { id: `coffee-u${index + 1}`, content: user, role: 'user', createdAt: at, turnId })
+    seedEpisode(store, { id: `coffee-a${index + 1}`, content: assistant, role: 'assistant', createdAt: at + 400, turnId })
+  })
+  padWindow(store, { base: NOW + 50000, prefix: 'coffeep' })
+  const extracted = extractHabitCandidates({ store, subjectId: 'default', cursor: {}, limit: 40 })
+  assert.equal(extracted.candidates.length, 3)
+  for (const candidate of extracted.candidates) {
+    assert.equal(candidate.cue, 'coffee')
+    assert.equal(candidate.action, 'walk')
+  }
+  assert.deepEqual(
+    extracted.candidates.filter((candidate) => candidate.cue === 'and' || candidate.action === 'and'),
+    [],
+  )
 })
 
 test('FR-38 handler: baseline, then a new habit starts at 0.5 and the 3-episode cohort reaches 0.8/success_count=3', (t) => {
@@ -234,7 +311,7 @@ test('FR-38 handler: a new independent episode reinforces +0.10 and one episode 
   assert.equal(habitRows(store)[0].success_count, 3)
 
   // Day 2: one more independent matching episode.
-  seedEpisode(store, { id: 'e-n4', content: '加班前来杯咖啡', role: 'user', createdAt: NOW + DAY + 1000, turnId: 't-n4' })
+  seedEpisode(store, { id: 'e-n4', content: '加班前喝咖啡', role: 'user', createdAt: NOW + DAY + 1000, turnId: 't-n4' })
   seedEpisode(store, { id: 'e-n4a', content: '饭后去散步', role: 'assistant', createdAt: NOW + DAY + 1400, turnId: 't-n4' })
   const fourth = runHabit({ dir, store, now: NOW + DAY + HOUR, bucket: 'b4' })
   assert.equal(fourth.receipt.receipt.updates, 1)
@@ -414,7 +491,7 @@ test('FR-38 ui: settings page has the read-only 影子习惯（仅记录） area
     const text = JSON.stringify(body)
     assert.ok(!text.includes(id), 'the hashed row id is never exposed')
     const page = await (await fetch(`${base}/`, { headers: { 'x-life-ui-token': token } })).text()
-    assert.ok(page.includes('影子习惯（仅记录）'), 'settings page labels the area as record-only')
+    assert.ok(page.includes('习惯（仅记录）'), 'settings page labels the area as record-only')
     assert.ok(page.includes('id="habitShadows"'))
   } finally {
     await new Promise((resolve) => server.close(() => resolve()))

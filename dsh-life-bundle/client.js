@@ -367,7 +367,6 @@ window.__ModuleLoader__.load({
         'ui.248': '新增注记',
         'ui.249': '还没有沙箱注记。可以点「新增注记」随手记一条。',
         'ui.250': '习惯影子',
-        'ui.251': '确认清除？',
         'ui.252': '清除',
         'ui.253': '还没有习惯影子。观察到的固定模式（触发 → 做法 → 结果）会出现在这里。',
         'ui.254': '审计',
@@ -449,6 +448,15 @@ window.__ModuleLoader__.load({
         'ui.330': '显示方式',
         'ui.331': '显示方式：DSH 左侧栏页面「生命记忆」。点击左侧栏的「生命记忆」入口，或点下面的按钮直接打开整页界面。',
         'ui.332': '打开生命记忆',
+        'ui.333': '结果：{outcome}（依据 {n} 条）',
+        'ui.334': '结果未知',
+        'ui.335': '仅记录',
+        'ui.336': '依据不足或受 guard 限制',
+        'ui.337': '后台过程模型（只读）',
+        'ui.338': '当前：{current}',
+        'ui.339': '（主链解析为 {provider}/{model}）',
+        'ui.340': '配置无效，已按「关」处理',
+        'ui.341': '在本地 3210 设置页的「后台过程模型」卡修改；仅预配置，当前不改变既有后台调用。',
         'msg.nextStep': '\n下一步：',
         'correction.old': '原：',
         'correction.now': ' → 现：',
@@ -863,7 +871,6 @@ window.__ModuleLoader__.load({
         'ui.248': 'Add note',
         'ui.249': 'No sandbox notes yet. Click “Add note” to jot one down.',
         'ui.250': 'Habit shadows',
-        'ui.251': 'Clear?',
         'ui.252': 'Clear',
         'ui.253': 'No habit shadows yet. Observed fixed patterns (cue → action → result) show up here.',
         'ui.254': 'Audit',
@@ -945,6 +952,15 @@ window.__ModuleLoader__.load({
         'ui.330': 'Display',
         'ui.331': 'Display: the “Life Memory” page in the DSH left sidebar. Click the “Life Memory” entry in the sidebar, or the button below to open the full page directly.',
         'ui.332': 'Open Life Memory',
+        'ui.333': 'Result: {outcome} ({n} evidence)',
+        'ui.334': 'Result unknown',
+        'ui.335': 'Record only',
+        'ui.336': 'Not enough evidence or limited by guard',
+        'ui.337': 'Background process model (read-only)',
+        'ui.338': 'Current: {current}',
+        'ui.339': ' (main chain resolves to {provider}/{model})',
+        'ui.340': 'Invalid configuration; treated as Off',
+        'ui.341': 'Edit in the Background process model card on the local 3210 settings page; pre-configuration only, it does not change existing background calls today.',
         'msg.nextStep': '\nNext step: ',
         'correction.old': 'Was: ',
         'correction.now': ' → now: ',
@@ -2582,6 +2598,23 @@ window.__ModuleLoader__.load({
               : null,
             h('div', { style: theme.cardHint }, tr('ui.236')));
         })(),
+        // FR-56: read-only background process model selection. Editing stays
+        // on the 3210 settings page; this panel never writes model config.
+        (function () {
+          const model = observability && observability.model ? observability.model : null;
+          let line = tr('ui.015');
+          if (model) {
+            line = tr('ui.338', { current: model.current || tr('ui.015') });
+            if (model.current === 'follow-main' && model.resolved) {
+              line += tr('ui.339', { provider: model.resolved.provider, model: model.resolved.model });
+            }
+            if (model.invalid === true) line += ' · ' + tr('ui.340');
+          }
+          return h('div', { style: theme.card, 'data-dsh-part': 'life-background-model' },
+            h('div', { style: theme.cardTitle }, tr('ui.337')),
+            h('div', { style: theme.hint }, line),
+            h('div', { style: theme.cardHint }, tr('ui.341')));
+        })(),
         extras === null
           ? h('div', { style: theme.hint }, loadingHint(tr('ui.237')))
           : h('div', null,
@@ -2620,15 +2653,15 @@ window.__ModuleLoader__.load({
                   : h('button', { onClick: () => setConfirmDelete('sandbox:' + String(x.id || '')), style: btn }, tr('common.delete')))),
               (extras.sandbox || []).length === 0 ? h('div', { style: theme.empty }, tr('ui.249')) : null),
             h('div', { style: theme.card },
-              h('div', { style: theme.cardTitle }, tr('ui.250')),
+              h('div', { style: theme.cardTitle }, tr('ui.250'), ' ', h('span', { style: badge('Muted') }, tr('ui.335'))),
               (extras.habits || []).map((x) => h('div', { key: x.id, style: row },
-                h('div', { style: theme.meta }, h('span', null, `${x.cue} → ${x.action}${x.result ? ' → ' + x.result : ''}`)),
-                confirmDelete === 'habit:' + String(x.id || '')
-                  ? [
-                    h('button', { key: 'confirm', onClick: () => { setConfirmDelete(null); run('/api/habit/delete', { id: x.id }) }, style: danger }, tr('ui.251')),
-                    h('button', { key: 'cancel', onClick: () => setConfirmDelete(null), style: btn }, tr('common.cancel')),
-                  ]
-                  : h('button', { onClick: () => setConfirmDelete('habit:' + String(x.id || '')), style: btn }, tr('ui.252')))),
+                h('div', { style: theme.meta },
+                  h('span', null, x.evidenceState && x.evidenceState !== 'active'
+                    ? tr('ui.336')
+                    : `${x.cue ?? ''} → ${x.action ?? ''}`),
+                  h('span', null, x.result
+                    ? tr('ui.333', { outcome: x.result.outcome, n: x.result.evidenceCount })
+                    : tr('ui.334'))))),
               (extras.habits || []).length === 0 ? h('div', { style: theme.empty }, tr('ui.253')) : null),
             h('div', { style: theme.card },
               h('div', { style: theme.cardTitle }, tr('ui.254')),

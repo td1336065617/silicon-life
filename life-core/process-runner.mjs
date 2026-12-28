@@ -19,6 +19,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { writePrivateJsonAtomic } from './budget.mjs'
+import { readHabitSwitch } from './habit-switch.mjs'
 
 /**
  * Monotonic milliseconds for duration measurement. It is never persisted as a
@@ -378,6 +379,11 @@ export function processGate({ store, root = null, env = process.env, subjectId =
   const L = { ...PROCESS_LIMITS, ...(limits ?? {}) }
   const switches = readProcessSwitches({ root, env })
   if (!switches.processes) return { allowed: false, reason: 'disabled', skipped: 'skipped_disabled' }
+  // FR-60 §3.2 (U1): the habit process follows the master `processes` switch
+  // and then its own second-layer switch. Every other process is unchanged.
+  if (processName === 'habit' && !readHabitSwitch({ root, env }).enabled) {
+    return { allowed: false, reason: 'habit_disabled', skipped: 'skipped_disabled' }
+  }
   const notice = readProcessesNoticeSeen(store, subjectId, { root })
   if (!notice.seen) return { allowed: false, reason: 'notice_not_seen', skipped: 'skipped_notice' }
   const lifecycle = readLifecycle(store, subjectId)

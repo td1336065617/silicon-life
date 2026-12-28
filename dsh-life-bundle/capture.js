@@ -1011,6 +1011,29 @@ export function createSleepTick({
   }
 }
 
+/**
+ * FR-56 follow-main truth bridge: publish the plugin's EFFECTIVE config main
+ * chain (`config.provider ?? 'qianwen'`, `config.model ?? 'deepseek-...'`) to
+ * `<root>/plugin-main.json` (0600, atomic). The 3210 maintenance UI has no
+ * access to this plugin instance, so it reads this file (or its own env) and
+ * otherwise stays unresolved instead of showing a hard-coded default. Failure
+ * to write is best effort: the UI then shows the unresolved placeholder.
+ */
+function writePluginMainBridge(root, config) {
+  try {
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    const target = join(root, 'plugin-main.json')
+    const tmp = `${target}.tmp-${process.pid}-${Date.now()}`
+    writeFileSync(tmp, JSON.stringify({
+      v: 1,
+      provider: config.provider ?? 'qianwen',
+      model: config.model ?? 'deepseek-v4.1-flash-1214',
+      updatedAt: Date.now(),
+    }), { encoding: 'utf8', mode: 0o600 })
+    renameSync(tmp, target)
+  } catch { /* bridge file is best effort */ }
+}
+
 export function apply(ctx, config = {}) {
   const root = config.root ?? join(homedir(), '.dsh', 'life')
   const subjectId = config.subjectId ?? 'default'
@@ -1079,6 +1102,8 @@ export function apply(ctx, config = {}) {
   }
   const storeHandle = openSharedSandboxStore(dbPath)
   const store = storeHandle.store
+  // FR-56: expose the real plugin config main chain to the 3210 UI.
+  writePluginMainBridge(root, config)
   // NFR-03 / audit general items: rolling model budget, bounded encode loops,
   // window-diary backfill rate limit and the lease-unavailable alert tracker.
   // All limits are configurable via config/env; defaults are conservative.

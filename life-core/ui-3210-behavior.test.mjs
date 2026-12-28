@@ -169,6 +169,23 @@ function createHarness() {
       body = { items: [{ id: 'episode:1', role: 'user', content: '旧内容：养了一只猫', created_at: 1766000000000 }], quarantine: { diaryIds: [] } }
     } else if (path.startsWith('/api/timeline')) body = { diary: [], reflections: [], selfStates: [] }
     else if (path.startsWith('/api/expressions')) body = { expressions: [], authorizations: [] }
+    else if (path === '/api/habits') {
+      body = {
+        ok: true, readonly: true, total: 2,
+        items: [
+          {
+            id: 'habit:active', cue: '咖啡', action: '散步', strength: 0.5, evidenceState: 'active',
+            result: { outcome: 'success', evidenceCount: 3 }, successCount: 1, failureCount: 0, correctedCount: 0,
+            lastUsedAt: null,
+          },
+          {
+            id: 'habit:guarded', cue: null, action: null, strength: 0.5, evidenceState: 'guarded',
+            result: { outcome: 'success', evidenceCount: 3 }, successCount: 1, failureCount: 0, correctedCount: 0,
+            lastUsedAt: null,
+          },
+        ],
+      }
+    }
     return { ok: true, status: 200, async json() { return body } }
   }
   const document = {
@@ -320,4 +337,23 @@ test('3210 page: six tabs — each tab inline onclick calls showTab, which shows
       assert.equal(String(h.tabs[other].className).includes('active'), expected, `tab ${TAB_NAMES[other]} active class after showTab('${name}')`)
     }
   }
+})
+
+test('3210 habits: non-active rows show only clear (no wrong/missed buttons), active rows keep both', async () => {
+  const h = createHarness()
+  await settle()
+  const T = h.exposed('T')
+  await h.exposed('loadHabitShadows')()
+  await settle()
+  const box = h.byId.get('habitShadows')
+  const rows = box.querySelectorAll('.habit-row')
+  assert.equal(rows.length, 2)
+  const buttonTexts = (row) => row.querySelectorAll('button').map((button) => button.textContent)
+  // active row: wrong + missed + clear
+  assert.deepEqual(buttonTexts(rows[0]), [T('ui.908'), T('ui.909'), T('ui.780')])
+  // guarded row: placeholder label + counts + clear ONLY (design §3.4/§3.5)
+  assert.equal(rows[1].children[0].textContent.includes(T('ui.905')), true)
+  assert.deepEqual(buttonTexts(rows[1]), [T('ui.780')])
+  assert.equal(buttonTexts(rows[1]).includes(T('ui.908')), false)
+  assert.equal(buttonTexts(rows[1]).includes(T('ui.909')), false)
 })

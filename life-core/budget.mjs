@@ -20,6 +20,7 @@
  *   LIFE_MODEL_BUDGET_WINDOW_MS / LIFE_MODEL_BUDGET_MAX_CALLS /
  *   LIFE_MODEL_BUDGET_MAX_TOKENS / LIFE_MODEL_BUDGET_MAX_CONSOLIDATIONS_PER_DAY /
  *   LIFE_MODEL_BUDGET_MAX_REFLECTIONS_PER_DAY /
+ *   LIFE_MODEL_BUDGET_MAX_PROCESS_MODEL_PER_DAY /
  *   LIFE_DIARY_BACKFILL_MAX_PER_DAY / LIFE_DIARY_BACKFILL_MIN_INTERVAL_MS /
  *   LIFE_MAX_CANDIDATES_PER_ENCODE / LIFE_MAX_ENCODE_EPISODES_PER_RUN /
  *   LIFE_MAX_CONSOLIDATE_CANDIDATES
@@ -49,6 +50,9 @@ export const DEFAULT_MODEL_BUDGET_LIMITS = Object.freeze({
   // v1.0 batch 4 (FR-54 / NFR-27): LLM graph extraction calls per calendar
   // day. Default 2; the extraction switch itself defaults to 0 (gate first).
   maxGraphExtractCallsPerDay: 2,
+  // FR-56 §4.4 (v2.0.0): budget scope reserved for FR-63 background process
+  // model calls (phase `process_model`). Default 2; no consumer exists yet.
+  maxProcessModelCallsPerDay: 2,
 })
 
 export const DEFAULT_LOOP_LIMITS = Object.freeze({
@@ -153,6 +157,10 @@ export function resolveModelBudgetLimits(options = {}, env = process.env) {
     maxGraphExtractCallsPerDay: nonNegativeIntOr(
       o.maxGraphExtractCallsPerDay,
       envNumber(env, 'LIFE_MODEL_BUDGET_MAX_GRAPH_EXTRACTION_PER_DAY', d.maxGraphExtractCallsPerDay, { allowZero: true }),
+    ),
+    maxProcessModelCallsPerDay: nonNegativeIntOr(
+      o.maxProcessModelCallsPerDay,
+      envNumber(env, 'LIFE_MODEL_BUDGET_MAX_PROCESS_MODEL_PER_DAY', d.maxProcessModelCallsPerDay, { allowZero: true }),
     ),
   }
 }
@@ -364,6 +372,7 @@ export class ModelBudget {
       ...(phase === 'reflection' ? { perDay: this.limits.maxReflectionsPerDay } : {}),
       ...(phase === 'sleep' ? { perDay: this.limits.maxSleepCallsPerDay } : {}),
       ...(phase === 'graph_extract' ? { perDay: this.limits.maxGraphExtractCallsPerDay } : {}),
+      ...(phase === 'process_model' ? { perDay: this.limits.maxProcessModelCallsPerDay } : {}),
     }
     if (used.calls + 1 > this.limits.maxCalls || used.tokens + estimate > this.limits.maxTokens) {
       return this._deny(
@@ -378,7 +387,8 @@ export class ModelBudget {
       ? this.limits.maxConsolidationsPerDay
       : phase === 'reflection' ? this.limits.maxReflectionsPerDay
         : phase === 'sleep' ? this.limits.maxSleepCallsPerDay
-          : phase === 'graph_extract' ? this.limits.maxGraphExtractCallsPerDay : null
+          : phase === 'graph_extract' ? this.limits.maxGraphExtractCallsPerDay
+            : phase === 'process_model' ? this.limits.maxProcessModelCallsPerDay : null
     if (phaseCap !== null) {
       const dayCount = used.byPhase[phase] ?? 0
       if (dayCount + 1 > phaseCap) {
@@ -423,7 +433,8 @@ export class ModelBudget {
       ? this.limits.maxConsolidationsPerDay
       : phase === 'reflection' ? this.limits.maxReflectionsPerDay
         : phase === 'sleep' ? this.limits.maxSleepCallsPerDay
-          : phase === 'graph_extract' ? this.limits.maxGraphExtractCallsPerDay : null
+          : phase === 'graph_extract' ? this.limits.maxGraphExtractCallsPerDay
+            : phase === 'process_model' ? this.limits.maxProcessModelCallsPerDay : null
     const limit = {
       calls: this.limits.maxCalls,
       tokens: this.limits.maxTokens,

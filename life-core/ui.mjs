@@ -87,6 +87,10 @@ import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry } from './memory-entries.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
+import {
+  resolveBackgroundModel, validateBackgroundModelSelection,
+  normalizeBackgroundModelConfig, publicBackgroundModel,
+} from './background-model.mjs'
 import { CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
   IMPORT_PREVIEW_TTL_MS, createImportPreview, readImportPreview, consumeImportPreview,
@@ -110,6 +114,9 @@ import {
   readAutotagNoticeSeen, markAutotagNoticeSeen, writeAutotagState, resolveContextEnabled,
 } from './context.mjs'
 import { GUARD_POLICIES } from './recall-guard.mjs'
+import { HABIT_OUTCOMES, applyHabitOutcome, habitRowSummary, parseHabitSidecar } from './habit-strength.mjs'
+import { readHabitSwitch } from './habit-switch.mjs'
+import { deleteHabitRowsWithTombstone } from './habit-noise.mjs'
 import { DocumentError, resolveDocsEnabled } from './documents.mjs'
 import {
   resolveGraphExtractionEnabled, readGraphExtractionDisclosure, markGraphExtractionDisclosureSeen,
@@ -702,6 +709,7 @@ async function runUiWrite(store, ctx, request, options = {}) {
       targetId: request.targetId ?? null,
       sourceRef: request.sourceRef ?? 'life-ui',
       snapshot: request.snapshot,
+      diff: request.diff,
       // lease.commit is synchronous and runs inside the WriteGate savepoint, so
       // lease validation + commit_seq increment + mutation share one transaction.
       // It returns a commit receipt; the gate records the inner business result.
@@ -818,7 +826,7 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.463", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered"])
+const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -1054,6 +1062,18 @@ export function createLifeUiServer({
   // the audit row; the switch defaults to 0 and cannot be enabled before it.
   const graphProvider = (model && typeof model === 'object' && typeof model.provider === 'string' && model.provider) || 'qianwen'
   const graphModelId = (model && typeof model === 'object' && typeof model.model === 'string' && model.model) || 'deepseek-v4.1-flash-1214'
+  // FR-56: the plugin config main chain for `follow-main`. Only an actually
+  // injected `model` (the plugin adapter / wiring / tests) counts as truth
+  // here; without it resolveBackgroundModel reads LIFE_PLUGIN_PROVIDER /
+  // LIFE_PLUGIN_MODEL and `<state root>/plugin-main.json` (written by capture
+  // from its effective config). Nothing hard-coded is ever reported as
+  // resolved: unknown stays `resolved: null` and the page shows a placeholder.
+  const backgroundMainConfig = {
+    ...(model && typeof model === 'object' && typeof model.provider === 'string' && model.provider.trim() !== ''
+      ? { provider: model.provider.trim() } : {}),
+    ...(model && typeof model === 'object' && typeof model.model === 'string' && model.model.trim() !== ''
+      ? { model: model.model.trim() } : {}),
+  }
   const graphSettingsView = () => {
     const enabled = resolveGraphExtractionEnabled({ root: sleepStateRoot, env: process.env })
     const disclosure = readGraphExtractionDisclosure(store, DEFAULT_SUBJECT, {
@@ -2354,9 +2374,38 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         </div>
       </details>
     </div>
+    <div class="card" id="card-background-model">
+      <div class="card-head"><h2>${tr('ui.911')}</h2><button class="btn btn-sm" type="button" onclick="refreshBackgroundModelCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.912')}</p>
+      <div class="notice" id="backgroundModelNotice" hidden>
+        <b>${tr('ui.913')}</b>
+        <p id="backgroundModelNoticeText"></p>
+        <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="ackBackgroundModelNotice()">${tr('ui.915')}</button></div>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="backgroundModelMode">${tr('ui.916')}</label>
+        <select id="backgroundModelMode" onchange="onBackgroundModelModeChange()">
+          <option value="follow-main">${tr('ui.917')}</option>
+          <option value="dsh">${tr('ui.918')}</option>
+          <option value="off">${tr('ui.919')}</option>
+        </select>
+        <button class="btn btn-primary btn-sm" type="button" onclick="saveBackgroundModel()">${tr('common.save')}</button>
+      </div>
+      <div class="field-row" id="backgroundModelDshRow" hidden>
+        <label class="field-label" for="backgroundModelProvider">${tr('ui.920')}</label>
+        <input id="backgroundModelProvider" maxlength="64" placeholder="${tr('ui.921')}">
+        <label class="field-label" for="backgroundModelModel">${tr('ui.922')}</label>
+        <input id="backgroundModelModel" maxlength="128" placeholder="${tr('ui.923')}">
+      </div>
+      <p class="hint" id="backgroundModelDshHint" hidden>${tr('ui.928')}</p>
+      <div class="hint" id="backgroundModelStatus"></div>
+    </div>
     <div class="card" id="card-habit-shadows">
-      <div class="card-head"><h2>${tr('ui.251')}</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">${tr('ui.051')}</button></div>
-      <p class="hint">${tr('ui.252')}</p>
+      <div class="card-head"><h2>${tr('ui.906')}</h2><button class="btn btn-sm" type="button" onclick="loadHabitShadows()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.907')}</p>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" id="habitsEnabled" aria-label="${tr('ui.907')}" onchange="saveHabitsSwitch(this.checked)"></label>
+      </div>
       <div id="habitShadows" class="hint">${tr('ui.230')}</div>
     </div>
     <details class="fold" id="settingsToken">
@@ -3231,23 +3280,148 @@ async function loadHabitShadows() {
   const box = document.getElementById('habitShadows');
   if (!box) return;
   try {
-    const data = await getJson('/api/habit-shadows');
+    const data = await getJson('/api/habits');
     const items = Array.isArray(data && data.items) ? data.items : [];
     clearNode(box);
-    if (items.length === 0) { box.appendChild(el('div', null, T('ui.463'))); return; }
+    if (items.length === 0) { box.appendChild(el('div', null, T('ui.910'))); return; }
     for (const item of items) {
       const strength = Math.round(Number(item.strength || 0) * 100);
-      const line = el('div', 'hint',
-        (item.label || T('ui.464')) + T('ui.465') + strength + '%'
+      const hidden = item.evidenceState !== 'active';
+      const label = hidden
+        ? (item.evidenceState === 'guarded' ? T('ui.905') : T('ui.904'))
+        : ((item.cue || T('ui.464')) + ' → ' + (item.action || T('ui.464')));
+      const resultText = item.result
+        ? T('ui.902', { outcome: item.result.outcome || T('ui.903'), evidenceCount: item.result.evidenceCount })
+        : T('ui.903');
+      const wrap = el('div', 'habit-row');
+      wrap.appendChild(el('div', 'hint',
+        label + T('ui.465') + strength + '%' + ' · ' + resultText
         + T('ui.466') + (Number(item.successCount) || 0) + T('ui.348')
+        + T('ui.467') + (Number(item.failureCount) || 0) + T('ui.348')
         + T('ui.467') + (Number(item.correctedCount) || 0) + T('ui.348')
-        + (item.lastUsedAt ? T('ui.402') + fmtTime(item.lastUsedAt) : ''));
-      box.appendChild(line);
+        + (item.lastUsedAt ? T('ui.402') + fmtTime(item.lastUsedAt) : '')));
+      if (item.id) {
+        const row = el('div', 'btn-row');
+        // Design §3.4/§3.5: non-active rows (insufficient / guarded) show only
+        // the placeholder, counts and the owner clear button — never the
+        // "wrong" / "did not happen" corrections (guarded: clear is the only
+        // action).
+        if (!hidden) {
+          const wrong = el('button', 'btn btn-sm', T('ui.908'));
+          wrong.type = 'button';
+          wrong.addEventListener('click', function () { correctHabit(item.id, 'wrong'); });
+          const missed = el('button', 'btn btn-sm', T('ui.909'));
+          missed.type = 'button';
+          missed.addEventListener('click', function () { correctHabit(item.id, 'missed'); });
+          row.appendChild(wrong);
+          row.appendChild(missed);
+        }
+        if (habitConfirmId === item.id) {
+          const confirm = el('button', 'btn btn-danger btn-sm', T('ui.761'));
+          confirm.type = 'button';
+          confirm.addEventListener('click', function () { clearHabit(item.id); });
+          const cancel = el('button', 'btn btn-sm', T('ui.775'));
+          cancel.type = 'button';
+          cancel.addEventListener('click', function () { habitConfirmId = null; loadHabitShadows(); });
+          row.appendChild(confirm);
+          row.appendChild(cancel);
+        } else {
+          const clear = el('button', 'btn btn-sm', T('ui.780'));
+          clear.type = 'button';
+          clear.addEventListener('click', function () { habitConfirmId = item.id; loadHabitShadows(); });
+          row.appendChild(clear);
+        }
+        wrap.appendChild(row);
+      }
+      box.appendChild(wrap);
     }
   } catch (error) {
     clearNode(box);
     box.appendChild(el('div', null, T('ui.437') + errorText(error)));
   }
+}
+let habitConfirmId = null;
+async function correctHabit(id, kind) {
+  if (!id || (kind !== 'wrong' && kind !== 'missed')) return;
+  await call('/api/habits/correct', 'POST', { id: id, kind: kind });
+  await loadHabitShadows();
+}
+async function clearHabit(id) {
+  if (!id) return;
+  habitConfirmId = null;
+  await call('/api/habit/delete', 'POST', { id: id });
+  await loadHabitShadows();
+}
+async function saveHabitsSwitch(checked) {
+  await call('/api/settings/habits', 'POST', { enabled: checked === true });
+  await loadHabitShadows();
+}
+/* ---- FR-56: background process model (pre-configuration only, v2.0.0) ---- */
+function backgroundModelTarget(bm) {
+  if (!bm) return '';
+  const c = bm.configured || {};
+  if (bm.mode === 'dsh' && bm.provider && bm.model) return bm.provider + '/' + bm.model;
+  if (bm.mode === 'off') return T('ui.919');
+  if (bm.resolved) return bm.resolved.provider + '/' + bm.resolved.model;
+  if (c.provider && c.model) return c.provider + '/' + c.model;
+  // FR-56 follow-main: never invent a value — show the unresolved placeholder
+  // until the plugin config main chain is actually known (injected / env /
+  // <root>/plugin-main.json).
+  return T('ui.929');
+}
+function onBackgroundModelModeChange() {
+  const sel = document.getElementById('backgroundModelMode');
+  const dsh = !!sel && sel.value === 'dsh';
+  const row = document.getElementById('backgroundModelDshRow');
+  if (row) row.hidden = !dsh;
+  const hint = document.getElementById('backgroundModelDshHint');
+  if (hint) hint.hidden = !dsh;
+}
+function renderBackgroundModelCard(data) {
+  const bm = (data && data.backgroundModel) || {};
+  const configured = bm.configured || {};
+  const sel = document.getElementById('backgroundModelMode');
+  if (sel) {
+    const chosen = bm.invalid ? (configured.mode || 'follow-main') : (bm.mode || 'follow-main');
+    sel.value = ['follow-main', 'dsh', 'off'].indexOf(chosen) >= 0 ? chosen : 'follow-main';
+  }
+  onBackgroundModelModeChange();
+  const p = document.getElementById('backgroundModelProvider');
+  if (p) p.value = configured.provider || (bm.mode === 'dsh' ? bm.provider || '' : '');
+  const m = document.getElementById('backgroundModelModel');
+  if (m) m.value = configured.model || (bm.mode === 'dsh' ? bm.model || '' : '');
+  const notice = document.getElementById('backgroundModelNotice');
+  if (notice) notice.hidden = bm.noticeSeenAt !== null && bm.noticeSeenAt !== undefined;
+  const noticeText = document.getElementById('backgroundModelNoticeText');
+  if (noticeText) noticeText.textContent = T('ui.914', { target: backgroundModelTarget(bm) });
+  const status = document.getElementById('backgroundModelStatus');
+  if (status) {
+    status.textContent = bm.invalid
+      ? T('ui.926', { code: bm.code || 'BACKGROUND_MODEL_INVALID' })
+      : (bm.mode === 'follow-main'
+        ? T('ui.924', { current: bm.current || 'follow-main' }) + (bm.resolved ? T('ui.925', { provider: bm.resolved.provider, model: bm.resolved.model }) : ' ' + T('ui.929'))
+        : T('ui.924', { current: bm.current || bm.mode || 'off' }));
+  }
+}
+async function refreshBackgroundModelCard() {
+  const data = await getJson('/api/settings').catch(function () { return null; });
+  if (data) renderBackgroundModelCard(data);
+}
+async function saveBackgroundModel() {
+  const sel = document.getElementById('backgroundModelMode');
+  const mode = sel ? sel.value : 'follow-main';
+  const payload = { mode: mode };
+  if (mode === 'dsh') {
+    payload.provider = value('backgroundModelProvider');
+    payload.model = value('backgroundModelModel');
+  }
+  const res = await call('/api/settings/background-model', 'POST', payload);
+  if (res && res.ok) flash(T('ui.927'), 'ok');
+  await refreshBackgroundModelCard();
+}
+async function ackBackgroundModelNotice() {
+  await call('/api/settings/background-model', 'POST', { acknowledgeNotice: true });
+  await refreshBackgroundModelCard();
 }
 function processAuthFields(prefix) {
   const auth = value(prefix + 'Auth');
@@ -3519,6 +3693,8 @@ async function refreshSettings() {
       if (eEl) eEl.checked = !data.embed || data.embed.enabled !== false;
       const tEl = document.getElementById('turnTailMode');
       if (tEl) tEl.value = (data.turnTail && data.turnTail.mode) || 'silent';
+      const hEl = document.getElementById('habitsEnabled');
+      if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
       // The notice stays on screen until it is acknowledged, regardless of
       // whether quiet organize is currently on or off.
@@ -3529,6 +3705,8 @@ async function refreshSettings() {
       if (qaEl) qaEl.hidden = quiet.noticeSeen !== true;
       // v1.0 batch 2: 情境激活 card (switches, notice, weights, guard list).
       renderContextCard(data);
+      // FR-56: background process model card (three values + disclosure).
+      renderBackgroundModelCard(data);
     }
     const obs = await getJson('/api/observability').catch(function () { return null; });
     if (obs) {
@@ -5018,10 +5196,11 @@ async function loadDocProposals() {
         const subjectId = nonEmptyString(url.searchParams.get('subject')) ?? DEFAULT_SUBJECT
         return json(res, 200, computeObservability(store, {
           root: sleepStateRoot, now: Date.now(), subjectId, env: process.env,
+          config: backgroundMainConfig,
         }))
       }
       if (req.method === 'GET' && url.pathname === '/api/settings') {
-        const view = publicSettings(sleepStateRoot, { env: process.env })
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         try {
           const notice = readSleepNoticeSeen(store, DEFAULT_SUBJECT, { root: sleepStateRoot })
           view.quietOrganize.noticeSeen = notice.seen === true
@@ -5409,14 +5588,71 @@ async function loadDocProposals() {
         const result = await runWrite(ctx, {
           targetId: typeof id === 'string' ? id : null,
           snapshot: () => (typeof id === 'string' ? findRow(store, 'habit_patterns', id) : null),
+          // FR-60 §3.5: the raw habit row's `result` sidecar holds evidenceRefs;
+          // never let the write-gate audit carry the row snapshot or cue/action.
+          diff: () => ({}),
           mutate: () => {
             requireEntity(store, 'habit_patterns', id, ctx.subjectId, 'habit pattern')
-            const changed = store.deleteHabitPattern(id)
-            if (!changed) throw badRequest(`habit pattern ${id} was not deleted`, { id })
-            return changed
+            const removed = deleteHabitRowsWithTombstone({
+              db: store.db, subjectId: ctx.subjectId, ids: [id],
+              ledgerPath: defaultDeletionLedgerPath, hwmPath: defaultDeletionHwmPath,
+              scope: 'habit_clear', transaction: false,
+              audit: (count) => {
+                try { store.recordAudit(ctx.subjectId, 'habit_cleared', { count }) } catch {}
+              },
+            })
+            if (!removed.deleted) throw badRequest(`habit pattern ${id} was not deleted`, { id })
+            return true
           },
         })
         return writeSuccess(res, result, { changed: Boolean(result.result) })
+      }
+
+      if (req.method === 'GET' && url.pathname === '/api/habits') {
+        // FR-60 §3.5: owner-facing read-only habit list. Only the projection
+        // leaves the server (no evidenceRefs / raw result / evidence text).
+        const subjectId = readSubjectParam(url)
+        let items = []
+        try { items = (store.listHabitPatterns(subjectId) ?? []).map(habitRowSummary) } catch { items = [] }
+        return json(res, 200, { ok: true, readonly: true, total: items.length, items })
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/habits/correct') {
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.habits.correct')
+        const { id, kind } = payload
+        if (kind !== 'wrong' && kind !== 'missed') throw badRequest('kind must be wrong or missed')
+        if (typeof id !== 'string' || id.length === 0) throw badRequest('id is required')
+        const result = await runWrite(ctx, {
+          targetId: id,
+          snapshot: () => findRow(store, 'habit_patterns', id),
+          diff: () => ({}),
+          mutate: () => {
+            const row = findRow(store, 'habit_patterns', id)
+            if (!row || row.subject_id !== ctx.subjectId) throw badRequest('habit pattern not found', { id })
+            // Design §3.4: a guarded habit accepts no update at all (owner clear
+            // is the only action); reject corrections server-side as well.
+            const sidecar = parseHabitSidecar(row.result)
+            if (sidecar?.guardTouched === true || sidecar?.evidenceState === 'guarded') {
+              throw badRequest('guarded habit can only be cleared', { id })
+            }
+            const outcome = kind === 'wrong' ? 'corrected' : 'failure'
+            if (!HABIT_OUTCOMES.includes(outcome)) throw badRequest('unsupported habit outcome')
+            const before = Number(row.strength) || 0
+            const next = applyHabitOutcome(row, outcome, { now: Date.now() })
+            store.updateHabitStrength(id, { subjectId: ctx.subjectId, ...next })
+            try {
+              store.recordAudit(ctx.subjectId, outcome === 'corrected' ? 'habit_corrected' : 'habit_failed', {
+                strengthBefore: before, strengthAfter: next.strength,
+              })
+            } catch { /* count-only audit is best effort */ }
+            return { strengthBefore: before, strengthAfter: next.strength, outcome }
+          },
+        })
+        const outcome = result.result ?? {}
+        return writeSuccess(res, result, {
+          changed: true, strengthBefore: outcome.strengthBefore, strengthAfter: outcome.strengthAfter,
+        })
       }
 
       if (req.method === 'POST' && url.pathname === '/api/decision/status') {
@@ -6004,7 +6240,7 @@ async function loadDocProposals() {
             context: { ...patch, ...(noticeSeenAt ? { noticeSeenAt } : {}) },
           })
         }
-        const view = publicSettings(sleepStateRoot, { env: process.env })
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         const noticeAfter = readAutotagNoticeSeen(store, ctx.subjectId, { root: sleepStateRoot })
         return json(res, 200, {
           ok: true,
@@ -6075,6 +6311,106 @@ async function loadDocProposals() {
         if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
         const next = writeUiSettings(sleepStateRoot, { locale })
         return json(res, 200, { ok: true, locale: next.locale ?? 'zh' })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/habits') {
+        // FR-60 §3.2: second-layer habit switch (ui-settings.habits.enabled,
+        // default true) + one-time disclosure acknowledgement. Audit rows are
+        // count/state only; no cue/action/evidence text.
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.settings.habits')
+        if (typeof payload.enabled !== 'boolean' && payload.acknowledgeNotice !== true) {
+          throw badRequest('enabled must be a boolean')
+        }
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const before = readHabitSwitch({ root: sleepStateRoot, env: process.env }).enabled
+        const current = readUiSettings(sleepStateRoot)
+        const enabled = typeof payload.enabled === 'boolean' ? payload.enabled : before
+        let noticeSeenAt = Number(current.habits?.noticeSeenAt) > 0 ? Number(current.habits.noticeSeenAt) : null
+        if (payload.acknowledgeNotice === true) noticeSeenAt = Date.now()
+        writeUiSettings(sleepStateRoot, {
+          habits: { enabled, ...(noticeSeenAt ? { noticeSeenAt } : {}) },
+        })
+        try {
+          const issued = store.db.prepare(`SELECT 1 AS found FROM audit_log
+            WHERE subject_id = ? AND event = 'habits_notice_issued' LIMIT 1`).get(ctx.subjectId)
+          if (!issued && (enabled === true || payload.acknowledgeNotice === true)) {
+            store.recordAudit(ctx.subjectId, 'habits_notice_issued', { version: 'habits-v1' })
+          }
+          if (before !== enabled || payload.acknowledgeNotice === true) {
+            store.recordAudit(ctx.subjectId, 'habits_switch_changed', {
+              from: before, to: enabled, notice: payload.acknowledgeNotice === true,
+            })
+          }
+        } catch { /* audit is best effort */ }
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
+        return json(res, 200, { ok: true, habits: view.habits })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/background-model') {
+        // FR-56 §4.1: background process model selection (follow-main / dsh /
+        // off; default follow-main). Invalid input is rejected with
+        // BACKGROUND_MODEL_INVALID (fail closed, never guessed); a real change
+        // writes one `background_model_changed` audit row with field values
+        // only (no message text, no secret). In v2.0.0 this changes no
+        // existing background call — the only consumer is FR-63 (v2.1).
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        const ctx = writeContext(req, payload, 'ui.settings.background-model')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const current = readUiSettings(sleepStateRoot)
+        const stored = normalizeBackgroundModelConfig(current.backgroundModel)
+        const beforeRes = resolveBackgroundModel({ settings: current, env: process.env, config: backgroundMainConfig, root: sleepStateRoot })
+        const beforeNoticeSeen = Number(current.backgroundModel?.noticeSeenAt) > 0
+        if (payload.mode === undefined) {
+          if (payload.acknowledgeNotice !== true) throw badRequest('mode is required')
+          // Acknowledge-only: keep the stored selection and record the read time.
+          const next = writeUiSettings(sleepStateRoot, {
+            backgroundModel: { ...stored, noticeSeenAt: Date.now() },
+          })
+          if (!beforeNoticeSeen) {
+            try {
+              store.recordAudit(ctx.subjectId, 'background_model_changed', {
+                from: beforeRes.current, to: beforeRes.current,
+                provider: beforeRes.provider, model: beforeRes.model, noticeSeen: true,
+              })
+            } catch { /* audit is best effort */ }
+          }
+          return json(res, 200, {
+            ok: true,
+            backgroundModel: publicBackgroundModel(resolveBackgroundModel({
+              settings: next, env: process.env, config: backgroundMainConfig, root: sleepStateRoot,
+            })),
+          })
+        }
+        const checked = validateBackgroundModelSelection({
+          mode: payload.mode, provider: payload.provider, model: payload.model,
+        })
+        if (!checked.ok) {
+          try {
+            store.recordAudit(ctx.subjectId, 'background_model_invalid', { code: checked.code })
+          } catch { /* audit is best effort */ }
+          return json(res, 400, {
+            ok: false, code: checked.code,
+            error: 'invalid background model selection',
+            hint: translate(locale, 'ui.926', { code: checked.code }),
+          })
+        }
+        const noticeSeenAt = Number(stored.noticeSeenAt) > 0 ? Number(stored.noticeSeenAt) : Date.now()
+        const section = {
+          mode: checked.mode,
+          ...(checked.mode === 'dsh' ? { provider: checked.provider, model: checked.model } : {}),
+          noticeSeenAt,
+        }
+        const next = writeUiSettings(sleepStateRoot, { backgroundModel: section })
+        const afterRes = resolveBackgroundModel({ settings: next, env: process.env, config: backgroundMainConfig, root: sleepStateRoot })
+        if (beforeRes.current !== afterRes.current || !beforeNoticeSeen) {
+          try {
+            store.recordAudit(ctx.subjectId, 'background_model_changed', {
+              from: beforeRes.current, to: afterRes.current,
+              provider: afterRes.provider, model: afterRes.model, noticeSeen: true,
+            })
+          } catch { /* audit is best effort */ }
+        }
+        return json(res, 200, { ok: true, backgroundModel: publicBackgroundModel(afterRes) })
       }
       if (req.method === 'POST' && url.pathname === '/api/memory/correction/revert') {
         const payload = await body(req)
@@ -6597,20 +6933,30 @@ async function loadDocProposals() {
       if (req.method === 'GET' && url.pathname === '/api/audit/export') return json(res, 200, store.exportAudit('default'))
       if (req.method === 'GET' && url.pathname === '/api/habit-shadows') {
         // FR-38 (v0.9 batch 5): read-only shadow-habit list for the settings
-        // page, labelled "仅记录". The label is the extracted cue → action
-        // pattern (never conversation text) and the raw row id is not returned.
+        // page, labelled "仅记录". FR-60: label uses the safe projection; a
+        // non-active row (insufficient / guarded) gets a placeholder instead
+        // of cue/action. The raw row id and result sidecar are never returned.
         let rows = []
         try { rows = store.listHabitPatterns('default') } catch { rows = [] }
-        const items = rows.map((row) => ({
-          label: `${String(row.cue ?? '')} → ${String(row.action ?? '')}`,
-          strength: Number(row.strength) || 0,
-          useCount: Number(row.use_count) || 0,
-          successCount: Number(row.success_count) || 0,
-          correctedCount: Number(row.corrected_count) || 0,
-          lastOutcome: row.last_outcome ?? null,
-          lastOutcomeAt: row.last_outcome_at ?? null,
-          lastUsedAt: row.last_used_at ?? null,
-        }))
+        const items = rows.map((row) => {
+          const safe = habitRowSummary(row)
+          const hidden = safe.evidenceState !== 'active'
+          return {
+            label: hidden
+              ? translate(locale, safe.evidenceState === 'guarded' ? 'ui.905' : 'ui.904')
+              : `${String(safe.cue ?? '')} → ${String(safe.action ?? '')}`,
+            strength: safe.strength,
+            useCount: safe.useCount,
+            successCount: safe.successCount,
+            failureCount: safe.failureCount,
+            correctedCount: safe.correctedCount,
+            evidenceState: safe.evidenceState,
+            evidenceCount: safe.evidenceCount,
+            lastOutcome: safe.lastOutcome,
+            lastOutcomeAt: safe.lastOutcomeAt,
+            lastUsedAt: safe.lastUsedAt,
+          }
+        })
         return json(res, 200, {
           ok: true, label: translate(locale, 'ui.869'), readonly: true, total: items.length, items,
         })
@@ -6834,7 +7180,7 @@ async function loadDocProposals() {
         return json(res, 200, {
           decisions: store.listOpenDecisions('default'),
           sandbox: store.listSandboxItems('default'),
-          habits: store.listHabitPatterns('default'),
+          habits: store.listHabitPatterns('default').map(habitRowSummary),
           prospective: store.listProspective('default'),
           audit: store.listAudit('default', 30),
         })

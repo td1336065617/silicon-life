@@ -445,3 +445,49 @@ test('runDiaryPolicy backfill limiter: capped after the daily limit, resumes the
   assert.ok(reflectCalls >= 1, 'reflection is still evaluated when the diary backfill is capped')
   store.close()
 })
+
+test('FR-56 §4.4: process_model budget phase — default 2/day, env/option override, 3rd denied by daily_phase_limit', () => {
+  assert.equal(DEFAULT_MODEL_BUDGET_LIMITS.maxProcessModelCallsPerDay, 2)
+  assert.equal(resolveModelBudgetLimits({}, {}).maxProcessModelCallsPerDay, 2)
+  assert.equal(resolveModelBudgetLimits({}, { LIFE_MODEL_BUDGET_MAX_PROCESS_MODEL_PER_DAY: '5' }).maxProcessModelCallsPerDay, 5)
+  assert.equal(resolveModelBudgetLimits({ maxProcessModelCallsPerDay: 7 }, { LIFE_MODEL_BUDGET_MAX_PROCESS_MODEL_PER_DAY: '5' }).maxProcessModelCallsPerDay, 7)
+  // Explicit 0: never allow a process_model call.
+  assert.equal(resolveModelBudgetLimits({ maxProcessModelCallsPerDay: 0 }, {}).maxProcessModelCallsPerDay, 0)
+
+  let t = at(2026, 12, 28, 10, 0)
+  const logs = []
+  // No caller exists in v2.0.0: only this direct unit consumes the phase.
+  const budget = new ModelBudget({
+    limits: { maxCalls: 100, maxTokens: 100_000 },
+    now: () => t,
+    log: (kind, data) => logs.push({ kind, ...data }),
+  })
+  const first = budget.tryConsume({ phase: 'process_model', tokens: 10 })
+  const second = budget.tryConsume({ phase: 'process_model', tokens: 10 })
+  assert.equal(first.allowed, true)
+  assert.equal(first.limit.perDay, 2)
+  assert.equal(second.allowed, true)
+  const third = budget.tryConsume({ phase: 'process_model', tokens: 10 })
+  assert.equal(third.allowed, false)
+  assert.equal(third.reason, 'daily_phase_limit')
+  assert.equal(third.phase, 'process_model')
+  assert.equal(third.window, 'day')
+  assert.equal(third.used.calls, 2)
+  assert.equal(third.limit.calls, 2)
+  assert.equal(third.limit.perDay, 2)
+  assert.equal(third.detail.day, localDayKey(t))
+  // peek mirrors the same cap without consuming.
+  const peeked = budget.peek({ phase: 'process_model', tokens: 10 })
+  assert.equal(peeked.allowed, false)
+  assert.equal(peeked.reason, 'daily_phase_limit')
+  assert.equal(peeked.limit.perDay, 2)
+  // settle only reconciles tokens; the phase cap stays 2 on the next day.
+  const settled = budget.settle(first.ticket, 25)
+  assert.equal(settled.tokens, 25)
+  t = at(2026, 12, 29, 9, 0)
+  assert.equal(budget.tryConsume({ phase: 'process_model', tokens: 10 }).allowed, true)
+  // Other phases are not capped by process_model's limit.
+  assert.equal(budget.tryConsume({ phase: 'consolidate', tokens: 10 }).allowed, true)
+  assert.equal(logs.filter((entry) => entry.kind === 'capture/budget-skip').length, 1)
+  assert.equal(budget.usage(t).byPhase.process_model, 1)
+})

@@ -16,11 +16,16 @@ import { DEFAULT_SLEEP_POLICY, readSleepNoticeSeen, readSleepState, sanitizeSlee
 import { estimateTokens, sanitizeContent } from './trust-gate.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
 import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches } from './process-runner.mjs'
+import { readHabitSwitch } from './habit-switch.mjs'
+import { habitRowSummary } from './habit-strength.mjs'
 import { readHeartbeatState } from './heartbeat.mjs'
 import { LOCALES, resolveLocale } from './i18n.mjs'
 import {
   resolveContextEnabled, resolveContextAutotagEnabled, resolveContextTraceEnabled,
 } from './context.mjs'
+import {
+  normalizeBackgroundModelConfig, resolveBackgroundModel, publicBackgroundModel,
+} from './background-model.mjs'
 
 export const UI_SETTINGS_FILE = 'ui-settings.json'
 export const UI_SETTINGS_VERSION = 1
@@ -63,6 +68,17 @@ function normalizeSettings(raw) {
   if (Number.isFinite(Number(context.noticeSeenAt)) && Number(context.noticeSeenAt) > 0) {
     out.context.noticeSeenAt = Number(context.noticeSeenAt)
   }
+  // FR-60 §3.2: second-layer habit switch (default true) + notice timestamp.
+  const habits = isPlain(input.habits) ? input.habits : {}
+  out.habits = {}
+  if (typeof habits.enabled === 'boolean') out.habits.enabled = habits.enabled
+  if (Number.isFinite(Number(habits.noticeSeenAt)) && Number(habits.noticeSeenAt) > 0) {
+    out.habits.noticeSeenAt = Number(habits.noticeSeenAt)
+  }
+  // FR-56 §4.1: background process model selection (three values, fail closed
+  // on invalid input; invalid values are preserved so GET /api/settings can
+  // flag `invalid:true` instead of silently rewriting them).
+  out.backgroundModel = normalizeBackgroundModelConfig(input.backgroundModel)
   // v1.0 batch 5 (FR-50): interface locale (zh default, en fallback). Only the
   // two supported locales are persisted; anything else falls back to default.
   if (typeof input.locale === 'string' && LOCALES.includes(input.locale.trim().toLowerCase())) {
@@ -88,6 +104,12 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     turnTail: { ...current.turnTail, ...(isPlain(patch.turnTail) ? patch.turnTail : {}) },
     embed: { ...current.embed, ...(isPlain(patch.embed) ? patch.embed : {}) },
     context: { ...current.context, ...(isPlain(patch.context) ? patch.context : {}) },
+    habits: { ...current.habits, ...(isPlain(patch.habits) ? patch.habits : {}) },
+    // FR-56: the section is complete as sent (mode + provider/model/notice);
+    // replacement keeps stale provider/model from leaking across mode changes.
+    ...(patch.backgroundModel !== undefined
+      ? { backgroundModel: isPlain(patch.backgroundModel) ? patch.backgroundModel : {} }
+      : {}),
     ...(patch.locale !== undefined ? { locale: patch.locale } : {}),
     updatedAt: now,
   })
@@ -437,28 +459,54 @@ function heartbeatSummary(store, root, subjectId, env, now) {
  * bare row id (opaque handle only). The owner-facing labelled list lives on
  * the settings page; observability only reports counts/strength/timestamps.
  */
-function habitSummary(store, subjectId) {
+function habitSummary(store, subjectId, { root = null, env = process.env, now = Date.now() } = {}) {
   const label = '影子习惯（仅记录）'
   let rows = []
   try {
-    rows = store.db.prepare(`SELECT strength, use_count, success_count, corrected_count,
+    rows = store.db.prepare(`SELECT id, cue, action, result, strength, use_count, success_count, failure_count, corrected_count,
       last_outcome, last_outcome_at, last_used_at, updated_at
       FROM habit_patterns WHERE subject_id = ? ORDER BY strength DESC, last_used_at DESC`).all(subjectId)
   } catch {
-    return { label, readonly: true, total: null, items: [] }
+    return { label, readonly: true, total: null, enabled: null, lastRun: null, noiseSkipped: null, items: [] }
   }
-  const items = rows.slice(0, 50).map((row, index) => ({
-    handle: `habit-shadow-${index + 1}`,
-    strength: Number(row.strength) || 0,
-    useCount: Number(row.use_count) || 0,
-    successCount: Number(row.success_count) || 0,
-    correctedCount: Number(row.corrected_count) || 0,
-    lastOutcome: row.last_outcome ?? null,
-    lastOutcomeAt: row.last_outcome_at ?? null,
-    lastUsedAt: row.last_used_at ?? null,
-    updatedAt: row.updated_at ?? null,
-  }))
-  return { label, readonly: true, total: rows.length, items }
+  const items = rows.slice(0, 50).map((row, index) => {
+    const safe = habitRowSummary(row)
+    return {
+      handle: `habit-shadow-${index + 1}`,
+      strength: safe.strength,
+      useCount: safe.useCount,
+      successCount: safe.successCount,
+      failureCount: safe.failureCount,
+      correctedCount: safe.correctedCount,
+      state: safe.evidenceState,
+      evidenceCount: safe.evidenceCount,
+      lastOutcome: safe.lastOutcome,
+      lastOutcomeAt: safe.lastOutcomeAt,
+      lastUsedAt: safe.lastUsedAt,
+      updatedAt: row.updated_at ?? null,
+    }
+  })
+  let enabled = null
+  try {
+    const processes = readProcessSwitches({ root, env }).processes
+    enabled = Boolean(processes) && readHabitSwitch({ root, env }).enabled
+  } catch { enabled = null }
+  let lastRun = null
+  let noiseSkipped = null
+  try {
+    const run = store.db.prepare(`SELECT status, finished_at, output_json FROM process_runs
+      WHERE process = 'habit' AND subject_id = ? ORDER BY finished_at DESC LIMIT 1`).get(subjectId)
+    if (run) {
+      lastRun = { status: run.status ?? null, finishedAt: run.finished_at ?? null }
+      try {
+        const receipt = JSON.parse(run.output_json ?? '{}')
+        if (receipt && typeof receipt === 'object' && Number.isFinite(Number(receipt.noiseSkipped))) {
+          noiseSkipped = Number(receipt.noiseSkipped)
+        }
+      } catch { noiseSkipped = null }
+    }
+  } catch { lastRun = null; noiseSkipped = null }
+  return { label, readonly: true, total: rows.length, enabled, lastRun, noiseSkipped, items }
 }
 
 function usageSignalSummary(store, root, env, now) {
@@ -470,6 +518,67 @@ function usageSignalSummary(store, root, env, now) {
     signalsToday = Number(row?.n) || 0
   } catch { signalsToday = null }
   return { writebackEnabled, signalsToday }
+}
+
+/**
+ * FR-56 §4.4: background-model observability. `current` is `follow-main`,
+ * `off` or `<provider>/<model>`; `follow-main` also carries `resolved`
+ * (the plugin config main chain). Audit rows are projected onto a fixed
+ * field whitelist (no message text, no prompt, no secret).
+ */
+function backgroundModelSummary(store, root, subjectId, env, config, settings) {
+  let resolution
+  try {
+    resolution = resolveBackgroundModel({
+      settings: settings ?? (root ? readUiSettings(root) : null), env, config, root,
+    })
+  } catch {
+    resolution = resolveBackgroundModel({ settings: { backgroundModel: { mode: '' } }, env: {}, config, root })
+  }
+  let lastSwitch = null
+  let lastError = resolution.invalid ? { at: null, code: resolution.code } : null
+  try {
+    if (store?.db?.prepare) {
+      const sw = store.db.prepare(
+        `SELECT payload_json, created_at FROM audit_log
+         WHERE subject_id = ? AND event = 'background_model_changed'
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      ).get(subjectId)
+      if (sw) {
+        let payload = {}
+        try { payload = JSON.parse(sw.payload_json ?? '{}') } catch {}
+        lastSwitch = {
+          at: sw.created_at ?? null,
+          from: typeof payload.from === 'string' ? payload.from : null,
+          to: typeof payload.to === 'string' ? payload.to : null,
+          provider: typeof payload.provider === 'string' ? payload.provider : null,
+          model: typeof payload.model === 'string' ? payload.model : null,
+          noticeSeen: payload.noticeSeen === true,
+        }
+      }
+      const err = store.db.prepare(
+        `SELECT payload_json, created_at FROM audit_log
+         WHERE subject_id = ? AND event = 'background_model_invalid'
+         ORDER BY created_at DESC, rowid DESC LIMIT 1`,
+      ).get(subjectId)
+      if (err) {
+        let payload = {}
+        try { payload = JSON.parse(err.payload_json ?? '{}') } catch {}
+        lastError = {
+          at: err.created_at ?? null,
+          code: typeof payload.code === 'string' ? payload.code : 'BACKGROUND_MODEL_INVALID',
+        }
+      }
+    }
+  } catch { /* partial schema: leave nulls */ }
+  return {
+    current: resolution.current,
+    resolved: resolution.resolved ?? null,
+    invalid: resolution.invalid === true,
+    source: resolution.source,
+    lastSwitch,
+    lastError,
+  }
 }
 
 /**
@@ -657,7 +766,8 @@ export function computeObservability(store, {
     processes: processSummary(store, root, subjectId, env),
     heartbeat: heartbeatSummary(store, root, subjectId, env, now),
     usageSignal: usageSignalSummary(store, root, env, now),
-    habits: habitSummary(store, subjectId),
+    habits: habitSummary(store, subjectId, { root, env, now }),
+    model: backgroundModelSummary(store, root, subjectId, env, config, settings),
     docs: docsSummary(store, subjectId),
     graph: graphSummary(store, root, subjectId, env, settings, now),
     context: contextSummary(store, root, subjectId, env, settings, now),
@@ -695,5 +805,23 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
       noticeSeenAt: settings.context?.noticeSeenAt ?? null,
       trace: resolveContextTraceEnabled({ settings, env }),
     },
+    habits: {
+      enabled: (() => {
+        try {
+          const fromSettings = settings?.habits?.enabled
+          if (typeof fromSettings === 'boolean') return fromSettings
+          const raw = env?.LIFE_HABIT_ENABLED
+          if (raw !== undefined && raw !== null && raw !== '') {
+            return !['0', 'false', 'off', 'no'].includes(String(raw).trim().toLowerCase())
+          }
+          return true
+        } catch { return true }
+      })(),
+      noticeSeenAt: settings.habits?.noticeSeenAt ?? null,
+    },
+    // FR-56 §4.1: three-value background process model selection. Invalid
+    // selections are reported (`invalid:true`, effective mode `off`) instead
+    // of being silently rewritten.
+    backgroundModel: publicBackgroundModel(resolveBackgroundModel({ settings, env, config, root })),
   }
 }

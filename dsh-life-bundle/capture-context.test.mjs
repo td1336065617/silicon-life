@@ -7,7 +7,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
@@ -514,4 +514,22 @@ test('FR-41/Q2 wiring: pre-step auto-tag writes rule tags only after notice ack;
   const afterOff = tags()
   assert.equal(afterOff.some((row) => row.owner_id === 'ep-new'), false, 'switch off stops rule writes')
   assert.equal(afterOff.filter((row) => row.source === 'rule' && row.state === 'active').length, activeBeforeOff, 'existing rule tags are kept')
+})
+
+test('FR-56 bridge: capture publishes its effective plugin config main chain to plugin-main.json', async (t) => {
+  const { dir } = setup(t, { context: false })
+  const host = fakeHostCtx()
+  try {
+    apply(host.ctx, {
+      root: dir, subjectId: 'default', logPath: join(dir, 'events.ndjson'),
+      provider: 'plugin-p', model: 'plugin-m',
+    })
+    const bridge = JSON.parse(readFileSync(join(dir, 'plugin-main.json'), 'utf8'))
+    assert.equal(bridge.v, 1)
+    assert.equal(bridge.provider, 'plugin-p')
+    assert.equal(bridge.model, 'plugin-m')
+    assert.equal(typeof bridge.updatedAt, 'number')
+  } finally {
+    await disposeAll(host.effects)
+  }
 })

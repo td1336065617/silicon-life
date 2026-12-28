@@ -15,6 +15,7 @@ import { collectTombstoneTargets } from './consolidation-conflicts.mjs'
 import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
 import { assertDeleteAuthorization, DeleteInventoryError } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
+import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
 
@@ -1546,6 +1547,14 @@ export class LifeStore {
       try {
         graph.invalidateRelationsForSource(this, { subjectId: row.subject_id, kind: 'episode', sourceId: id, now })
       } catch { /* v6 graph tables absent on a pre-v6 database */ }
+      // FR-60 §3.6: habit evidence pointing at a deleted source episode is
+      // stripped in the same transaction (<3 valid refs -> insufficient).
+      try {
+        const detached = detachHabitEvidence(this.db, row.subject_id, id, { guard: false, now })
+        if (detached.count > 0) {
+          this.recordAudit(row.subject_id, 'habit_evidence_detached', { count: detached.count, state: detached.state })
+        }
+      } catch { /* habit table absent on an older database */ }
     })
     return true
   }
@@ -1790,6 +1799,40 @@ export class LifeStore {
     return Number(changes) > 0
   }
 
+  /**
+   * FR-60 §3.1: update only the versioned `result` sidecar of one habit row,
+   * scoped to its subject (never touches cue/action/strength fields).
+   */
+  updateHabitMeta(id, patch = {}) {
+    if (typeof id !== 'string' || id.length === 0) return false
+    const now = patch.updatedAt ?? patch.updated_at ?? Date.now()
+    const changes = this.db.prepare('UPDATE habit_patterns SET result = ?, updated_at = ? WHERE id = ? AND subject_id = ?')
+      .run(patch.result ?? null, now, id, patch.subjectId ?? 'default').changes
+    return Number(changes) > 0
+  }
+
+  /**
+   * Read-only cleaning for owner exports: drop evidence refs whose episode is
+   * deleted or behind an active guard. Never writes the database.
+   */
+  _cleanHabitRowForExport(row, subjectId) {
+    const sidecar = parseHabitSidecar(row.result)
+    if (!sidecar) return row
+    let dropped = new Set()
+    try {
+      for (const episode of this.db.prepare('SELECT id FROM episodes WHERE subject_id = ? AND deleted = 1').all(subjectId)) {
+        dropped.add(`episode:${episode.id}`)
+      }
+      for (const guard of this.db.prepare(`SELECT target_id FROM recall_guards
+        WHERE subject_id = ? AND target_kind = 'episode' AND revoked_at IS NULL`).all(subjectId)) {
+        dropped.add(`episode:${guard.target_id}`)
+      }
+    } catch { dropped = new Set() }
+    if (dropped.size === 0) return row
+    const evidenceRefs = sidecar.evidenceRefs.filter((ref) => !dropped.has(ref))
+    return { ...row, result: JSON.stringify({ ...sidecar, evidenceRefs }) }
+  }
+
   /* ---- v0.9 batch 5: wake checkpoint accessors (FR-37) ---- */
 
   /** Persisted wake tick checkpoint (wake_scheduler_meta), null when unset. */
@@ -2011,7 +2054,8 @@ export class LifeStore {
         polarity, excerpt_hash, observed_at, state, created_at FROM relationship_evidence WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
       affectMarkers: this.db.prepare(`SELECT id, subject_id, kind, intensity, half_life_hours, evidence_refs_json, state,
         created_at, expires_at FROM affect_markers WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
-      habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId),
+      habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
+        .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,
         input_count, output_count, lease_epoch, attempts, started_at, finished_at FROM process_runs WHERE subject_id = ? ORDER BY started_at`).all(subjectId),
       processQueue: this.db.prepare(`SELECT id, process, subject_id, item_key, due_at, status, attempts, claimed_at,
@@ -3606,6 +3650,7 @@ export class LifeStore {
           .run(policy, reason, authorizationRef, now, existing.id)
         const row = this.db.prepare('SELECT * FROM recall_guards WHERE id = ?').get(existing.id)
         this._guardAudit(subjectId, 'context_guard_set', row, { actor, updated: true, now })
+        this._detachHabitGuard(subjectId, targetKind, targetId, now)
         return { ok: true, id: row.id, created: false, row }
       }
       const id = `${GUARD_ID_PREFIX}${randomUUID()}`
@@ -3616,8 +3661,20 @@ export class LifeStore {
       )
       const row = this.db.prepare('SELECT * FROM recall_guards WHERE id = ?').get(id)
       this._guardAudit(subjectId, 'context_guard_set', row, { actor, updated: false, now })
+      this._detachHabitGuard(subjectId, targetKind, targetId, now)
       return { ok: true, id, created: true, row }
     })
+  }
+
+  /** FR-60 §3.6: a guard on an episode also marks habit evidence as guarded. */
+  _detachHabitGuard(subjectId, targetKind, targetId, now) {
+    if (targetKind !== 'episode') return
+    try {
+      const detached = detachHabitEvidence(this.db, subjectId, targetId, { guard: true, now })
+      if (detached.count > 0) {
+        this.recordAudit(subjectId, 'habit_evidence_detached', { count: detached.count, state: detached.state })
+      }
+    } catch { /* habit table absent on an older database */ }
   }
 
   _guardAudit(subjectId, event, row, { actor, updated, now, reason = null } = {}) {

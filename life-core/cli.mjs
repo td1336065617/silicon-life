@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, rmSync } from 'node:fs'
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { LifeStore } from './index.mjs'
@@ -12,6 +12,8 @@ import {
 import { restoreLifePackage } from './restore-package.mjs'
 import { WriterLease } from './writer-lease.mjs'
 import { GovernanceLedger } from './governance-ledger.mjs'
+import { Ledger } from './ledger.mjs'
+import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-noise.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { runMigrations, dryRunMigrations, CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
@@ -80,6 +82,12 @@ const usage = `usage:
       C-08 owner rollback of one applied quiet-organize run: old ids are restored
       only when their version still matches the preimage (otherwise conflicts[]
       and a non-zero exit), new ids become tombstones (ledger + HWM + audit).
+  node cli.mjs habits-noise <life.db> --dry-run | --apply --ledger <ledger.db> --hwm <ledger.hwm> [--subject <id>]
+      PR-1 one-off cleanup of noise habit rows (cue/action stopword, <2 chars,
+      numeric or symbol). --dry-run is read-only (opens the db readOnly and
+      prints counts + habit ids + reason codes only). --apply takes the writer
+      lease, requires existing --ledger/--hwm, writes the tombstone FIRST,
+      deletes the exact ids in one transaction, then audits counts only.
   node cli.mjs --help`
 
 /** One-line next step appended to C-08 / binding refusals (message only; code/exit unchanged). */
@@ -175,6 +183,14 @@ async function withWriterLease({ targetPath, label, sidecar = false, waitMs = LE
 }
 
 const OPTION_SPECS = {
+  'habits-noise': {
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--apply': { key: 'apply', kind: 'flag' },
+    '--ledger': { key: 'ledgerPath', kind: 'single' },
+    '--hwm': { key: 'hwmPath', kind: 'single' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+  },
   restore: {
     '--disaster-recovery': { key: 'disasterRecovery', kind: 'flag' },
     '--tombstone-ledger': { key: 'tombstoneLedgerPath', kind: 'single' },
@@ -1065,6 +1081,79 @@ async function handleSleep(args) {
   }
 }
 
+async function handleHabitsNoise(args) {
+  const { positionals, options } = parseCommandArgs('habits-noise', args)
+  const [dbPath] = positionals
+  if (!dbPath) {
+    throw new CliError('CLI_MISSING_ARGS', 'habits-noise requires <life.db> --dry-run | --apply --ledger <ledger.db> --hwm <ledger.hwm> (see --help)')
+  }
+  if (Boolean(options.dryRun) === Boolean(options.apply)) {
+    throw new CliError('CLI_USAGE', 'habits-noise requires exactly one of --dry-run or --apply', 2)
+  }
+  if (options.apply === true && (!options.ledgerPath || !options.hwmPath)) {
+    throw new CliError('CLI_MISSING_ARGS', 'habits-noise --apply is fail-closed: --ledger <ledger.db> and --hwm <ledger.hwm> are required', 2)
+  }
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+
+  if (options.dryRun === true) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const rows = db.prepare('SELECT id, cue, action FROM habit_patterns WHERE subject_id = ?').all(subjectId)
+      const targets = findHabitNoise(rows)
+      console.log(JSON.stringify({
+        ok: true, mode: 'dry-run', subjectId, matched: targets.length, deleted: 0,
+        targets, byReason: byReason(targets),
+      }))
+    } finally { db.close() }
+    return
+  }
+
+  const result = await withWriterLease({ targetPath: dbPath, label: 'habits-noise' }, async () => {
+    // audit-v200: the ledger/HWM pre-check runs INSIDE the writer lease so the
+    // check and the tombstone-first delete cannot be separated by a concurrent
+    // writer (TOCTOU). Still fail-closed before opening the db or deleting.
+    if (!existsSync(options.ledgerPath) || !existsSync(options.hwmPath)) {
+      throw new CliError('HABIT_LEDGER_MISSING', `habits-noise --apply requires existing --ledger and --hwm (${options.ledgerPath}, ${options.hwmPath}); nothing was deleted`, 1)
+    }
+    // Verify HWM consistency under the lease, before touching habit rows.
+    try {
+      const probe = new Ledger(options.ledgerPath, options.hwmPath)
+      probe.close()
+    } catch (error) {
+      throw new CliError('HABIT_LEDGER_INVALID', `deletion ledger is unreadable/inconsistent (${options.ledgerPath}): ${error?.message ?? error}; nothing was deleted`, 1)
+    }
+    const db = new DatabaseSync(dbPath)
+    try {
+      const rows = db.prepare('SELECT id, cue, action FROM habit_patterns WHERE subject_id = ?').all(subjectId)
+      const targets = findHabitNoise(rows)
+      if (targets.length === 0) {
+        return {
+          ok: true, mode: 'apply', deleted: 0, tombstoneSeq: null, auditLogged: false,
+          ledger: { ledgerPath: options.ledgerPath, hwmPath: options.hwmPath, hwm: null },
+        }
+      }
+      const ids = targets.map((target) => target.id)
+      const removed = deleteHabitRowsWithTombstone({
+        db, subjectId, ids,
+        ledgerPath: options.ledgerPath, hwmPath: options.hwmPath, now,
+        scope: 'habit_noise_cleanup', transaction: true,
+        audit: (count) => {
+          db.prepare('INSERT INTO audit_log (id, subject_id, event, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
+            .run(`audit:${randomUUID()}`, subjectId, 'habit_noise_cleared', JSON.stringify({ count, dryRun: false }), now)
+        },
+      })
+      return {
+        ok: true, mode: 'apply', deleted: removed.deleted, tombstoneSeq: removed.tombstoneSeq,
+        auditLogged: true,
+        ledger: { ledgerPath: options.ledgerPath, hwmPath: options.hwmPath, hwm: removed.tombstoneSeq },
+      }
+    } finally { db.close() }
+  })
+  console.log(JSON.stringify(result))
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   const [cmd, ...args] = argv
@@ -1161,6 +1250,8 @@ async function main() {
     await handleReindex(args)
   } else if (cmd === 'sleep') {
     await handleSleep(args)
+  } else if (cmd === 'habits-noise') {
+    await handleHabitsNoise(args)
   } else {
     console.log(usage); process.exitCode = 2
   }

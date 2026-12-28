@@ -305,7 +305,7 @@ function panelFetch(calls, extraBodies = {}) {
     '/api/extras': {
       prospective: [], decisions: [], audit: [],
       sandbox: [{ id: 'sandbox:1', kind: 'note', status: 'active', content: '沙箱草稿' }],
-      habits: [{ id: 'habit:1', cue: '早上', action: '喝咖啡', result: '清醒' }],
+      habits: [{ id: 'habit:1', cue: '早上', action: '喝咖啡', evidenceState: 'active', result: { v: 1, outcome: 'success', lastOutcomeAt: null, evidenceCount: 3 } }],
     },
     '/api/expressions?limit=50': { expressions: [], authorizations: [], counts: { expressions: 0, authorizations: 0 } },
     '/api/memory/update': { ok: true, changed: true },
@@ -437,7 +437,13 @@ test('DSH page: deletes are two-step inline confirmations (memory / candidate / 
   await panel.findButton('更多').props.onClick()
   await panel.pump()
   assert.ok(panel.text().includes('沙箱草稿'))
-  assert.ok(panel.text().includes('早上 → 喝咖啡 → 清醒'))
+  // FR-60: the DSH panel habit list is read-only and renders the safe
+  // projection only (no raw result concatenation, no delete button).
+  assert.ok(panel.text().includes('早上 → 喝咖啡'))
+  assert.ok(panel.text().includes('仅记录'))
+  assert.ok(panel.text().includes('结果：success（依据 3 条）'))
+  assert.equal(panel.findButtonExact('清除'), undefined, 'habit list has no delete button')
+  assert.equal(posts('/api/habit/delete').length, 0)
 
   panel.findButtonExact('删除').props.onClick()
   await panel.pump()
@@ -447,16 +453,6 @@ test('DSH page: deletes are two-step inline confirmations (memory / candidate / 
   await settle()
   assert.equal(posts('/api/sandbox/delete').length, 1)
   assert.deepEqual(posts('/api/sandbox/delete')[0].body, { id: 'sandbox:1' }, 'sandbox delete payload is unchanged')
-
-  panel.findButtonExact('清除').props.onClick()
-  await panel.pump()
-  assert.equal(posts('/api/habit/delete').length, 0, 'habit: first click must only arm')
-  assert.ok(panel.findButtonExact('确认清除？'), 'habit arming shows 确认清除？')
-  assert.ok(panel.findButtonExact('取消'), 'habit arming shows 取消')
-  panel.findButtonExact('确认清除？').props.onClick()
-  await settle()
-  assert.equal(posts('/api/habit/delete').length, 1)
-  assert.deepEqual(posts('/api/habit/delete')[0].body, { id: 'habit:1' }, 'habit delete payload is unchanged')
 })
 
 test('DSH page: sandbox 新增注记 uses an inline input and posts {kind:"note", content}', async () => {

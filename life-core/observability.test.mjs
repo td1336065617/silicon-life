@@ -25,7 +25,7 @@ const NOW = new Date(2026, 11, 25, 12, 0, 0).getTime()
 test('ui-settings: missing file -> defaults; write merges sections atomically with 0600', () => {
   const dir = mkdtempSync(join(tmpdir(), 'life-obs-'))
   try {
-    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {} })
+    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {}, habits: {}, backgroundModel: {} })
     const written = writeUiSettings(dir, { quietOrganize: { enabled: true, noticeSeenAt: 123 }, turnTail: { mode: 'transparent' } }, { now: 555 })
     assert.equal(written.quietOrganize.enabled, true)
     assert.equal(written.turnTail.mode, 'transparent')
@@ -72,9 +72,24 @@ test('computeObservability: shape, null for missing sources, goals <= 2 with tru
     addGoal('g3', '已经过期的目标', NOW - 1000)
     const obs = computeObservability(store, { root: dir, now: NOW, subjectId: 'default', env: {} })
     assert.equal(obs.ok, true)
-    for (const key of ['backup', 'budget', 'selfState', 'traces', 'lease', 'sleep', 'embed', 'quietOrganize', 'goals', 'turnTail', 'settings']) {
+    for (const key of ['backup', 'budget', 'selfState', 'traces', 'lease', 'sleep', 'embed', 'quietOrganize', 'goals', 'turnTail', 'settings', 'model']) {
       assert.ok(key in obs, `missing ${key}`)
     }
+    // FR-56: background-model observability shape (default follow-main).
+    assert.deepEqual(Object.keys(obs.model).sort(), ['current', 'invalid', 'lastError', 'lastSwitch', 'resolved', 'source'])
+    assert.equal(obs.model.current, 'follow-main')
+    assert.equal(obs.model.invalid, false)
+    assert.equal(obs.model.lastSwitch, null)
+    assert.equal(obs.model.lastError, null)
+    // No injected/env/plugin-main.json truth: follow-main stays unresolved,
+    // never a hard-coded qianwen default.
+    assert.equal(obs.model.resolved, null)
+    assert.equal(JSON.stringify(obs.model).includes('qianwen'), false)
+    const modelView = publicSettings(dir, { env: {} })
+    assert.equal(modelView.backgroundModel.mode, 'follow-main')
+    assert.equal(modelView.backgroundModel.invalid, false)
+    assert.equal(modelView.backgroundModel.noticeSeenAt, null)
+    assert.equal(modelView.backgroundModel.resolved, null)
     assert.equal(obs.backup.lastAt, null)
     assert.equal(obs.selfState.tokens, null)
     assert.equal(obs.sleep.lastRunAt, null)
