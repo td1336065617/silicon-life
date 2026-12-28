@@ -1,5 +1,13 @@
 # 硅基生命 CHANGELOG
 
+## [2.2.2] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（bundle 145/145；life-core 1278/1278）
+
+### 修复
+- DSH「生命记忆」面板点「更多」后整页空白、必须刷新才能退回：`renderMore` 的习惯卡片把 `badge('Muted')`（一个 React 元素）放进了 `style` 属性，React 对 style 值做 String() 时撞上元素的 `$$typeof` Symbol，抛 `TypeError: Cannot convert a Symbol value to a string` 导致整个 main slot 被错误边界卸载。改为 `{ ...theme.badge, ...theme.badgeMuted }`。
+- 新增 `client-theme.test.mjs` 第 4 条：`style` 不得是辅助函数调用 / React 元素，并锁住修复后的徽章写法；回退到旧行即红。
+
 ## [2.2.1] - 2026-12-28
 
 > 审计：自测 + 变异检验（未独立审计）· 可发布（bundle 144/144；lead 复跑）
