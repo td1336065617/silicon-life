@@ -1124,6 +1124,7 @@ export const MESSAGES = Object.freeze({
     "ui.1031": "身份与主动性",
     "ui.1032": "高级与排查",
     "ui.1033": "高级：token、地址与危险操作",
+    "ui.1034": "补写于 {date}",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2213,6 +2214,7 @@ export const MESSAGES = Object.freeze({
     "ui.1031": "Identity & initiative",
     "ui.1032": "Advanced & troubleshooting",
     "ui.1033": "Advanced: token, address and danger zone",
+    "ui.1034": "Backfilled {date}",
   }),
 })
 

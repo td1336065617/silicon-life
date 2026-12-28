@@ -16,6 +16,9 @@ import { Ledger } from './ledger.mjs'
 import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-noise.mjs'
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
+import {
+  summarizeDiaryBackfill, pruneDeadDiaryRefs, drainDiaryBackfill, createHttpDiaryModel, recordDiaryBackfillAudit,
+} from './diary-backfill.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { runMigrations, dryRunMigrations, CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
@@ -86,6 +89,8 @@ const usage = `usage:
       and a non-zero exit), new ids become tombstones (ledger + HWM + audit).
   node cli.mjs habits-noise <life.db> --dry-run | --apply --ledger <ledger.db> --hwm <ledger.hwm> [--subject <id>]
   node cli.mjs agent-noise <life.db> --dry-run | --apply [--subject <id>]
+  node cli.mjs diary-backfill <life.db> --dry-run | --drain [--max n] [--prune-refs] [--model-url URL] [--model-key KEY] [--model-name NAME]
+      v2.17.0: today-first plan + backlog drain; --drain needs a diary model (or LIFE_DIARY_MODEL_URL/KEY/NAME).
       clean subagent-session capture noise: sessions whose first episode starts with
       "Agent lead sent a message" or is a tool message get their episodes soft-deleted
       (+FTS), derived candidates and source envelopes removed, count-only audit.
@@ -202,6 +207,18 @@ const OPTION_SPECS = {
     '--apply': { key: 'apply', kind: 'flag' },
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
+  },
+  'diary-backfill': {
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--drain': { key: 'drain', kind: 'flag' },
+    '--prune-refs': { key: 'pruneRefs', kind: 'flag' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+    '--max': { key: 'max', kind: 'single' },
+    '--backup-dir': { key: 'backupDir', kind: 'single' },
+    '--model-url': { key: 'modelUrl', kind: 'single' },
+    '--model-key': { key: 'modelKey', kind: 'single' },
+    '--model-name': { key: 'modelName', kind: 'single' },
   },
   'memory-hygiene': {
     '--dry-run': { key: 'dryRun', kind: 'flag' },
@@ -1201,6 +1218,73 @@ async function handleAgentNoise(args) {
   console.log(JSON.stringify(result))
 }
 
+async function handleDiaryBackfill(args) {
+  const { positionals, options } = parseCommandArgs('diary-backfill', args)
+  const [dbPath] = positionals
+  if (!dbPath) throw new CliError('CLI_MISSING_ARGS', 'diary-backfill requires <life.db> --dry-run | --drain')
+  if (Boolean(options.dryRun) === Boolean(options.drain)) {
+    throw new CliError('CLI_USAGE', 'diary-backfill requires exactly one of --dry-run or --drain', 2)
+  }
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+  if (options.dryRun === true) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const summary = summarizeDiaryBackfill(db, { subjectId, now })
+      const prune = pruneDeadDiaryRefs(db, { subjectId, dryRun: true, now })
+      console.log(JSON.stringify({ ok: true, mode: 'dry-run', subjectId, ...summary, deadRefPrune: prune }))
+    } finally { db.close() }
+    return
+  }
+  const modelUrl = options.modelUrl ?? process.env.LIFE_DIARY_MODEL_URL
+  const modelKey = options.modelKey ?? process.env.LIFE_DIARY_MODEL_KEY
+  const modelName = options.modelName ?? process.env.LIFE_DIARY_MODEL_NAME ?? 'deepseek-v4.1-flash-1214'
+  if (!modelUrl || !modelKey) {
+    throw new CliError('CLI_USAGE', 'diary-backfill --drain needs a diary model: --model-url/--model-key or LIFE_DIARY_MODEL_URL/LIFE_DIARY_MODEL_KEY', 2)
+  }
+  const max = options.max === undefined ? 500 : Number(options.max)
+  if (!Number.isInteger(max) || max < 1) throw new CliError('CLI_USAGE', 'diary-backfill: --max must be a positive integer', 2)
+  const backupDir = options.backupDir ?? process.env.LIFE_BACKUP_DIR ?? join(dirname(dbPath), 'backups')
+  const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)
+  const backupPath = join(backupDir, `life-pre-diary-backfill-${stamp}.db`)
+  if (existsSync(backupPath)) throw new CliError('BACKUP_EXISTS', `backup already exists: ${backupPath}`, 1)
+  mkdirSync(backupDir, { recursive: true })
+  const result = await withWriterLease({ targetPath: dbPath, label: 'diary-backfill' }, async () => {
+    const store = new LifeStore(dbPath, { backup: false })
+    try {
+      const backup = store.backupTo(backupPath)
+      store.writeBackupManifest(backupPath)
+      const before = summarizeDiaryBackfill(store.db, { subjectId, now })
+      const pruned = options.pruneRefs
+        ? pruneDeadDiaryRefs(store.db, { subjectId, dryRun: false, now })
+        : { diaries: before.diaries, touched: 0, removed: 0, skipped: true }
+      const model = createHttpDiaryModel({ baseUrl: modelUrl, apiKey: modelKey, model: modelName })
+      const drained = await drainDiaryBackfill(store, { subjectId, now, model, max })
+      recordDiaryBackfillAudit(store, {
+        subjectId, now,
+        payload: {
+          written: drained.written, attempted: drained.attempted, failures: drained.failures.length,
+          lastReason: drained.lastReason, prunedRefs: pruned.removed, touchedDiaries: pruned.touched,
+          uncoveredBefore: before.uncovered, deadRefsBefore: before.deadRefs,
+        },
+      })
+      const after = summarizeDiaryBackfill(store.db, { subjectId, now })
+      return {
+        ok: true, mode: 'drain', subjectId,
+        backupPath: backup.destination, backupHash: backup.hash,
+        pruned, drained,
+        before: { uncovered: before.uncovered, deadRefs: before.deadRefs, plansPending: before.plansPending },
+        after: {
+          uncovered: after.uncovered, deadRefs: after.deadRefs, plansPending: after.plansPending,
+          uncoveredByDay: after.uncoveredByDay,
+        },
+      }
+    } finally { store.close() }
+  })
+  console.log(JSON.stringify(result))
+}
+
 async function handleMemoryHygiene(args) {
   const { positionals, options } = parseCommandArgs('memory-hygiene', args)
   const [dbPath] = positionals
@@ -1337,6 +1421,8 @@ async function main() {
     await handleHabitsNoise(args)
   } else if (cmd === 'memory-hygiene') {
     await handleMemoryHygiene(args)
+  } else if (cmd === 'diary-backfill') {
+    await handleDiaryBackfill(args)
   } else if (cmd === 'agent-noise') {
     await handleAgentNoise(args)
   } else {

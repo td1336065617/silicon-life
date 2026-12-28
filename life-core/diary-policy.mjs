@@ -421,11 +421,27 @@ export function planDiaryWindow({
 
   const windows = buildIdleWindows(live, cfg)
   let candidate = null
-  for (const window of windows) {
-    const segment = firstMissingSegment(window.episodes, covered, max)
-    if (segment) {
-      candidate = { window, segment }
-      break
+  // v2.17.0 (today-first): the most recent window (usually today's) is planned
+  // before any historical backlog. Without this, a month of uncovered old
+  // episodes kept every diary pinned to the same old day (the v2.14-era
+  // backlog wrote 100 diaries all dated 2026-12-24). Backfill keeps its
+  // original oldest-first order once the latest window is covered or not
+  // quiet yet, and the minEpisodes gate still applies to the latest window.
+  const latestWindow = windows.length > 0 ? windows[windows.length - 1] : null
+  if (latestWindow) {
+    const segment = firstMissingSegment(latestWindow.episodes, covered, max)
+    const lastAt = latestWindow.episodes[latestWindow.episodes.length - 1].created_at
+    if (segment && latestWindow.episodes.length >= cfg.minEpisodes && nowMs >= lastAt + cfg.idleMs) {
+      candidate = { window: latestWindow, segment }
+    }
+  }
+  if (!candidate) {
+    for (const window of windows) {
+      const segment = firstMissingSegment(window.episodes, covered, max)
+      if (segment) {
+        candidate = { window, segment }
+        break
+      }
     }
   }
   if (!candidate) return { due: false, reason: 'no_episodes', subjectId }
