@@ -1,5 +1,20 @@
 # 硅基生命 CHANGELOG
 
+## [2.9.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1308/1308；bundle 149/149）
+
+### 新增
+- **身份契约自提议**（设计《硅基生命-设计-v2.9.md》）：schema v8 `identity_proposals` 表 + `life-core/identity-proposal.mjs`。
+  - draft 清洗（voiceAndName/mayChange/constitutionCore/mustKeep 四键）与摘要；create 去重 30 天、同时 proposed ≤3。
+  - `decideIdentityProposal`：owner approve → 以「现契约 + draft 覆盖」走 `createIdentityContract`（approvedBy=owner、auditRef）→ 版本 +1、旧版 superseded；reject 永久不生效；仅 proposed 可决定。
+  - 端点：`GET /api/identity-proposals`、`POST /api/identity-proposal/create|decide`；audit `identity_proposal_created/approved/rejected`。
+- 测试：`identity-proposal.test.mjs`(3)（draft / 上限去重 / approve→v2 / reject 终局 / HTTP 三端点 + 401 + audit）；反向验证：approve 分支改走 reject → 红。
+- schema v7→v8：`ensureV8Ddl`、`KNOWN_SCHEMA_VERSIONS`=[1..8]、`STARTABLE_SCHEMA_VERSIONS`=[3..8]、`identity_proposals` 登记进 delete-inventory / governance 表清单；既有迁移/导出/导入测试的版本期望同步到 8。
+
+### 变更
+- 无其它行为变化（不注入、不改宪法默认值、不改 genesis）。
+
 ## [2.8.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1305/1305；bundle 149/149）

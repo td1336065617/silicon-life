@@ -90,6 +90,7 @@ import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
 import { listInitiatives, createInitiative, decideInitiative, generateInitiatives } from './initiative.mjs'
 import { reconcileMemories } from './memory-reconcile.mjs'
+import { listIdentityProposals, createIdentityProposal, decideIdentityProposal } from './identity-proposal.mjs'
 import {
   resolveBackgroundModel, validateBackgroundModelSelection,
   normalizeBackgroundModelConfig, publicBackgroundModel,
@@ -5605,6 +5606,60 @@ async function loadDocProposals() {
           }
         } catch { view.context = { ...(view.context ?? {}), noticeSeen: false } }
         return json(res, 200, { ok: true, ...view })
+      }
+      if (req.method === 'GET' && url.pathname === '/api/identity-proposals') {
+        // v2.9.0 身份契约自提议：候选草案（新→旧，≤50）。
+        let proposals = []
+        try { proposals = listIdentityProposals(store.db, DEFAULT_SUBJECT, { limit: 50 }) } catch { proposals = [] }
+        return json(res, 200, { ok: true, proposals })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/identity-proposal/create') {
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.identity-proposal.create')
+        const result = await runWrite(ctx, {
+          targetId: 'identity-proposal:new',
+          snapshot: () => null,
+          mutate: () => {
+            const created = createIdentityProposal(store.db, {
+              subjectId: ctx.subjectId, draft: payload.draft, summary: payload.summary ?? null,
+              rationale: payload.rationale ?? null, now: Date.now(),
+            })
+            if (!created.ok) throw badRequest(created.code)
+            if (!created.duplicate) {
+              try { store.recordAudit(ctx.subjectId, 'identity_proposal_created', { id: created.id, summary: created.summary }) } catch {}
+            }
+            return created
+          },
+        })
+        const row = store.db.prepare('SELECT * FROM identity_proposals WHERE id = ?').get(result.result?.id) ?? null
+        return writeSuccess(res, result, { proposal: row, duplicate: Boolean(result.result?.duplicate) })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/identity-proposal/decide') {
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.identity-proposal.decide')
+        const id = typeof payload.id === 'string' ? payload.id : null
+        if (!id) throw badRequest('id is required')
+        const decision = payload.decision === 'approve' || payload.decision === 'reject' ? payload.decision : null
+        if (!decision) throw badRequest('decision must be approve or reject')
+        const result = await runWrite(ctx, {
+          targetId: id,
+          snapshot: () => {
+            const row = store.db.prepare('SELECT id, status FROM identity_proposals WHERE id = ? AND subject_id = ?').get(id, ctx.subjectId)
+            return row ?? null
+          },
+          mutate: () => {
+            const decided = decideIdentityProposal(store, { id, subjectId: ctx.subjectId, decision, by: 'owner', now: Date.now() })
+            if (!decided.ok) throw badRequest(decided.code)
+            try {
+              store.recordAudit(ctx.subjectId, decision === 'approve' ? 'identity_proposal_approved' : 'identity_proposal_rejected', {
+                id, status: decided.status, contractId: decided.contractId ?? null, version: decided.version ?? null,
+              })
+            } catch { /* audit is best effort */ }
+            return decided
+          },
+        })
+        const row = store.db.prepare('SELECT * FROM identity_proposals WHERE id = ?').get(id) ?? null
+        return writeSuccess(res, result, { proposal: row, decision: result.result ?? null })
       }
       if (req.method === 'GET' && url.pathname === '/api/identity') {
         // 2026-12-28 owner: read the active identity contract (name/voice/core).

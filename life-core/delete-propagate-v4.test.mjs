@@ -71,7 +71,8 @@ function makeV3Database(dir) {
     for (const table of V5_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
     for (const table of V6_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
     db.exec('DROP TABLE IF EXISTS initiatives')
-    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6, 7)')
+    db.exec('DROP TABLE IF EXISTS identity_proposals')
+    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6, 7, 8)')
   } finally { db.close() }
   return dbPath
 }
@@ -244,7 +245,7 @@ test('cli migrate --dry-run migrates a /tmp copy and leaves the source v3 databa
   const report = JSON.parse(res.stdout)
   assert.equal(report.dryRun, true)
   assert.equal(report.fromVersion, 3)
-  assert.equal(report.toVersion, 7)
+  assert.equal(report.toVersion, 8)
   assert.equal(report.ok, true)
   assert.ok(report.applied.includes(4))
   assert.ok(report.applied.includes(5))
@@ -292,13 +293,13 @@ test('cli migrate upgrades v3→v6 under the WriterLease with an encrypted backu
   const report = JSON.parse(res.stdout)
   assert.equal(report.ok, true)
   assert.equal(report.fromVersion, 3)
-  assert.equal(report.toVersion, 7)
+  assert.equal(report.toVersion, 8)
   assert.ok(report.backup?.path && existsSync(report.backup.path), 'encrypted pre-migration backup written')
   assert.match(report.backup.path, /pre-migration-v3-.*\.life$/)
   assert.equal(report.backup.keySource, 'option')
 
   // v4+v5 structure + data preserved (episodes 2, token coverage = live episodes).
-  assert.equal(readSchemaVersion(dbPath), 7)
+  assert.equal(readSchemaVersion(dbPath), 8)
   const names = objectNames(dbPath)
   for (const table of V4_TABLES) assert.ok(names.has(table), `missing v4 table ${table}`)
   for (const table of V5_TABLES) assert.ok(names.has(table), `missing v5 table ${table}`)
@@ -316,7 +317,7 @@ test('cli migrate upgrades v3→v6 under the WriterLease with an encrypted backu
   assert.equal(noop.noop, true)
   assert.equal(noop.applied.length, 0)
   assert.equal(noop.backup, null)
-  assert.equal(readSchemaVersion(dbPath), 7)
+  assert.equal(readSchemaVersion(dbPath), 8)
 })
 
 test('cli migrate validates target and database path (exit codes 2 / 1)', (t) => {

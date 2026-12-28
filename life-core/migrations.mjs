@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 7
+export const CURRENT_SCHEMA_VERSION = 8
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -807,6 +807,22 @@ export function ensureV7Ddl(db) {
   db.exec(V7_NEW_TABLES_DDL)
 }
 
+/* v8 (v2.9.0): identity proposals — 身份契约自提议（草案 → owner 批准）           */
+/* -------------------------------------------------------------------------- */
+
+export const V8_NEW_TABLES_DDL = `
+CREATE TABLE IF NOT EXISTS identity_proposals (
+  id TEXT PRIMARY KEY, subject_id TEXT NOT NULL, draft_json TEXT NOT NULL,
+  summary TEXT NOT NULL, rationale TEXT, status TEXT NOT NULL DEFAULT 'proposed',
+  created_at INTEGER NOT NULL, decided_at INTEGER, decided_by TEXT, applied_contract_id TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_identity_proposals_subject ON identity_proposals(subject_id, status);
+`
+
+export function ensureV8Ddl(db) {
+  db.exec(V8_NEW_TABLES_DDL)
+}
+
 /* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
@@ -1168,6 +1184,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v7-initiatives',
     apply(db) {
       ensureV7Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 8,
+    name: 'v8-identity-proposals',
+    apply(db) {
+      ensureV8Ddl(db)
     },
   }),
 ])

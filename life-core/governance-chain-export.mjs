@@ -87,6 +87,7 @@ const LIFE_DB_TABLES = Object.freeze([
   'entities', 'entity_aliases', 'relations', 'relation_evidence',
   'graph_extraction_candidates', 'graph_extraction_runs',
   'initiatives',
+  'identity_proposals',
 ])
 
 const GOVERNANCE_COLUMNS = Object.freeze([

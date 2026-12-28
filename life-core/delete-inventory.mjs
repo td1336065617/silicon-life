@@ -87,6 +87,8 @@ const DB_COUNT_TABLES = Object.freeze([
   'graph_extraction_candidates', 'graph_extraction_runs',
   // v2.5.0: initiatives (主动性 v1).
   'initiatives',
+  // v2.9.0: identity proposals (身份契约自提议).
+  'identity_proposals',
 ])
 
 /**

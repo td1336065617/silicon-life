@@ -94,7 +94,7 @@ test('TE-A copies the snapshot: the source DB is never opened for writing (hash/
   assert.equal(result.source.sha256Before, before.sha256)
   assert.match(result.snapshot.sha256, /^[0-9a-f]{64}$/)
   assert.equal(result.snapshot.copyStable, true)
-  assert.equal(result.snapshot.schemaVersion, 7)
+  assert.equal(result.snapshot.schemaVersion, 8)
   assert.equal(result.temp, undefined, 'temp directory is removed after the run')
   assert.equal(calls.length, 2, 'pair of conditions; each run called the model once')
   assert.equal(calls.every((input) => Array.isArray(input.injected)), true)
