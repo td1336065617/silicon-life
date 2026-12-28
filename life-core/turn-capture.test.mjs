@@ -432,6 +432,7 @@ test('injected harness context is dropped, not stored as user memory', () => {
     '<life-identity>\n名字：小满\n</life-identity>',
     '<life-initiative>\n想问你一件事\n</life-initiative>',
     '<life-tone>\n此刻我有点担心——先问清楚，再给结论。\n</life-tone>',
+    '<life-relations>\n小明：近来更像是在往近处走（依据 3 条）\n</life-relations>',
   ]
   const events = [turnStart(), ...noise.map((text, index) => user(text, 2 + index, 1100 + index))]
   events.push(user('真实的用户消息', 20, 1300))

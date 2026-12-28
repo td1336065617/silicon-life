@@ -505,6 +505,33 @@ test('D4: a live affect marker injects one <life-tone> line (and only then)', as
   }
 })
 
+test('D5: <life-relations> injects the person + summary line (and disappears without relationships)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-relations-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const seed = new LifeStore(dbPath)
+    try {
+      seed.db.prepare(`INSERT INTO relationships (id, subject_id, target, summary, evidence_refs_json, updated_at, evidence_count, review_needed, review_note, version)
+        VALUES ('rel-1', 'default', '小明', '小明：近来更像是在往近处走（依据 2 条）', '[]', 2000, 2, 0, NULL, 2)`).run()
+    } finally { seed.close() }
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-R', 1)
+      const block = messageTexts(first).find((text) => text.includes('<life-relations>')) ?? ''
+      assert.ok(block.includes('小明：近来更像是在往近处走（依据 2 条）'))
+      assert.equal(block.includes('rel-1'), false, 'no raw relationship id in the block')
+      assert.ok(readLogLines(logPath).some((entry) => entry.kind === 'capture/relations' && entry.count === 1))
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('E: prospective reminder has no internal id or exact ISO timestamp', () => {
   const now = Date.UTC(2026, 11, 24, 12, 0, 0)
   assert.equal(relativeDueLabel(now - 1000, now), '（已到期）')

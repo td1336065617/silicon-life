@@ -1,5 +1,18 @@
 # 硅基生命 CHANGELOG
 
+## [2.7.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1302/1302；bundle 149/149）
+
+### 新增
+- **关系进召回**（设计《硅基生命-设计-v2.7.md》）：`life-core/relationship-recall.mjs`（证据 key 归一 / 关系对象列表 / target 命中 / 关系块行）。
+  - 召回加分：query 提到某个关系对象（target ≥2 字）时，该关系的活跃证据条目 `hybridScore +0.08` 并重排；hit 带 `relationshipTarget`；`recall` options 新增 `subjectId`。
+  - capture 注入 `<life-relations>`（≤4 行，摘要或称呼），进过滤 + NOISE_PREFIXES，不回写；日志 `capture/relations`。
+- 测试：`relationship-recall.test.mjs`(3，含 core 召回前后 +0.08 对比)、`p4-capture` D5（关系块）；反向验证：把 +boost 改成 +0 → 测试红，已恢复。
+
+### 变更
+- core 召回新增 subjectId 选项（capture 已传，默认 'default' 兼容旧调用）。
+
 ## [2.6.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1299/1299；bundle 148/148）

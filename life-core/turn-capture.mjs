@@ -94,6 +94,7 @@ export const NOISE_PREFIXES = Object.freeze([
   '<life-identity>',
   '<life-initiative>',
   '<life-tone>',
+  '<life-relations>',
 ])
 
 const DEFAULT_TRUNCATION_MARKER = '\n…[已截断]…\n'

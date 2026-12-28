@@ -13,6 +13,7 @@ import { isInstructionLike } from './trust-gate.mjs'
 import {
   SCORING_HYBRID_V1, hybridRank, vecSearch, exactHitKeys, hitKey, parseKey,
 } from './hybrid-retrieval.mjs'
+import { relationshipRecallFor } from './relationship-recall.mjs'
 
 const RECALL_TRUST_LEVELS = new Set(['trusted_user', 'derived', 'untrusted'])
 
@@ -718,6 +719,7 @@ export class LifeCore {
 
   async _recallHybrid(query, {
     sessionId = null, turnId = null, budget = 5, candidateLimit = null, now = null, deadlineMs = null, turnKey = null,
+    subjectId = 'default',
   } = {}) {
     // The deadline is measured on THIS clock; `now` only drives recency
     // scoring (tests may inject a fixed scoring clock without breaking the
@@ -756,6 +758,28 @@ export class LifeCore {
       query: String(query ?? ''),
       metaOf: (key) => this._recallMetaFor(key, canonical, ftsByKey),
     })
+
+    // v2.7.0 关系进召回：query 提到某个关系对象时，命中其证据的条目 +0.08 分并重排。
+    // 只影响排序；不改召回语义的其他部分，也不改条目的内容/证据。
+    let relationshipMatched = null
+    try {
+      relationshipMatched = relationshipRecallFor({ db: this.store?.db, subjectId, query: String(query ?? '') })
+      if (relationshipMatched && relationshipMatched.keyTargets.size > 0) {
+        let touched = 0
+        for (const row of ranked) {
+          const target = relationshipMatched.keyTargets.get(row.key)
+          if (target === undefined) continue
+          row.hybridScore = Math.min(1, Number(row.hybridScore) + relationshipMatched.boost)
+          row.relationshipTarget = target
+          touched += 1
+        }
+        if (touched > 0) {
+          ranked.sort((a, b) => Number(b.hybridScore) - Number(a.hybridScore)
+            || Number(b.relNorm) - Number(a.relNorm)
+            || String(a.key).localeCompare(String(b.key)))
+        }
+      }
+    } catch { relationshipMatched = null }
 
     const seenContent = new Set()
     const hits = []
@@ -796,6 +820,7 @@ export class LifeCore {
         content,
         role: candidate.owner_type === 'memory_entry' ? null : (base.role ?? canon?.role ?? null),
         source_kind: candidate.source_kind,
+        ...(candidate.relationshipTarget ? { relationshipTarget: candidate.relationshipTarget } : {}),
         score: candidate.hybridScore,
         relNorm: candidate.relNorm,
         semanticScore: candidate.semanticScore,

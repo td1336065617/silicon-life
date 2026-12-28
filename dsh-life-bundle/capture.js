@@ -27,6 +27,7 @@ import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
+import { listRelationshipTerms, relationshipLines } from '../life-core/relationship-recall.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -808,6 +809,7 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('<life-identity>')) return false
   if (text.trimStart().startsWith('<life-initiative>')) return false
   if (text.trimStart().startsWith('<life-tone>')) return false
+  if (text.trimStart().startsWith('<life-relations>')) return false
   if (text.trimStart().startsWith('<goal_round>')) return false
   if (text.trimStart().startsWith('[V4.1-Flash State Anchor')) return false
   if (text.trimStart().startsWith('[Turn Delivery Gate]')) return false
@@ -2220,6 +2222,22 @@ export function apply(ctx, config = {}) {
       } catch (error) {
         log('capture/tone-error', { sessionId, turn, message: String(error).slice(0, 300) })
       }
+
+      // 关系进召回（v2.7.0）：把「你认识谁 + 一句关系摘要」注入 <life-relations>（最多 4 行），
+      // 好让称呼/关系有据可依；该块不回写记忆。
+      try {
+        const relLines = relationshipLines(listRelationshipTerms(store.db, subjectId))
+        if (relLines.length > 0) {
+          extra.push({
+            id: randomUUID(), role: 'user',
+            content: [{ type: 'text', text: `<life-relations>\n${relLines.join('\n')}\n</life-relations>` }],
+            source: { kind: 'runtime-context', form: 'snapshot' },
+          })
+          log('capture/relations', { sessionId, turn, count: relLines.length })
+        }
+      } catch (error) {
+        log('capture/relations-error', { sessionId, turn, message: String(error).slice(0, 300) })
+      }
       // Sandbox reminder tick: reconcile reminders the core already surfaced,
       // then schedule due reminders as deterministic prospective items. The
       // adapter is idempotent (INSERT OR IGNORE on prospective ids), does only
@@ -2357,7 +2375,7 @@ export function apply(ctx, config = {}) {
       if (current) {
         if (!contextEnabled) {
           // fastPath = !LIFE_CONTEXT_ENABLED: the 0.9.1 chain, byte-identical.
-          hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3 }))
+          hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3, subjectId }))
             .filter((hit) => hit.id !== current.id)
             .slice(0, 3)
             .map((hit, index) => ({ ...hit, contextScore: 0, dims: [], originalRank: index + 1, newRank: index + 1 }))
@@ -2365,7 +2383,7 @@ export function apply(ctx, config = {}) {
           // Batch 2 (FR-42): candidate pool 20 (context re-ranks inside it),
           // injection budget 3. Only memories are candidates; no documents.
           const recalled = await core.recall(current.content, {
-            sessionId, turnId: String(turn ?? ''), candidateLimit: SCORING_CONTEXT_V1.maxCandidates, now: clock(),
+            sessionId, turnId: String(turn ?? ''), candidateLimit: SCORING_CONTEXT_V1.maxCandidates, now: clock(), subjectId,
           })
           let candidates = (Array.isArray(recalled) ? recalled : [])
             .filter((hit) => hit && hit.id !== current.id)
