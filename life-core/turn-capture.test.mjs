@@ -427,6 +427,8 @@ test('injected harness context is dropped, not stored as user memory', () => {
     '[Turn Delivery Gate]',
     '[METER | ctx=1]',
     'You have made a run of tool calls',
+    '[TEST] 这是一条测试消息',
+    'Agent lead sent a message: 任务：子代理任务书',
   ]
   const events = [turnStart(), ...noise.map((text, index) => user(text, 2 + index, 1100 + index))]
   events.push(user('真实的用户消息', 20, 1300))

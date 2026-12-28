@@ -1,5 +1,17 @@
 # 硅基生命 CHANGELOG
 
+## [2.3.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1282/1282；bundle 145/145）
+
+### 新增
+- `cli.mjs agent-noise <life.db> --dry-run | --apply`：清理开发子代理会话被 capture 录成记忆的噪声。判定只看会话首条 episode：内容以 `Agent lead sent a message` 开头，或 role/kind 为 tool（子代理续跑会话）。`--apply` 在 WriterLease + 单事务内：每个 episode 走 `store.deleteEpisode`（软删 + 双 FTS + 长期记忆墓碑）、删除该会话派生候选与 `source_envelopes`、写 `audit_log agent_capture_cleaned`（仅计数）；`--dry-run` 只读、不返回正文；幂等（第二次 0 条）。
+- 捕获过滤：以 `[TEST]` 开头的消息与 `Agent lead sent a message` 开头的子代理任务书不再入库（`turn-capture.mjs` 的 `NOISE_PREFIXES` 与 `captureSessionEvent`）——以后测试数据用 `[TEST]` 前缀标明，不污染正常记忆。
+
+### 变更（数据）
+- 真实库已清理一次：158 个子代理会话 / 1148 episodes（软删）/ 1515 candidates / 1148 source_envelopes；清理前已备份（`backups/life-pre-agent-noise-20261228-174452.db`，sha256 `49edb06d...`）。清理后 live episodes 917、5 个会话。
+- 新增 `life-core/agent-noise.test.mjs`（4 条）。
+
 ## [2.2.2] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（bundle 145/145；life-core 1278/1278）

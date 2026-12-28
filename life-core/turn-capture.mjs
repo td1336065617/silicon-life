@@ -89,6 +89,8 @@ export const NOISE_PREFIXES = Object.freeze([
   '[Turn Delivery Gate]',
   '[METER',
   'You have made a run of tool calls',
+  '[TEST]',
+  'Agent lead sent a message',
 ])
 
 const DEFAULT_TRUNCATION_MARKER = '\n…[已截断]…\n'

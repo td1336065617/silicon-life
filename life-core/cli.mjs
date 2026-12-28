@@ -14,6 +14,7 @@ import { WriterLease } from './writer-lease.mjs'
 import { GovernanceLedger } from './governance-ledger.mjs'
 import { Ledger } from './ledger.mjs'
 import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-noise.mjs'
+import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { DatabaseSync } from 'node:sqlite'
 import { runMigrations, dryRunMigrations, CURRENT_SCHEMA_VERSION } from './migrations.mjs'
 import {
@@ -83,6 +84,10 @@ const usage = `usage:
       only when their version still matches the preimage (otherwise conflicts[]
       and a non-zero exit), new ids become tombstones (ledger + HWM + audit).
   node cli.mjs habits-noise <life.db> --dry-run | --apply --ledger <ledger.db> --hwm <ledger.hwm> [--subject <id>]
+  node cli.mjs agent-noise <life.db> --dry-run | --apply [--subject <id>]
+      clean subagent-session capture noise: sessions whose first episode starts with
+      "Agent lead sent a message" or is a tool message get their episodes soft-deleted
+      (+FTS), derived candidates and source envelopes removed, count-only audit.
       PR-1 one-off cleanup of noise habit rows (cue/action stopword, <2 chars,
       numeric or symbol). --dry-run is read-only (opens the db readOnly and
       prints counts + habit ids + reason codes only). --apply takes the writer
@@ -188,6 +193,12 @@ const OPTION_SPECS = {
     '--apply': { key: 'apply', kind: 'flag' },
     '--ledger': { key: 'ledgerPath', kind: 'single' },
     '--hwm': { key: 'hwmPath', kind: 'single' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+  },
+  'agent-noise': {
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--apply': { key: 'apply', kind: 'flag' },
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
   },
@@ -1154,6 +1165,34 @@ async function handleHabitsNoise(args) {
   console.log(JSON.stringify(result))
 }
 
+async function handleAgentNoise(args) {
+  const { positionals, options } = parseCommandArgs('agent-noise', args)
+  const [dbPath] = positionals
+  if (!dbPath) throw new CliError('CLI_MISSING_ARGS', 'agent-noise requires <life.db> --dry-run | --apply')
+  if (Boolean(options.dryRun) === Boolean(options.apply)) {
+    throw new CliError('CLI_USAGE', 'agent-noise requires exactly one of --dry-run or --apply', 2)
+  }
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+  if (options.dryRun === true) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const plan = planAgentCaptureCleanup(db, { subjectId })
+      console.log(JSON.stringify({ ok: true, mode: 'dry-run', subjectId, ...plan }))
+    } finally { db.close() }
+    return
+  }
+  const result = await withWriterLease({ targetPath: dbPath, label: 'agent-noise' }, async () => {
+    const store = new LifeStore(dbPath, { backup: false })
+    try {
+      const removed = applyAgentCaptureCleanup(store, { subjectId, now })
+      return { ok: true, mode: 'apply', subjectId, ...removed }
+    } finally { store.close() }
+  })
+  console.log(JSON.stringify(result))
+}
+
 async function main() {
   const argv = process.argv.slice(2)
   const [cmd, ...args] = argv
@@ -1252,6 +1291,8 @@ async function main() {
     await handleSleep(args)
   } else if (cmd === 'habits-noise') {
     await handleHabitsNoise(args)
+  } else if (cmd === 'agent-noise') {
+    await handleAgentNoise(args)
   } else {
     console.log(usage); process.exitCode = 2
   }

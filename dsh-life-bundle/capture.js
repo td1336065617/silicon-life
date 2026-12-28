@@ -807,6 +807,10 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('[Turn Delivery Gate]')) return false
   if (text.trimStart().startsWith('[METER')) return false
   if (text.trimStart().startsWith('You have made a run of tool calls')) return false
+  // [TEST] marks test-only data; 'Agent lead sent a message' opens a
+  // delegated subagent session. Neither may pollute normal memory.
+  if (text.trimStart().startsWith('[TEST]')) return false
+  if (text.trimStart().startsWith('Agent lead sent a message')) return false
   const id = `${sessionId}:${event.seq}`
   const result = store.appendEpisode({
     id,
