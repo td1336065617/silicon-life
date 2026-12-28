@@ -8,7 +8,7 @@ function parseJson(text, fallback) {
 }
 
 export class DshModelAdapter {
-  constructor({ stream, provider, model, maxTokens = 1200, timeoutMs = 30000, maxRetries = 0, pricing = null, egress = null, egressMode = 'record', egressCoverage = null }) {
+  constructor({ stream, provider, model, maxTokens = 1200, timeoutMs = 30000, maxRetries = 0, pricing = null, egress = null, egressMode = 'record', egressCoverage = null, temperature = null }) {
     if (typeof stream !== 'function') throw new Error('DshModelAdapter requires stream')
     this.stream = stream
     this.provider = provider
@@ -16,6 +16,7 @@ export class DshModelAdapter {
     this.maxTokens = maxTokens
     this.timeoutMs = timeoutMs
     this.maxRetries = maxRetries
+    this.temperature = temperature
     this.pricing = pricing
     this.lastUsage = null
     this.lastCostUsd = 0
@@ -51,6 +52,7 @@ export class DshModelAdapter {
         signal: controller.signal,
         messages: [{ role: 'user', content: [{ type: 'text', text: outboundPrompt }] }],
         ...(system ? { system } : {}),
+        ...(this.temperature !== null && this.temperature !== undefined ? { temperature: this.temperature } : {}),
       }
       let text = ''
       try {

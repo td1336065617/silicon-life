@@ -1,5 +1,39 @@
 # 硅基生命 CHANGELOG
 
+## [2.2.0] - 2026-12-28
+
+> 审计：audit-v220（独立审计·需先修 P1+4 P2）→ fix-v220 → verify-v220-fix（收窄复核）· 可发布（lead 复跑 1276/141）
+
+### 新增
+- **FR-63 63.2–63.4 后台过程模型真实过程调用（默认关）**：按《设计 v2.2》v0.3 §4（用户 U3 裁「按设计」）——注册表 `process-registry.mjs` 的 `modelCall` 白名单改为 **`narrative`+`metacognition`**（加载期断言=白名单）；新 `life-core/process-model-call.mjs`：**结构化摘要**（字段取自既有 receipt/signals；`n:`/`mc:` 伪句柄只做本地映射，不发给模型也不落库；组装前 `readGuardsFresh` 重读 guard，命中 never_mention/private 或证据已删即剔除，剔除后为空→`skipped_no_summary` 0 调用；**≤1200 字符/≤40 句柄**，超限记 `summaryTruncated`）、固定 system `process-model-call-v1` + 单条 user JSON（`{schema:'process-model-summary-v1',process,processVersion,summary}`；**无原文/姓名/标题/裸 id/历史/路径/工具/授权**）、`maxTokens=256`/`temperature=0`/`maxRetries=0`；**严格 JSON**（`kind∈该过程 outputs`、固定 `reasonCode` 枚举、`refs⊆输入句柄`、`confidenceBand`、最多 2 条、精确 4 键；额外键/非枚举/越界/`isInstructionLike` 命中→整条 `invalid` 0 候选），**C-10 data-only**。**只落**该次 run 的 `process_runs.output_json.modelCall {modelCallVersion, candidates, summaryDigest}` 与 `input_json {summaryDigest, handleCount}`，**模型输出文本不落库**。`process-workspace.mjs` 投影候选（句柄本地解析、重读 guard/证据、`PER_KIND_CAPS`），**只显示固定文案 + 徽标「过程模型（候选）」**，不开 `open_decisions`、不进召回/注入/授权。
+- **预算、披露与可观测**：`process_model` 预算默认 **2→3/日**（白名单 2 过程 × 每过程 1 + 探针 1；env `LIFE_MODEL_BUDGET_MAX_PROCESS_MODEL_PER_DAY` 可覆盖）；每过程**本地闸 1/日**（读当日 `background_model_call`，只计 `kind:'process'` 且 `outcome∈{ok,empty,error,invalid}` 的行，`skipped_*`/`duplicate` 不计不扣）；披露升级 **`process_model-v2`**，`processModelFingerprint(provider, model, noticeVersion)` **含版本**（旧 v1 ack 失效）；`processModel.perProcess{narrative,metacognition}` 默认 **false**；`POST /api/settings/process-model` 收 `perProcess`；`/api/observability.model.processModel` 增 `{perProcess, callsToday, lastOutcome}`；`background_model_call` 审计扩 `kind/process/processVersion/modelCallVersion/candidateCount/summaryDigest/outcome` 等（真调用路径 `skipped_*` 也写一行、仅白名单字段）；`dsh-life-bundle/capture.js` 在过程 tick 成功后经租约/预算/EgressGate 调用，**默认关 0 调用**；`SURFACES` 仍 **14**、schema 仍 **v6**。
+- **测试**：`cd life-core && node --test` **1276/1276**、`cd dsh-life-bundle && node --test` **141/141**（默认发现）；根文件口径 `node --test *.test.mjs` 实跑 **1274/138**。自 v2.1.0 的 1262/141 增 **+14/0**：新 `process-model-call.test.mjs`（11 条）、`process-settings.test.mjs`（5→7）、`process-privacy.test.mjs`（+1），并同步 `process-registry`/`budget`/`process-model`/`background-model`/`observability` 的 golden；bundle `process-workspace-boundary` 改写（不再以 `capture.includes('process_model')===false` 空过）。
+
+### 修复
+- **P1 披露重确认绕过（audit-v220）**：任何使生效状态为 ON 的 `POST /api/settings/process-model`（使能 / 仅改 `perProcess` / 换目标后 off→on）只要当前目标未披露且无显式 `acknowledgeNotice:true`，一律 409 `PROCESS_MODEL_NOTICE_REQUIRED` 且零写入；只有显式 ack 才写 `noticeSeenAt`+`noticeFingerprint`，非 ack 请求保留旧值（换模型不会用旧 seenAt 绑定新指纹，旧 v1 ack 不静默升级 v2）。
+- **P2 总闸（audit-v220）**：过程调用前读 `processes` 总闸，关 → `skipped_disabled`（reason `processes_off`）、0 调用、`ran:false`。
+- **P2 披露文案（audit-v220）**：3210 `ui.914` zh/en 改为 v2 口径（结构化摘要/默认关/每天≤3 次/只作工作空间候选）。
+- **P2 `summaryTruncated` 落库（audit-v220）**：`candidateCount>0 || summaryTruncated` 即生成 `modelCall` 块（0 候选写 `candidates:[]` + `summaryTruncated:true`）；摘要/句柄上限可经测试缝覆盖（生产默认不变）。
+- **P2 旧测试空过（audit-v220）**：bundle `process-workspace-boundary.test.mjs` 改为断言「真实调用已接在 gated tick 后（`runProcessModelCall`+`runLeased`）、仅成功且有回执才发」，context/core 仍无消费。
+
+### 变更
+- **`process_model` 预算默认 2→3/日**（§4.4 重算：2 过程 × 1/日 + 探针 1/日；`maxRetries=0`，失败占当日该过程额度）。
+- **披露指纹含版本**（`process_model-v2`）：换 provider/model 或披露版本均需重新 ack。
+- **注册表 `modelCall` 白名单**：仅 `narrative`/`metacognition` 为 true，加载期断言=白名单；白名单外过程仍零模型。
+- `SURFACES` 仍 14、schema 仍 v6（不加表/列/预算 scope）；模型输出只作工作空间候选，不进召回/注入/授权/身份，不自动开票、不触发工具或自动行动。
+
+### 升级注意
+- 所有新开关默认关：`processModel.enabled=false`、`processModel.perProcess` 默认 false；升级后 0 调用，需「开关 + 披露 v2 ack + perProcess + 背景模型可用」才真调。
+- 旧 v1 ack 失效，需重新披露确认；换 provider/model 也需重新 ack。
+- 本版不升 schema、不改库、无迁移步骤；`SURFACES` 仍 14；既有 5 个后台调用不重路由。
+- 真实调用只挂在过程 tick 之后（`narrative`/`metacognition`）；未开开关时行为与 v2.1.0 一致。
+
+### 已知限制
+- **FR-57–59 未实施（U1 延后）**：用户 12-28 裁「等真有需求再说」；《设计 v2.2》保留预备设计，未写实现/测试；**FR-55 未采纳**。
+- **63.2–63.4 只有假 stream 测试、真实 provider 未实跑**（默认关，需开关+披露后才真调）；`skipped_no_summary`/截断等走测试缝。
+- **TE-B/TE-C 未执行**（FR-52 仍部分）；**C9 待校准**。
+- audit-v220 的 P1+4 P2 由 fix-v220 修复并在 verify-v220-fix 收窄复核可发布（详见《审计台账》）。
+
 ## [2.1.0] - 2026-12-28
 
 > 审计：audit-v210（独立审计）· 可发布 → fix-v210（3 条 P2；lead 自测+变异检验，未再独立审计）· lead 复跑 1262/141

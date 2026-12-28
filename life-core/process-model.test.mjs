@@ -228,32 +228,32 @@ test('v2.1.1 EgressGate deny → skipped_egress, 0 calls, 0 audit, 0 budget char
 })
 
 /* 7 ---------------------------------------------------------------------- */
-test('v2.1.1 budget process_model 2/day: tryConsume succeeds before the call; the 3rd call is skipped_budget with no call/audit', async (t) => {
+test('v2.2 budget process_model 3/day: tryConsume succeeds before the call; the 4th call is skipped_budget with no call/audit', async (t) => {
   const { dir, store } = setup(t)
   enable(dir)
   const model = fakeModel()
   const budget = new ModelBudget({ root: dir, env: {} })
-  for (let i = 0; i < 2; i += 1) {
+  for (let i = 0; i < 3; i += 1) {
     const res = await runProcessModelProbe(probeArgs({ dir, store, model, budget }))
     assert.equal(res.ran, true)
     assert.equal(res.status, 'completed')
   }
-  assert.equal(model.calls.length, 2)
-  assert.equal(budget.usage(NOW).byPhase.process_model, 2)
-  const third = await runProcessModelProbe(probeArgs({ dir, store, model, budget }))
-  assert.equal(third.ok, true)
-  assert.equal(third.ran, false)
-  assert.equal(third.skipped, 'skipped_budget')
-  assert.equal(third.reason, 'daily_phase_limit')
-  assert.equal(model.calls.length, 2, 'over budget = no call')
-  assert.equal(audits(store).length, 2, 'over budget = no extra audit')
-  assert.equal(budget.usage(NOW).byPhase.process_model, 2)
+  assert.equal(model.calls.length, 3)
+  assert.equal(budget.usage(NOW).byPhase.process_model, 3)
+  const fourth = await runProcessModelProbe(probeArgs({ dir, store, model, budget }))
+  assert.equal(fourth.ok, true)
+  assert.equal(fourth.ran, false)
+  assert.equal(fourth.skipped, 'skipped_budget')
+  assert.equal(fourth.reason, 'daily_phase_limit')
+  assert.equal(model.calls.length, 3, 'over budget = no call')
+  assert.equal(audits(store).length, 3, 'over budget = no extra audit')
+  assert.equal(budget.usage(NOW).byPhase.process_model, 3)
   // Next calendar day: the daily phase cap resets.
   const nextDay = await runProcessModelProbe({
     ...probeArgs({ dir, store, model, budget }), now: NOW + DAY,
   })
   assert.equal(nextDay.ran, true)
-  assert.equal(model.calls.length, 3)
+  assert.equal(model.calls.length, 4)
 })
 
 /* 8 ---------------------------------------------------------------------- */
@@ -416,7 +416,7 @@ test('v2.1.1 fail-closed before the call: no lease / no model port / mismatched 
 })
 
 /* 13 --------------------------------------------------------------------- */
-test('v2.1.1 HTTP: default off probe skips; enabled + acknowledged probe runs under lease; 3rd probe skipped_budget; no output text returned', async (t) => {
+test('v2.1.1 HTTP (v2.2: 3/day): default off probe skips; enabled + acknowledged probe runs under lease; 4th probe skipped_budget; no output text returned', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'life-process-model-http-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   const store = new LifeStore(join(dir, 'life.db'), { backup: false })
@@ -473,10 +473,12 @@ test('v2.1.1 HTTP: default off probe skips; enabled + acknowledged probe runs un
   const two = await call('/api/processes/model-probe', {})
   assert.equal(two.json.ran, true)
   const three = await call('/api/processes/model-probe', {})
-  assert.equal(three.status, 200)
-  assert.equal(three.json.ok, true)
-  assert.equal(three.json.ran, false)
-  assert.equal(three.json.skipped, 'skipped_budget')
-  assert.equal(model.calls.length, 2)
-  assert.equal(audits(store).length, 2)
+  assert.equal(three.json.ran, true)
+  const four = await call('/api/processes/model-probe', {})
+  assert.equal(four.status, 200)
+  assert.equal(four.json.ok, true)
+  assert.equal(four.json.ran, false)
+  assert.equal(four.json.skipped, 'skipped_budget')
+  assert.equal(model.calls.length, 3)
+  assert.equal(audits(store).length, 3)
 })

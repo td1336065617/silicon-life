@@ -20,10 +20,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash } from 'node:crypto'
+import { MODEL_CALL_PROCESS_NAMES } from './process-registry.mjs'
 
 export const LIFE_SETTINGS_FILE = 'ui-settings.json'
 export const HINT_NOTICE_VERSION = 'hints-v1'
-export const PROCESS_MODEL_NOTICE_VERSION = 'process_model-v1'
+export const PROCESS_MODEL_NOTICE_VERSION = 'process_model-v2'
 
 function isPlain(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
@@ -74,7 +75,12 @@ export function normalizeHintsSettings(section) {
   return out
 }
 
-/** Whitelist one `processModel` section (+ 16-hex noticeFingerprint only). */
+/**
+ * Whitelist one `processModel` section: `{enabled?, noticeSeenAt?,
+ * noticeFingerprint?, perProcess?}`. v2.2 §4.6: `perProcess` only accepts the
+ * registry `modelCall:true` ids; non-boolean values are dropped and unknown
+ * keys ignored.
+ */
 export function normalizeProcessModelSettings(section) {
   const input = isPlain(section) ? section : {}
   const out = {}
@@ -83,6 +89,15 @@ export function normalizeProcessModelSettings(section) {
   if (seen !== null) out.noticeSeenAt = seen
   const fp = validFingerprint(input.noticeFingerprint)
   if (fp !== null) out.noticeFingerprint = fp
+  if (isPlain(input.perProcess)) {
+    const per = {}
+    for (const name of MODEL_CALL_PROCESS_NAMES) {
+      if (typeof input.perProcess[name] === 'boolean') per[name] = input.perProcess[name]
+    }
+    // Always keep the two whitelisted keys once the section is present so the
+    // default (off) is explicit in GET /api/settings.
+    out.perProcess = Object.fromEntries(MODEL_CALL_PROCESS_NAMES.map((name) => [name, per[name] === true]))
+  }
   return out
 }
 
@@ -136,9 +151,13 @@ export function resolveHintsEnabled({ root = null, env = process.env, settings =
   }
 }
 
-/** sha256(provider|model|'process_model')[:16] — FR-63 disclosure fingerprint shape. */
-export function processModelFingerprint(provider, model) {
-  return createHash('sha256').update(`${String(provider ?? '')}|${String(model ?? '')}|process_model`).digest('hex').slice(0, 16)
+/**
+ * sha256(provider|model|noticeVersion)[:16] — v2.2 §4.6: the disclosure
+ * version is part of the fingerprint, so a v1 acknowledgement no longer
+ * matches the v2 notice (nor does a provider/model change).
+ */
+export function processModelFingerprint(provider, model, noticeVersion = PROCESS_MODEL_NOTICE_VERSION) {
+  return createHash('sha256').update(`${String(provider ?? '')}|${String(model ?? '')}|${String(noticeVersion ?? '')}`).digest('hex').slice(0, 16)
 }
 
 /**
@@ -177,6 +196,9 @@ export function resolveProcessModelGate({ root = null, env = process.env, settin
     }
   }
   const expectedFingerprint = provider !== null && modelId !== null ? processModelFingerprint(provider, modelId) : null
+  const perProcess = Object.fromEntries(
+    MODEL_CALL_PROCESS_NAMES.map((name) => [name, section.perProcess?.[name] === true]),
+  )
   // `noticeSeen` only claims "seen for the CURRENT target": with a known
   // expected fingerprint a recorded notice for another provider/model is not
   // seen (changing provider/model re-arms the disclosure). With no resolved
@@ -197,6 +219,7 @@ export function resolveProcessModelGate({ root = null, env = process.env, settin
     provider,
     model: modelId,
     expectedFingerprint,
+    perProcess,
     source: resolved.source,
     corrupt: resolved.corrupt,
     skipped,

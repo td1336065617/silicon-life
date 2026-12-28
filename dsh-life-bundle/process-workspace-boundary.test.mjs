@@ -91,7 +91,7 @@ test('perProcess=false reaches the capture process tick: the process is skipped_
   }
 })
 
-test('workspace/hint read model never enters capture, context or injection; no process-model calls were added', () => {
+test('workspace/hint read model never enters capture, context or injection; the real process-model call is wired only through the gated tick path', () => {
   const capture = readFileSync(new URL('./capture.js', import.meta.url), 'utf8')
   const context = readFileSync(new URL('../life-core/context.mjs', import.meta.url), 'utf8')
   const core = readFileSync(new URL('../life-core/core.mjs', import.meta.url), 'utf8')
@@ -107,8 +107,20 @@ test('workspace/hint read model never enters capture, context or injection; no p
   assert.equal(capture.includes('open_decisions'), false)
   // The existing manual process tick provide is still the only entry point.
   assert.equal(capture.includes("ctx.provide('lifeProcessTick'"), true)
-  // No model call was wired into any process in v2.1.0 (FR-63 is v2.1.1).
-  assert.equal(capture.includes('process_model'), false)
+  // v2.2: the real process call IS wired into capture — but only after a
+  // successful, recorded narrative/metacognition tick and through the gated
+  // `runProcessModelCall` (lease + processModel gate + perProcess + disclosure
+  // + processes master switch). It must never enter the recall/injection path.
+  assert.equal(capture.includes("import { runProcessModelCall } from '../life-core/process-model-call.mjs'"), true)
+  assert.equal(capture.includes("runLeased('capture.process-model-call'"), true)
+  assert.equal(capture.includes('runProcessModelCall({'), true)
+  assert.equal(capture.includes("if (item?.status !== 'succeeded' || item?.recorded !== true) continue"), true,
+    'the call is skipped unless the process tick actually succeeded and recorded a receipt')
+  for (const source of [context, core]) {
+    assert.equal(source.includes('runProcessModelCall'), false)
+    assert.equal(source.includes('process-model-call'), false)
+    assert.equal(source.includes("'process_model'"), false)
+  }
 })
 
 test('DSH panel decision list filters process conflict tickets (client.js)', () => {

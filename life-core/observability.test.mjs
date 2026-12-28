@@ -77,7 +77,10 @@ test('computeObservability: shape, null for missing sources, goals <= 2 with tru
     }
     // FR-56: background-model observability shape (default follow-main).
     assert.deepEqual(Object.keys(obs.model).sort(), ['current', 'invalid', 'lastError', 'lastSwitch', 'processModel', 'resolved', 'source'])
-    assert.deepEqual(obs.model.processModel, { enabled: false, noticeSeen: false })
+    assert.deepEqual(obs.model.processModel, {
+      enabled: false, noticeSeen: false,
+      perProcess: { narrative: false, metacognition: false }, callsToday: 0, lastOutcome: null,
+    })
     assert.equal(obs.model.current, 'follow-main')
     assert.equal(obs.model.invalid, false)
     assert.equal(obs.model.lastSwitch, null)

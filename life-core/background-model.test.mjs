@@ -432,6 +432,8 @@ test('FR-56 v2.0.0 DoD ④ golden (v2.1.1: +process_model): no consumer reads ba
   const fr63Allowed = new Set([
     'budget.mjs', 'egress-coverage.mjs', 'life-switches.mjs', 'process-model.mjs',
     'process-registry.mjs', 'process-workspace.mjs', 'habit-hint.mjs',
+    // v2.2: +real call — call module + the two whitelisted summary sources.
+    'process-model-call.mjs', 'process-narrative.mjs', 'process-metacognition.mjs',
     'ui.mjs', 'observability.mjs',
   ])
   const sources = readdirSync(HERE).filter((name) => name.endsWith('.mjs') && !name.endsWith('.test.mjs'))
@@ -440,11 +442,16 @@ test('FR-56 v2.0.0 DoD ④ golden (v2.1.1: +process_model): no consumer reads ba
     const text = readFileSync(join(HERE, name), 'utf8')
     assert.equal(text.includes('process_model'), false, `${name} must not consume process_model (only the FR-63 allowlist may)`)
   }
-  // The only model port caller is the data-free probe; every registered
-  // process keeps modelCall:false (no process has a real model-call path).
-  assert.equal(PROCESSES.every((entry) => entry.modelCall === false), true, 'all processes stay modelCall:false in v2.1')
+  // v2.2: +real call — modelCall is true for the whitelist only.
+  assert.deepEqual(
+    PROCESSES.filter((entry) => entry.modelCall === true).map((entry) => entry.id),
+    ['metacognition', 'narrative'],
+    'modelCall whitelist = narrative + metacognition',
+  )
   const probeSource = readFileSync(join(HERE, 'process-model.mjs'), 'utf8')
   assert.equal(/\.complete\s*\(/.test(probeSource), true, 'the probe is the FR-63 model caller')
+  const callSource = readFileSync(join(HERE, 'process-model-call.mjs'), 'utf8')
+  assert.equal(/\.complete\s*\(/.test(callSource), true, 'the real process call is the FR-63 model caller (v2.2)')
   // Egress surfaces: v2.0.0 13 → v2.1.1 14 (+process_model).
   assert.equal(Object.keys(SURFACES).length, 14)
   assert.equal(Object.keys(SURFACES).includes('PROCESS_MODEL'), true)

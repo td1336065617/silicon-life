@@ -638,3 +638,59 @@ export function metacogDigest(signals) {
   })
   return createHash('sha256').update(canonical).digest('hex').slice(0, 16)
 }
+
+/* -------------------------------------------------------------------------- */
+/* v2.2 §4.1: model-call summary source (counts + fixed labels + handles)      */
+/* -------------------------------------------------------------------------- */
+
+export const METACOG_MODEL_DIMENSIONS = Object.freeze(['relationship_polarity', 'self_narrative_correction'])
+
+/** `mc:<8 hex>` = sha256(subjectId|index)[:8] — index into stale_claims then overclaim_flags. */
+export function metacognitionModelHandle({ subjectId = 'default', index = 0 }) {
+  return `mc:${createHash('sha256').update(`${subjectId}|${Number(index) || 0}`).digest('hex').slice(0, 8)}`
+}
+
+/**
+ * Build the structured summary for one metacognition call. `stale_claims[]`
+ * and `overclaim_flags[]` are replaced by counts; each underlying item gets
+ * one opaque handle (`mc:`). The handle map is local only (never sent).
+ */
+export function metacognitionModelSummarySource({ store, subjectId = 'default', now = Date.now() } = {}) {
+  const signals = computeMetacogSignals({ store, subjectId, now })
+  const items = []
+  for (const claim of Array.isArray(signals.stale_claims) ? signals.stale_claims : []) {
+    const entryId = String(claim?.entry_id ?? claim?.entryId ?? '')
+    const refs = uniqueStrings(Array.isArray(claim?.evidence_refs) ? claim.evidence_refs : [])
+    const ids = uniqueStrings([...refs, entryId, entryId ? `memory_entry:${entryId}` : null])
+    items.push({ signal: 'stale_claims', ids, refs })
+  }
+  for (const flag of Array.isArray(signals.overclaim_flags) ? signals.overclaim_flags : []) {
+    const refs = uniqueStrings(Array.isArray(flag?.evidence_refs) ? flag.evidence_refs : [])
+    const ids = uniqueStrings([
+      ...refs,
+      flag?.trace_id ?? null, flag?.trace_id ? `trace:${flag.trace_id}` : null,
+      flag?.correction_id ?? null, flag?.correction_id ? `correction:${flag.correction_id}` : null,
+      flag?.episode_id ?? null, flag?.episode_id ? `episode:${flag.episode_id}` : null,
+    ])
+    items.push({ signal: 'overclaim_flags', ids, refs })
+  }
+  const handles = []
+  const handleMap = {}
+  items.forEach((item, index) => {
+    const handle = metacognitionModelHandle({ subjectId, index })
+    handles.push(handle)
+    handleMap[handle] = { kind: 'metacog_signal', signal: item.signal, index, ids: item.ids, refs: item.refs }
+  })
+  const summary = {
+    windowDays: METACOG_LIMITS.windowDays,
+    injected: Number(signals.injected) || 0,
+    corrected: Number(signals.corrected) || 0,
+    correctionRate: signals.correction_rate ?? null,
+    staleClaims: items.filter((item) => item.signal === 'stale_claims').length,
+    overclaimFlags: items.filter((item) => item.signal === 'overclaim_flags').length,
+    conflictUnresolved: Number(signals.conflict_unresolved) || 0,
+    dimensions: [...METACOG_MODEL_DIMENSIONS],
+    handles,
+  }
+  return { summary, handles, handleMap }
+}

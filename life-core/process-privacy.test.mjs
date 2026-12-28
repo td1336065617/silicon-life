@@ -22,6 +22,7 @@ import {
 import { listRelationshipCards } from './relationship-service.mjs'
 import { SURFACES, COVERAGE_MATRIX } from './egress-coverage.mjs'
 import { createLifeUiServer } from './ui.mjs'
+import { assembleProcessModelSummary, buildProcessModelPrompt } from './process-model-call.mjs'
 
 const NOW = new Date(2026, 11, 25, 12, 0, 0).getTime()
 const DAY = 24 * 3600 * 1000
@@ -521,4 +522,47 @@ test('v0.9 fix: purge replaces old summary/layer text in state_versions diffs (r
   // The purge diff rows themselves are kept.
   assert.ok(store.listStateVersions('rel:default:alice').some((row) => JSON.parse(row.diff_json).reason === 'processes_purge'))
   assert.ok(store.db.prepare("SELECT * FROM audit_log WHERE event = 'inferences_purged'").get())
+})
+
+/* v2.2 §4.1/§4.2 — the process-model prompt never carries raw text/names/ids */
+test('v2.2 FR-63 63.4: process-model prompt scan — structured summary only, no raw text / names / titles / bare ids / sensitive terms', (t) => {
+  const { store } = setup(t)
+  const reflectionText = '今天和 张三 聊到 诊断 的事，这是原文 SECRET_RAW_TEXT。'
+  const stateText = 'SECRET_STATE_原文 我变得更放松，提到 李四。'
+  store.addReflection({
+    id: 'secret-1', subjectId: 'default', day: '2026-12-28', text: reflectionText,
+    beforeState: '旧', afterState: '新', createdAt: NOW - 1000,
+  })
+  store.writeSelfState({
+    subjectId: 'default', layer: 'slow', text: stateText, source: 'process:narrative',
+    evidenceRefs: ['reflection:secret-1'], createdAt: NOW - 500,
+    diff: { changed_facets: ['autobiography'], evidence_refs: ['reflection:secret-1'] },
+  })
+  const runKey = 'narrative:default:2026-12-28:timer:1'
+  store.db.prepare(`INSERT INTO process_runs
+    (id, run_key, process, subject_id, trigger, epoch, status, input_count, input_json, output_count, output_json, gates_json, lease_epoch, attempts, started_at, finished_at)
+    VALUES (?, ?, 'narrative', 'default', 'timer', 1, 'succeeded', 1, '{}', 1, ?, '{}', 1, 1, ?, ?)`)
+    .run(`process_run:${runKey}`, runKey, JSON.stringify({
+      layer: 'slow', written: true, chars: stateText.length, reflections: 1, ignored_reflections: 0,
+      major_events: 1, processVersion: 'narrative-v1',
+    }), NOW, NOW)
+  const assembled = assembleProcessModelSummary({
+    store, subjectId: 'default', process: 'narrative', processRunKey: runKey, now: NOW,
+  })
+  assert.equal(assembled.ok, true)
+  const built = buildProcessModelPrompt({
+    process: 'narrative', processVersion: 'narrative-v1', summary: assembled.summary,
+  })
+  const text = `${built.system}\n${built.prompt}`
+  const forbiddenItems = [
+    reflectionText, stateText, '张三', '李四', 'secret-1', 'reflection:', 'SECRET_RAW_TEXT',
+    ...inferenceTermsFound(`${reflectionText} ${stateText}`),
+  ].filter((item) => typeof item === 'string' && item.length > 0)
+  for (const forbidden of forbiddenItems) {
+    assert.equal(text.includes(forbidden), false, `prompt leaked: ${forbidden}`)
+  }
+  const parsed = JSON.parse(built.prompt)
+  assert.deepEqual(Object.keys(parsed).sort(), ['process', 'processVersion', 'schema', 'summary'])
+  assert.deepEqual(parsed.summary.handles.length, 1)
+  assert.match(parsed.summary.handles[0], /^n:[0-9a-f]{8}$/)
 })

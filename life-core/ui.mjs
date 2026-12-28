@@ -2430,6 +2430,10 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <label class="check"><input type="checkbox" id="processModelEnabled" onchange="saveProcessModelSwitch(this.checked)"> ${tr('ui.950')}</label>
         <button class="btn btn-primary btn-sm" type="button" id="processModelProbeBtn" onclick="runProcessModelProbeFromUi()">${tr('ui.957')}</button>
       </div>
+      <div class="field-row">
+        <label class="check"><input type="checkbox" id="processModelNarrative" onchange="saveProcessModelPerProcess('narrative', this.checked)"> ${tr('ui.964')}</label>
+        <label class="check"><input type="checkbox" id="processModelMetacognition" onchange="saveProcessModelPerProcess('metacognition', this.checked)"> ${tr('ui.965')}</label>
+      </div>
       <div class="notice" id="processModelNotice" hidden>
         <b>${tr('ui.913')}</b>
         <p id="processModelNoticeText"></p>
@@ -3466,6 +3470,11 @@ function renderProcessModelCard(data) {
   const pm = (data && data.processModel) || {};
   const box = document.getElementById('processModelEnabled');
   if (box) box.checked = pm.enabled === true;
+  const perProcess = pm.perProcess || {};
+  const narrativeBox = document.getElementById('processModelNarrative');
+  if (narrativeBox) narrativeBox.checked = perProcess.narrative === true;
+  const metacognitionBox = document.getElementById('processModelMetacognition');
+  if (metacognitionBox) metacognitionBox.checked = perProcess.metacognition === true;
   const target = (pm.provider && pm.model) ? (pm.provider + '/' + pm.model) : T('ui.343');
   const status = document.getElementById('processModelStatus');
   if (status) {
@@ -3501,6 +3510,13 @@ async function saveProcessModelSwitch(checked) {
     const box = document.getElementById('processModelEnabled');
     if (box) box.checked = false;
     return;
+  }
+  await refreshProcessModelCard();
+}
+async function saveProcessModelPerProcess(name, checked) {
+  const res = await call('/api/settings/process-model', 'POST', { perProcess: { [name]: checked === true } });
+  if (res && res.ok === false) {
+    flash(T('ui.961'), 'danger');
   }
   await refreshProcessModelCard();
 }
@@ -6672,12 +6688,30 @@ async function loadDocProposals() {
         const payload = await body(req)
         if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
         const ctx = writeContext(req, payload, 'ui.settings.process-model')
-        if (typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (payload.enabled === undefined && payload.perProcess === undefined) throw badRequest('enabled or perProcess is required')
+        if (payload.enabled !== undefined && typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (payload.perProcess !== undefined && !isPlainObject(payload.perProcess)) throw badRequest('perProcess must be an object')
         if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
         const current = readUiSettings(sleepStateRoot)
+        const beforeEnabled = current.processModel?.enabled === true
+        const nextEnabled = typeof payload.enabled === 'boolean' ? payload.enabled : beforeEnabled
+        // v2.2 §4.6: perProcess only accepts registry modelCall:true ids with
+        // boolean values; non-boolean/unknown entries are dropped.
+        const knownPerProcess = ['narrative', 'metacognition']
+        const currentPer = isPlainObject(current.processModel?.perProcess) ? current.processModel.perProcess : {}
+        let nextPerProcess = null
+        if (payload.perProcess !== undefined || isPlainObject(current.processModel?.perProcess)) {
+          nextPerProcess = {}
+          for (const name of knownPerProcess) {
+            const value = payload.perProcess !== undefined && Object.hasOwn(payload.perProcess, name)
+              ? payload.perProcess[name]
+              : currentPer[name]
+            nextPerProcess[name] = value === true
+          }
+        }
         const beforeRes = resolveBackgroundModel({ settings: current, env: process.env, config: backgroundMainConfig, root: sleepStateRoot })
         const pair = processModelPair(beforeRes)
-        if (payload.enabled === true && !pair) {
+        if (nextEnabled === true && !pair) {
           return json(res, 409, {
             ok: false, code: 'PROCESS_MODEL_MODEL_REQUIRED', noticeRequired: false, noticeSeen: false,
             error: 'background model is off, invalid or unresolved; cannot enable the process model',
@@ -6687,21 +6721,32 @@ async function loadDocProposals() {
         const storedSeenAt = Number(current.processModel?.noticeSeenAt) > 0 ? Number(current.processModel.noticeSeenAt) : null
         const storedFp = typeof current.processModel?.noticeFingerprint === 'string' ? current.processModel.noticeFingerprint : null
         const alreadyDisclosed = storedSeenAt !== null && storedFp !== null && fp !== null && storedFp === fp
-        if (payload.enabled === true && !alreadyDisclosed && payload.acknowledgeNotice !== true) {
+        const acknowledged = payload.acknowledgeNotice === true
+        // v2.2 audit-v220 P1: every path that leaves the module effectively
+        // ON at the current target — enable, perProcess-only update, or a
+        // target change followed by off→on — needs a matching disclosure.
+        // Without an explicit ack the request is refused and nothing is
+        // written (so a stale/legacy fingerprint can never be re-bound).
+        if (nextEnabled === true && !alreadyDisclosed && !acknowledged) {
           return json(res, 409, {
             ok: false, code: 'PROCESS_MODEL_NOTICE_REQUIRED', noticeRequired: true, noticeSeen: false,
             fingerprint: fp, provider: pair.provider, model: pair.model, target: `${pair.provider}/${pair.model}`,
             error: 'process model notice has not been acknowledged for the current provider/model',
           })
         }
-        const before = current.processModel?.enabled === true
-        const seenAt = payload.acknowledgeNotice === true ? Date.now() : storedSeenAt
-        const nextFp = fp ?? storedFp
+        const before = beforeEnabled
+        // v2.2 audit-v220 P1: only an explicit acknowledgement may write or
+        // advance the disclosure (seenAt + fingerprint). Non-ack requests keep
+        // the stored values byte-for-byte; a legacy v1 fingerprint is never
+        // upgraded silently, it must be re-acknowledged for the v2 notice.
+        const seenAt = acknowledged && fp !== null ? Date.now() : storedSeenAt
+        const nextFp = acknowledged && fp !== null ? fp : storedFp
         writeUiSettings(sleepStateRoot, {
           processModel: {
-            enabled: payload.enabled,
+            enabled: nextEnabled,
             ...(seenAt !== null ? { noticeSeenAt: seenAt } : {}),
             ...(nextFp !== null ? { noticeFingerprint: nextFp } : {}),
+            ...(nextPerProcess !== null ? { perProcess: nextPerProcess } : {}),
           },
         })
         try {
@@ -6712,8 +6757,8 @@ async function loadDocProposals() {
               version: PROCESS_MODEL_NOTICE_VERSION, provider: pair.provider, model: pair.model, fingerprint: fp,
             })
           }
-          if (before !== payload.enabled) {
-            store.recordAudit(ctx.subjectId, 'process_model_switch_changed', { from: before, to: payload.enabled })
+          if (before !== nextEnabled) {
+            store.recordAudit(ctx.subjectId, 'process_model_switch_changed', { from: before, to: nextEnabled })
           }
         } catch { /* audit is best effort */ }
         const after = processModelTarget({
@@ -6725,6 +6770,7 @@ async function loadDocProposals() {
           ok: true,
           processModel: {
             enabled: after.enabled,
+            perProcess: after.perProcess,
             noticeSeen,
             noticeSeenAt: after.noticeSeenAt,
             fingerprint: after.noticeFingerprint ?? fp,

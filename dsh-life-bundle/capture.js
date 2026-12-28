@@ -33,6 +33,7 @@ import { BackfillLimiter, ModelBudget, resolveLoopLimits } from '../life-core/bu
 import { EmbeddingClient, resolveEmbedConfig, isLoopbackUrl } from '../life-core/embeddings.mjs'
 import { readUiSettings } from '../life-core/observability.mjs'
 import { createProcessTick, processGate, readProcessSwitches, readProcessesNoticeSeen } from '../life-core/process-runner.mjs'
+import { runProcessModelCall } from '../life-core/process-model-call.mjs'
 import { sentimentHandler, affectLeaderLine } from '../life-core/process-sentiment.mjs'
 import { metacognitionHandler } from '../life-core/process-metacognition.mjs'
 import { narrativeHandler } from '../life-core/process-narrative.mjs'
@@ -1622,6 +1623,42 @@ export function apply(ctx, config = {}) {
             recorded: item.recorded === true,
           })),
         })
+      }
+      // v2.2 (FR-63 63.2–63.4): after a successful narrative/metacognition
+      // run, optionally send the structured summary through the gated real
+      // call path. Default off; failures never touch the timer or main path.
+      for (const item of Array.isArray(processed?.results) ? processed.results : []) {
+        if (item?.process !== 'narrative' && item?.process !== 'metacognition') continue
+        if (item?.status !== 'succeeded' || item?.recorded !== true) continue
+        try {
+          const callResult = await runLeased('capture.process-model-call', (lease) => runProcessModelCall({
+            store,
+            root,
+            env: process.env,
+            settings: readUiSettings(root),
+            config,
+            subjectId,
+            process: item.process,
+            processRunKey: item.runKey ?? null,
+            stream: ctx.llm.stream.bind(ctx.llm),
+            egressCoverage,
+            budget: modelBudget,
+            lease,
+            now: clock(),
+          }), { waitMs: leaseWaitMs })
+          const value = callResult && typeof callResult === 'object' && Object.hasOwn(callResult, 'ok')
+            ? callResult.value : callResult
+          if (value && typeof value === 'object' && value.ran === true) {
+            log('capture/process-model-call', {
+              process: value.process ?? item.process,
+              outcome: value.outcome ?? null,
+              candidateCount: value.candidateCount ?? 0,
+              tokens: value.tokens ?? 0,
+            })
+          }
+        } catch (error) {
+          log('capture/process-model-call-error', { message: String(error?.message ?? error).slice(0, 300) })
+        }
       }
     } catch (error) {
       log('capture/process-error', { message: String(error?.message ?? error).slice(0, 300) })

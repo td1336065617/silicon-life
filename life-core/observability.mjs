@@ -26,6 +26,7 @@ import {
   resolveWorkspaceEnabled, resolveHintsEnabled, resolveProcessModelGate,
 } from './life-switches.mjs'
 import { assembleWorkspace } from './process-workspace.mjs'
+import { processModelCallsToday, processModelLastOutcome } from './process-model.mjs'
 import {
   resolveContextEnabled, resolveContextAutotagEnabled, resolveContextTraceEnabled,
 } from './context.mjs'
@@ -621,10 +622,21 @@ function backgroundModelSummary(store, root, subjectId, env, config, settings) {
     source: resolution.source,
     lastSwitch,
     lastError,
-    // v2.1 NFR-33: the FR-63 switch shape (default off; v2.1.1 consumer).
+    // v2.1 NFR-33 / v2.2 §4.7: the FR-63 switch shape + per-process opt-in,
+    // today's counted process calls and the latest process-call outcome.
     processModel: {
       enabled: processModelGate.enabled === true,
       noticeSeen: processModelGate.noticeSeen === true,
+      perProcess: {
+        narrative: processModelGate.perProcess?.narrative === true,
+        metacognition: processModelGate.perProcess?.metacognition === true,
+      },
+      callsToday: (() => {
+        try { return processModelCallsToday({ store, subjectId }) } catch { return null }
+      })(),
+      lastOutcome: (() => {
+        try { return processModelLastOutcome({ store, subjectId }) } catch { return null }
+      })(),
     },
   }
 }
@@ -919,6 +931,10 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
       const view = resolveProcessModelGate({ root, env, settings, model: resolution })
       return {
         enabled: view.enabled,
+        perProcess: {
+          narrative: view.perProcess?.narrative === true,
+          metacognition: view.perProcess?.metacognition === true,
+        },
         noticeSeenAt: view.noticeSeenAt,
         noticeSeen: view.noticeSeen,
         fingerprint: view.noticeFingerprint,

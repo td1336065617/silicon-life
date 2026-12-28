@@ -28,13 +28,18 @@ import { createHash } from 'node:crypto'
 import { SURFACES } from './egress-coverage.mjs'
 import { estimateTokens, localDayKey, tokensFromUsage } from './budget.mjs'
 import { resolveBackgroundModel } from './background-model.mjs'
-import { processModelFingerprint, resolveProcessModelGate } from './life-switches.mjs'
+import {
+  PROCESS_MODEL_NOTICE_VERSION, processModelFingerprint, resolveProcessModelGate,
+} from './life-switches.mjs'
+
+export { PROCESS_MODEL_NOTICE_VERSION }
 
 export const PROCESS_MODEL_SURFACE = SURFACES.PROCESS_MODEL
 export const PROCESS_MODEL_BUDGET_PHASE = 'process_model'
 export const PROCESS_MODEL_AUDIT_EVENT = 'background_model_call'
-export const PROCESS_MODEL_NOTICE_VERSION = 'process_model-v1'
 export const PROCESS_MODEL_PROBE_VERSION = 'process_model-probe-v1'
+/** 设计 v2.2 §4.2/§4.3: version constant of the real process model call. */
+export const PROCESS_MODEL_CALL_VERSION = 'process-model-call-v1'
 
 // Fixed constant probe: no memory, no process summary, no owner text.
 export const PROCESS_MODEL_PROBE_PROMPT = 'LIFE probe v1: reply with the single token OK'
@@ -43,15 +48,20 @@ export const PROCESS_MODEL_PROBE_MAX_TOKENS = 16
 
 export const PROCESS_MODEL_SKIPPED_CODES = Object.freeze([
   'skipped_disabled', 'skipped_model_config', 'skipped_notice', 'skipped_egress',
-  'skipped_lease', 'skipped_no_model', 'skipped_budget', 'duplicate',
+  'skipped_lease', 'skipped_no_model', 'skipped_budget', 'skipped_no_summary', 'duplicate',
 ])
 
 export const PROCESS_MODEL_OUTCOMES = Object.freeze(['ok', 'empty', 'error'])
+/** §4.4: outcomes that count toward callsToday and budget consumption. */
+export const PROCESS_MODEL_CALL_OUTCOMES = Object.freeze(['ok', 'empty', 'error', 'invalid'])
 
-/** sha256(provider|model|maxTokens|'process_model')[:16] — C-33 parameter fingerprint. */
+/**
+ * sha256(provider|model|maxTokens|'process-model-call-v1')[:16] — C-33
+ * parameter fingerprint (v2.2 §4.6: the version-bearing call constant).
+ */
 export function processModelParamsFingerprint(provider, model, maxTokens = PROCESS_MODEL_PROBE_MAX_TOKENS) {
   return createHash('sha256')
-    .update(`${String(provider ?? '')}|${String(model ?? '')}|${String(maxTokens ?? '')}|process_model`)
+    .update(`${String(provider ?? '')}|${String(model ?? '')}|${String(maxTokens ?? '')}|${PROCESS_MODEL_CALL_VERSION}`)
     .digest('hex')
     .slice(0, 16)
 }
@@ -99,6 +109,50 @@ function readAuditRunKeys(store, subjectId) {
   }
 }
 
+/** Parsed `background_model_call` audit rows (oldest first) for one subject. */
+export function readProcessModelAuditRows(store, subjectId = 'default') {
+  const out = []
+  try {
+    const rows = store.db.prepare(
+      `SELECT created_at, payload_json FROM audit_log
+       WHERE subject_id = ? AND event = ? ORDER BY created_at ASC, rowid ASC`,
+    ).all(subjectId, PROCESS_MODEL_AUDIT_EVENT)
+    for (const row of rows) {
+      try {
+        const payload = JSON.parse(row.payload_json ?? '{}')
+        if (payload && typeof payload === 'object') out.push({ createdAt: row.created_at ?? null, ...payload })
+      } catch { /* malformed audit payload: ignore */ }
+    }
+  } catch { /* partial schema: no rows */ }
+  return out
+}
+
+/**
+ * Local per-process daily gate (§4.4): count today's rows for `kind:'process'`
+ * with a counted outcome (ok/empty/error/invalid). `skipped_*` and `duplicate`
+ * never count. Returns 0 when `process` is omitted (all processes).
+ */
+export function processModelCallsToday({ store, subjectId = 'default', process = null, now = Date.now() } = {}) {
+  const day = localDayKey(now)
+  let count = 0
+  for (const payload of readProcessModelAuditRows(store, subjectId)) {
+    if (payload.kind !== 'process') continue
+    if (process !== null && payload.process !== process) continue
+    if (!PROCESS_MODEL_CALL_OUTCOMES.includes(payload.outcome)) continue
+    const at = Number(payload.at ?? payload.createdAt)
+    if (!Number.isFinite(at) || localDayKey(at) !== day) continue
+    count += 1
+  }
+  return count
+}
+
+/** Latest process-model call outcome (kind:'process'), or null. */
+export function processModelLastOutcome({ store, subjectId = 'default' } = {}) {
+  const rows = readProcessModelAuditRows(store, subjectId).filter((row) => row.kind === 'process')
+  const last = rows[rows.length - 1]
+  return last && typeof last.outcome === 'string' ? last.outcome : null
+}
+
 /** Next `probe:<subject>:<localDay>:<seq>` key (max existing seq for the day + 1). */
 export function nextProcessModelProbeRunKey({ store, subjectId = 'default', now = Date.now() } = {}) {
   const prefix = `probe:${subjectId}:${localDayKey(now)}:`
@@ -138,6 +192,10 @@ export function processModelTarget({ root = null, env = process.env, settings = 
     provider: gate.provider ?? null,
     model: gate.model ?? null,
     expectedFingerprint: gate.expectedFingerprint ?? null,
+    perProcess: {
+      narrative: gate.perProcess?.narrative === true,
+      metacognition: gate.perProcess?.metacognition === true,
+    },
     skipped: gate.skipped ?? null,
     source: gate.source ?? 'default',
     corrupt: gate.corrupt === true,

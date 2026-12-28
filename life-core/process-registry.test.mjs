@@ -31,7 +31,8 @@ test('registry: five scheduled names derived from the table, three declared-only
     assert.equal(Object.isFrozen(entry.budget), true, entry.id)
     assert.equal(Object.isFrozen(entry.switch), true, entry.id)
     assert.equal(Object.isFrozen(entry.retention), true, entry.id)
-    assert.equal(entry.modelCall, false, `${entry.id} modelCall must be false in v2.1`)
+    // v2.2: +real call — modelCall equals whitelist membership.
+    assert.equal(entry.modelCall, entry.id === 'narrative' || entry.id === 'metacognition', `${entry.id} modelCall must equal the v2.2 whitelist`)
     assert.equal(entry.switch.default, false)
     assert.deepEqual(entry.retention, { table: 'process_runs', maxRows: 2000, maxAgeDays: 90 })
     assert.ok(Array.isArray(entry.inputs) && entry.inputs.length > 0)

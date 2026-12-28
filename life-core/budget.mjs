@@ -50,9 +50,10 @@ export const DEFAULT_MODEL_BUDGET_LIMITS = Object.freeze({
   // v1.0 batch 4 (FR-54 / NFR-27): LLM graph extraction calls per calendar
   // day. Default 2; the extraction switch itself defaults to 0 (gate first).
   maxGraphExtractCallsPerDay: 2,
-  // FR-56 §4.4 (v2.0.0): budget scope reserved for FR-63 background process
-  // model calls (phase `process_model`). Default 2; no consumer exists yet.
-  maxProcessModelCallsPerDay: 2,
+  // FR-56 §4.4 (v2.0.0) / 设计 v2.2 §4.4: budget scope for FR-63 background
+  // process model calls (phase `process_model`). v2.2: default 3/day
+  // (2 whitelisted processes × ≤1 local gate + 1 owner probe).
+  maxProcessModelCallsPerDay: 3,
 })
 
 export const DEFAULT_LOOP_LIMITS = Object.freeze({

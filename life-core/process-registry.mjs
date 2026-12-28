@@ -33,6 +33,11 @@ export const CONSOLIDATION_PROCESS_VERSION = 'consolidation-v1'
 export const WORRY_PROCESS_VERSION = 'worry-v1'
 
 export const ALLOWED_OUTPUTS = Object.freeze(['observation', 'impression', 'candidate', 'conflict'])
+/**
+ * 设计 v2.2 §4.1/§4.6: the ONLY processes allowed to make a real model call.
+ * `modelCall` must equal membership of this whitelist (load-time assertion).
+ */
+export const MODEL_CALL_PROCESS_NAMES = Object.freeze(['narrative', 'metacognition'])
 export const PROCESS_KINDS = Object.freeze(['process', 'declared'])
 export const PROCESS_TRIGGERS = Object.freeze(['timer', 'turn', 'owner', 'manual', 'startup'])
 export const QUEUE_MODES = Object.freeze(['turn-enqueue', 'cursor-scan', 'none'])
@@ -68,7 +73,7 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
 
-function processEntry({ id, version, inputs, outputs, queue, budget, triggers, switchConfig, handler, localSwitch = null }) {
+function processEntry({ id, version, inputs, outputs, queue, budget, triggers, switchConfig, handler, localSwitch = null, modelCall = false }) {
   return deepFreeze({
     id,
     kind: 'process',
@@ -83,7 +88,7 @@ function processEntry({ id, version, inputs, outputs, queue, budget, triggers, s
     retention: { ...RETENTION },
     switch: { global: switchConfig.global, local: localSwitch, default: false },
     handler,
-    modelCall: false,
+    modelCall: modelCall === true,
   })
 }
 
@@ -141,6 +146,7 @@ const RAW_PROCESSES = [
     triggers: TICK_TRIGGERS,
     switchConfig: { global: 'processes' },
     handler: 'metacognition',
+    modelCall: true,
   }),
   processEntry({
     id: 'narrative',
@@ -152,6 +158,7 @@ const RAW_PROCESSES = [
     triggers: TICK_TRIGGERS,
     switchConfig: { global: 'processes' },
     handler: 'narrative',
+    modelCall: true,
   }),
   processEntry({
     id: 'habit',
@@ -244,7 +251,11 @@ export function validateProcessRegistry(entries = RAW_PROCESSES) {
     }
     if (!isPlainObject(entry.switch)) throw registryError('switch is required', { id: label })
     if (typeof entry.switch.default !== 'boolean') throw registryError('switch.default must be boolean', { id: label })
-    if (entry.modelCall !== false) throw registryError('modelCall must be false in v2.1', { id: label })
+    // v2.2 §4.1: modelCall is true for the whitelist only; equality is asserted
+    // so an accidental toggle (either direction) fails at module load.
+    if (entry.modelCall !== MODEL_CALL_PROCESS_NAMES.includes(entry.id)) {
+      throw registryError('modelCall must equal the v2.2 whitelist (narrative/metacognition)', { id: label })
+    }
     if (entry.kind === 'process') {
       if (typeof entry.handler !== 'string' || entry.handler.length === 0) throw registryError('process handler is required', { id: label })
       if (entry.switch.global !== 'processes') throw registryError('process switch.global must be processes', { id: label })
@@ -315,6 +326,7 @@ export default {
   SCHEDULABLE_PROCESS_NAMES,
   PROCESS_TRIGGERS,
   ALLOWED_OUTPUTS,
+  MODEL_CALL_PROCESS_NAMES,
   validateProcessRegistry,
   registryEntry,
   registryParamsHash,

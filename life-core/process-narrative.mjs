@@ -437,3 +437,54 @@ export function narrativeDigest(plan) {
   })
   return createHash('sha256').update(canonical).digest('hex').slice(0, 16)
 }
+
+/* -------------------------------------------------------------------------- */
+/* v2.2 §4.1: model-call summary source (whitelisted fields + opaque handle)   */
+/* -------------------------------------------------------------------------- */
+
+/** `n:<8 hex>` = sha256(subjectId|layer|version)[:8] — never a raw id. */
+export function narrativeModelHandle({ subjectId = 'default', layer, version }) {
+  return `n:${createHash('sha256').update(`${subjectId}|${layer}|${Number(version) || 0}`).digest('hex').slice(0, 8)}`
+}
+
+/**
+ * Build the structured summary for one successful narrative run. Only the
+ * v2.2 §4.1 whitelisted fields: no reflection/event text, no state text, no
+ * evidence refs, no absolute timestamps. `handleMap` is local only and is
+ * never sent to the model.
+ */
+export function narrativeModelSummarySource({ store, subjectId = 'default', receipt = {} } = {}) {
+  const db = store?.db
+  const layer = receipt?.layer === 'slow' || receipt?.layer === 'mid' ? receipt.layer : null
+  const row = layer && db
+    ? safeGet(db, `SELECT * FROM self_state_versions
+      WHERE subject_id = ? AND layer = ? ORDER BY version DESC LIMIT 1`, subjectId, layer)
+    : null
+  const changedFacets = layer === 'slow' ? ['autobiography'] : (layer === 'mid' ? ['chapter'] : [])
+  const summary = {
+    layer,
+    written: receipt?.written === true,
+    reflections: Number(receipt?.reflections) || 0,
+    ignoredReflections: Number(receipt?.ignored_reflections) || 0,
+    majorEvents: Number(receipt?.major_events) || 0,
+    windowDays: NARRATIVE_LIMITS.lookbackDays,
+    changedFacets,
+  }
+  const handles = []
+  const handleMap = {}
+  if (row && layer) {
+    const version = Number(row.version) || 0
+    const handle = narrativeModelHandle({ subjectId, layer, version })
+    let refs = []
+    try {
+      const parsed = JSON.parse(typeof row.evidence_refs_json === 'string' ? row.evidence_refs_json : '[]')
+      if (Array.isArray(parsed)) refs = parsed.filter((item) => typeof item === 'string' && item.length > 0)
+    } catch { refs = [] }
+    handles.push(handle)
+    handleMap[handle] = {
+      kind: 'self_state', signal: null, index: 0,
+      ids: [row.id, `self_state:${row.id}`, ...refs], refs, layer, version,
+    }
+  }
+  return { summary: { ...summary, handles }, handles, handleMap }
+}

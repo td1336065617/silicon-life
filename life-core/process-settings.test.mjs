@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from './index.mjs'
 import { createLifeUiServer } from './ui.mjs'
-import { computeObservability } from './observability.mjs'
+import { computeObservability, writeUiSettings } from './observability.mjs'
 import { processModelFingerprint } from './life-switches.mjs'
 
 const UI_TOKEN = 'ui-process-settings-test-token-2026'
@@ -61,7 +61,10 @@ test('GET /api/settings exposes workspace/hints/processModel defaults (all off) 
     assert.equal(res.json.processModel.noticeSeen, false)
     const obs = computeObservability(store, { root: dir, now: Date.now(), subjectId: 'default', env: {} })
     assert.deepEqual(obs.workspace, { enabled: false, total: null, byKind: null, conflictsOpen: null })
-    assert.deepEqual(obs.model.processModel, { enabled: false, noticeSeen: false })
+    assert.deepEqual(obs.model.processModel, {
+      enabled: false, noticeSeen: false,
+      perProcess: { narrative: false, metacognition: false }, callsToday: 0, lastOutcome: null,
+    })
   })
 })
 
@@ -272,5 +275,122 @@ test('POST /api/settings/process-model: 400 non-boolean, 409 without ack (finger
     const noTarget = await call('/api/settings/process-model', { method: 'POST', body: { enabled: true, acknowledgeNotice: true } })
     assert.equal(noTarget.status, 409)
     assert.equal(noTarget.json.code, 'PROCESS_MODEL_MODEL_REQUIRED')
+  })
+})
+
+test('v2.2 §4.6: POST /api/settings/process-model accepts perProcess (whitelist-only, non-bool dropped, unknown ignored) and GET echoes it; defaults are both false', async () => {
+  await withServer(async ({ store, call }) => {
+    const before = (await call('/api/settings')).json.processModel
+    assert.deepEqual(before.perProcess, { narrative: false, metacognition: false })
+    const bad = await call('/api/settings/process-model', {
+      method: 'POST', body: { perProcess: { narrative: true }, enabled: 'yes' },
+    })
+    assert.equal(bad.status, 400)
+    const badShape = await call('/api/settings/process-model', { method: 'POST', body: { perProcess: true } })
+    assert.equal(badShape.status, 400)
+    // Master stays off; perProcess can be stored (no ack required while off).
+    const on = await call('/api/settings/process-model', {
+      method: 'POST', body: { perProcess: { narrative: true, metacognition: 'yes', unknown: true } },
+    })
+    assert.equal(on.status, 200)
+    assert.equal(on.json.ok, true)
+    assert.equal(on.json.processModel.enabled, false)
+    assert.deepEqual(on.json.processModel.perProcess, { narrative: true, metacognition: false })
+    let view = (await call('/api/settings')).json.processModel
+    assert.equal(view.enabled, false)
+    assert.deepEqual(view.perProcess, { narrative: true, metacognition: false })
+    // Master on (with ack) keeps the per-process opt-in intact.
+    const acked = await call('/api/settings/process-model', {
+      method: 'POST', body: { enabled: true, acknowledgeNotice: true, perProcess: { metacognition: true } },
+    })
+    assert.equal(acked.status, 200)
+    view = (await call('/api/settings')).json.processModel
+    assert.equal(view.enabled, true)
+    assert.deepEqual(view.perProcess, { narrative: true, metacognition: true })
+    // Observability mirror carries the same view + call counters.
+    const obs = (await call('/api/observability')).json
+    assert.deepEqual(obs.model.processModel.perProcess, { narrative: true, metacognition: true })
+    assert.equal(obs.model.processModel.callsToday, 0)
+    assert.equal(obs.model.processModel.lastOutcome, null)
+    assert.equal(obs.model.processModel.enabled, true)
+    assert.equal(obs.model.processModel.noticeSeen, true)
+    void store
+  })
+})
+
+test('v2.2 audit-v220 P1: an un-acknowledged target/version change cannot be silently re-bound; explicit ack re-arms, legacy v1 ack stays invalid', async () => {
+  await withServer(async ({ store, call, dir }) => {
+    const acked = await call('/api/settings/process-model', {
+      method: 'POST', body: { enabled: true, acknowledgeNotice: true },
+    })
+    assert.equal(acked.status, 200)
+    const oldFp = processModelFingerprint('main-p', 'main-m')
+    assert.equal(acked.json.processModel.fingerprint, oldFp)
+    // Change the background target: the recorded disclosure no longer covers it.
+    const changed = await call('/api/settings/background-model', {
+      method: 'POST', body: { mode: 'dsh', provider: 'other-p', model: 'other-m' },
+    })
+    assert.equal(changed.status, 200)
+    // (a) perProcess-only POST must 409 and write nothing (no fingerprint
+    // re-bind to the old seenAt, no perProcess change).
+    const bypass = await call('/api/settings/process-model', {
+      method: 'POST', body: { perProcess: { narrative: true } },
+    })
+    assert.equal(bypass.status, 409)
+    assert.equal(bypass.json.code, 'PROCESS_MODEL_NOTICE_REQUIRED')
+    assert.equal(bypass.json.noticeRequired, true)
+    let view = (await call('/api/settings')).json.processModel
+    assert.equal(view.noticeSeen, false)
+    assert.equal(view.skipped, 'skipped_notice')
+    assert.equal(view.fingerprint, oldFp, 'fingerprint must not be re-bound without ack')
+    assert.equal(view.perProcess.narrative, false, 'refused request wrote nothing')
+    assert.equal(audits(store, 'process_model_notice_issued').length, 1)
+    // (b) off → on without ack must 409 as well (off cannot pre-bind the new target).
+    const off = await call('/api/settings/process-model', { method: 'POST', body: { enabled: false } })
+    assert.equal(off.status, 200)
+    view = (await call('/api/settings')).json.processModel
+    assert.equal(view.fingerprint, oldFp, 'disabling must not write the new fingerprint')
+    const onAgain = await call('/api/settings/process-model', { method: 'POST', body: { enabled: true } })
+    assert.equal(onAgain.status, 409)
+    assert.equal(onAgain.json.code, 'PROCESS_MODEL_NOTICE_REQUIRED')
+    view = (await call('/api/settings')).json.processModel
+    assert.equal(view.enabled, false)
+    assert.equal(view.noticeSeen, false)
+    assert.equal(view.fingerprint, oldFp)
+    // (c) explicit ack for the new target succeeds, writes seenAt + new
+    // fingerprint, and audits a fresh notice row.
+    const reAcked = await call('/api/settings/process-model', {
+      method: 'POST', body: { enabled: true, acknowledgeNotice: true, perProcess: { narrative: true } },
+    })
+    assert.equal(reAcked.status, 200)
+    assert.equal(reAcked.json.processModel.noticeSeen, true)
+    assert.equal(reAcked.json.processModel.fingerprint, processModelFingerprint('other-p', 'other-m'))
+    assert.deepEqual(reAcked.json.processModel.perProcess, { narrative: true, metacognition: false })
+    assert.equal(audits(store, 'process_model_notice_issued').length, 2)
+    // (d) a legacy v1 acknowledgement is neither accepted nor silently
+    // upgraded to the v2 fingerprint by a perProcess update.
+    const v1Fp = processModelFingerprint('other-p', 'other-m', 'process_model')
+    writeUiSettings(dir, {
+      processModel: {
+        enabled: true, noticeSeenAt: 1234, noticeFingerprint: v1Fp,
+        perProcess: { narrative: false, metacognition: false },
+      },
+    })
+    const v1Bypass = await call('/api/settings/process-model', {
+      method: 'POST', body: { perProcess: { narrative: true } },
+    })
+    assert.equal(v1Bypass.status, 409)
+    assert.equal(v1Bypass.json.code, 'PROCESS_MODEL_NOTICE_REQUIRED')
+    view = (await call('/api/settings')).json.processModel
+    assert.equal(view.noticeSeen, false)
+    assert.equal(view.skipped, 'skipped_notice')
+    assert.equal(view.fingerprint, v1Fp, 'legacy fingerprint must not be upgraded silently')
+    assert.equal(audits(store, 'process_model_notice_issued').length, 2)
+    const v2ReAck = await call('/api/settings/process-model', {
+      method: 'POST', body: { enabled: true, acknowledgeNotice: true },
+    })
+    assert.equal(v2ReAck.status, 200)
+    assert.equal(v2ReAck.json.processModel.fingerprint, processModelFingerprint('other-p', 'other-m'))
+    assert.equal(audits(store, 'process_model_notice_issued').length, 3, 'v1 ack does not cover v2')
   })
 })

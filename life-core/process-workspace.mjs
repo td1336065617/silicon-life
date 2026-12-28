@@ -27,6 +27,8 @@ import { readGuardsFresh } from './recall-guard.mjs'
 import { isInstructionLike } from './trust-gate.mjs'
 import { resolveWorkspaceEnabled, resolveHintsEnabled } from './life-switches.mjs'
 import { selectHabitHint } from './habit-hint.mjs'
+import { narrativeModelHandle } from './process-narrative.mjs'
+import { computeMetacogSignals, metacognitionModelHandle } from './process-metacognition.mjs'
 import {
   RELATIONSHIP_PROCESS_VERSION, METACOGNITION_PROCESS_VERSION, NARRATIVE_PROCESS_VERSION,
   SENTIMENT_PROCESS_VERSION, HABIT_PROCESS_VERSION, CONFLICT_DIMENSION_BY_QUESTION,
@@ -50,6 +52,22 @@ export const CONFLICT_DIMENSIONS = Object.freeze({
 
 const PER_KIND_CAPS = Object.freeze({ observation: 4, impression: 3, candidate: 3, conflict: 3, hint: 1 })
 const DAY_MS = 24 * 60 * 60 * 1000
+
+/* v2.2 §4.3: fixed i18n-style templates + source badge for model candidates. */
+export const PROCESS_MODEL_SOURCE_BADGE = '过程模型（候选）'
+const MODEL_KIND_LABELS = Object.freeze({
+  observation: '过程模型观察',
+  impression: '过程模型印象',
+  candidate: '过程模型候选',
+  conflict: '过程模型冲突候选',
+})
+const MODEL_REASON_LABELS = Object.freeze({
+  evidence_conflict: '证据有不同说法',
+  insufficient_evidence: '证据不足',
+  pattern_repeated: '模式重复出现',
+  correction_signal: '出现纠正信号',
+  stable_observation: '观察较稳定',
+})
 
 function sha256Hex(value) {
   return createHash('sha256').update(String(value)).digest('hex')
@@ -153,6 +171,9 @@ function refResolvable(db, subjectId, ref) {
     if (kind === 'trace') {
       const row = db.prepare('SELECT id FROM recall_traces WHERE id = ?').get(id)
       return Boolean(row)
+    }
+    if (kind === 'self_state') {
+      return Boolean(db.prepare('SELECT id FROM self_state_versions WHERE id = ? AND subject_id = ?').get(id, subjectId))
     }
     return false
   } catch { return false }
@@ -445,6 +466,152 @@ function buildHint({ store, root, subjectId, now, env, locale }) {
   return { items: [envelope], truncated: false }
 }
 
+/* -------------------------------------------------------------------------- */
+/* v2.2 §4.3: process-model candidates (read-only projection, no ticket)       */
+/* -------------------------------------------------------------------------- */
+
+function parseStringList(value) {
+  if (Array.isArray(value)) return value.filter((item) => typeof item === 'string' && item.length > 0)
+  if (typeof value !== 'string' || value.length === 0) return []
+  try {
+    const parsed = JSON.parse(value)
+    return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string' && item.length > 0) : []
+  } catch { return [] }
+}
+
+function selfStateRefs(row) {
+  return parseStringList(row?.evidence_refs_json)
+}
+
+/** Local handle resolution: `n:` → self_state row; `mc:` → metacog signal index. */
+function modelHandleResolver({ db, subjectId, now }) {
+  let narrativeMap = null
+  let metacogMap = null
+  const narrative = () => {
+    if (narrativeMap) return narrativeMap
+    narrativeMap = new Map()
+    try {
+      const rows = db.prepare(`SELECT id, layer, version, evidence_refs_json FROM self_state_versions
+        WHERE subject_id = ? AND layer IN ('slow', 'mid') ORDER BY version DESC LIMIT 200`).all(subjectId)
+      for (const row of rows) {
+        const handle = narrativeModelHandle({ subjectId, layer: row.layer, version: row.version })
+        const refs = selfStateRefs(row)
+        narrativeMap.set(handle, {
+          ids: [row.id, `self_state:${row.id}`, ...refs],
+          checkRefs: refs.length > 0 ? refs : [`self_state:${row.id}`],
+          evidenceRefs: refs.length > 0 ? refs : [`self_state:${row.id}`],
+        })
+      }
+    } catch { /* partial schema: no narrative handles resolve */ }
+    return narrativeMap
+  }
+  const metacog = () => {
+    if (metacogMap) return metacogMap
+    metacogMap = new Map()
+    try {
+      const signals = computeMetacogSignals({ store: { db }, subjectId, now })
+      const items = []
+      for (const claim of Array.isArray(signals.stale_claims) ? signals.stale_claims : []) {
+        const entryId = String(claim?.entry_id ?? claim?.entryId ?? '')
+        const refs = parseStringList(claim?.evidence_refs)
+        items.push({
+          ids: [...refs, entryId, entryId ? `memory_entry:${entryId}` : null].filter(Boolean),
+          checkRefs: [...refs, entryId ? `memory_entry:${entryId}` : null].filter(Boolean),
+        })
+      }
+      for (const flag of Array.isArray(signals.overclaim_flags) ? signals.overclaim_flags : []) {
+        const refs = parseStringList(flag?.evidence_refs)
+        const checkRefs = [...refs]
+        if (flag?.trace_id) checkRefs.push(`trace:${flag.trace_id}`)
+        if (flag?.correction_id) checkRefs.push(`correction:${flag.correction_id}`)
+        if (flag?.episode_id) checkRefs.push(`episode:${flag.episode_id}`)
+        items.push({ ids: [...checkRefs], checkRefs })
+      }
+      items.forEach((item, index) => {
+        metacogMap.set(metacognitionModelHandle({ subjectId, index }), { ...item, evidenceRefs: item.checkRefs })
+      })
+    } catch { /* partial schema: no metacog handles resolve */ }
+    return metacogMap
+  }
+  return (handle) => {
+    if (typeof handle !== 'string') return null
+    if (handle.startsWith('mc:')) return metacog().get(handle) ?? null
+    return narrative().get(handle) ?? null
+  }
+}
+
+function modelLabel(kind, reasonCode) {
+  const kindLabel = MODEL_KIND_LABELS[kind] ?? '过程模型候选'
+  const reasonLabel = MODEL_REASON_LABELS[reasonCode] ?? '待复核'
+  return clipLabel(`${kindLabel} · ${reasonLabel}`)
+}
+
+function buildProcessModel({ db, subjectId, now, guards, existingCounts = {} }) {
+  const out = []
+  let truncated = false
+  let rows = []
+  try {
+    rows = db.prepare(`SELECT run_key, process, started_at, finished_at, output_json FROM process_runs
+      WHERE subject_id = ? AND process IN ('narrative', 'metacognition') AND status = 'succeeded'
+        AND instr(output_json, '"modelCall"') > 0
+      ORDER BY started_at DESC, rowid DESC LIMIT 200`).all(subjectId)
+  } catch { return { items: out, truncated } }
+  if (rows.length === 0) return { items: out, truncated }
+  const resolveHandle = modelHandleResolver({ db, subjectId, now })
+  const used = { ...existingCounts }
+  let overflow = false
+  for (const row of rows) {
+    const receipt = parseJson(row.output_json, {})
+    const block = receipt?.modelCall
+    if (!block || typeof block !== 'object' || !Array.isArray(block.candidates)) continue
+    const processVersion = typeof receipt.processVersion === 'string' ? receipt.processVersion : null
+    for (let index = 0; index < block.candidates.length; index += 1) {
+      const candidate = block.candidates[index]
+      if (!candidate || typeof candidate !== 'object') continue
+      const kind = String(candidate.kind ?? '')
+      if (!Object.hasOwn(PER_KIND_CAPS, kind)) continue
+      const reasonCode = String(candidate.reasonCode ?? '')
+      const refs = Array.isArray(candidate.refs) ? candidate.refs.filter((ref) => typeof ref === 'string') : []
+      if (refs.length === 0) continue
+      const resolved = []
+      let blocked = false
+      for (const ref of refs) {
+        const entry = resolveHandle(ref)
+        if (!entry) { blocked = true; break }
+        if (guardHitsItem(guards, entry.ids)) { blocked = true; break }
+        // Re-read guard + evidence existence at assembly time: any handle whose
+        // every evidence ref is gone drops the whole candidate.
+        const valid = entry.checkRefs.filter((item) => !guardHitsItem(guards, [item]) && refResolvable(db, subjectId, item))
+        if (valid.length === 0) { blocked = true; break }
+        resolved.push(...valid)
+      }
+      if (blocked) continue
+      const label = modelLabel(kind, reasonCode)
+      if (isInstructionLike(label)) continue
+      const count = used[kind] ?? 0
+      if (count >= PER_KIND_CAPS[kind]) { truncated = true; overflow = true; continue }
+      used[kind] = count + 1
+      const evidenceRefs = [...new Set(resolved)].slice(0, WORKSPACE_LIMITS.maxEvidenceRefs)
+      out.push(finishEnvelope(subjectId, {
+        _sourceKey: `model|${row.run_key}|${index}`,
+        kind,
+        process: row.process,
+        processVersion,
+        label,
+        evidenceCount: resolved.length,
+        evidenceHandles: evidenceRefs.map((ref) => workspaceHandle('ev', subjectId, ref)),
+        strengthBand: typeof candidate.confidenceBand === 'string' ? candidate.confidenceBand : null,
+        observedAt: row.finished_at ?? row.started_at ?? null,
+        expiresAt: null,
+        sourceBadge: PROCESS_MODEL_SOURCE_BADGE,
+        status: 'candidate',
+      }))
+    }
+  }
+  if (overflow) truncated = true
+  return { items: out, truncated }
+}
+
 /**
  * Assemble the workspace for one subject/turn. Pure read; never writes and
  * never calls a model. Returns `{enabled, items, conflictsOpen, trace}` when
@@ -471,11 +638,19 @@ export function assembleWorkspace({ store, root = null, subjectId = 'default', n
   const observation = buildObservation({ db, subjectId, now, guards })
   const impression = buildImpression({ db, subjectId, now, guards })
   const candidate = buildCandidate({ db, subjectId, now, guards })
+  const existingCounts = {}
+  for (const item of [...observation.items, ...impression.items, ...candidate.items]) {
+    existingCounts[item.kind] = (existingCounts[item.kind] ?? 0) + 1
+  }
+  const processModel = buildProcessModel({ db, subjectId, now, guards, existingCounts })
   const conflict = buildConflicts({ db, subjectId, now, guards })
   const hint = buildHint({ store, root, subjectId, now, env, locale })
-  const pieces = [observation, impression, candidate, conflict, hint]
+  const pieces = [observation, impression, candidate, processModel, conflict, hint]
   const truncated = pieces.some((piece) => piece.truncated === true)
-  let items = [...observation.items, ...impression.items, ...candidate.items, ...conflict.items, ...hint.items]
+  let items = [
+    ...observation.items, ...impression.items, ...candidate.items,
+    ...processModel.items, ...conflict.items, ...hint.items,
+  ]
   if (items.length > WORKSPACE_LIMITS.maxItems) items = items.slice(0, WORKSPACE_LIMITS.maxItems)
   const trace = {
     items: items.map((item) => ({
