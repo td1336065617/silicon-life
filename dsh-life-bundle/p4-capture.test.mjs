@@ -505,6 +505,26 @@ test('D4: a live affect marker injects one <life-tone> line (and only then)', as
   }
 })
 
+test('D4b: without any live affect marker there is no <life-tone> block and no capture/tone log', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-tone-neg-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-T0', 1)
+      assert.equal(messageTexts(first).some((text) => text.includes('<life-tone>')), false, 'no live affect → no tone block')
+      assert.equal(readLogLines(logPath).some((entry) => entry.kind === 'capture/tone'), false, 'and no tone log')
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('D5: <life-relations> injects the person + summary line (and disappears without relationships)', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'p4-relations-'))
   const dbPath = join(dir, 'life.db')
@@ -524,6 +544,51 @@ test('D5: <life-relations> injects the person + summary line (and disappears wit
       assert.ok(block.includes('小明：近来更像是在往近处走（依据 2 条）'))
       assert.equal(block.includes('rel-1'), false, 'no raw relationship id in the block')
       assert.ok(readLogLines(logPath).some((entry) => entry.kind === 'capture/relations' && entry.count === 1))
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('D5b: without relationships there is no <life-relations> block and no capture/relations log', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-relations-neg-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-R0', 1)
+      assert.equal(messageTexts(first).some((text) => text.includes('<life-relations>')), false, 'no relationships → no relations block')
+      assert.equal(readLogLines(logPath).some((entry) => entry.kind === 'capture/relations'), false, 'and no relations log')
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('F: the runPolicy startup tick runs the weekly reconcile report (real fakeHostCtx + apply)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-reconcile-tick-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      await sleep(6000)
+      const logs = readLogLines(logPath)
+      assert.ok(logs.some((entry) => entry.kind === 'capture/reconcile-report'), 'capture/reconcile-report logged by the startup policy tick')
+      const store = new LifeStore(dbPath)
+      try {
+        const n = store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE event = 'memory_reconcile_report'").get().n
+        assert.ok(n >= 1, 'the report row landed in audit_log')
+      } finally { store.close() }
     } finally {
       await disposeAll(host.effects)
     }

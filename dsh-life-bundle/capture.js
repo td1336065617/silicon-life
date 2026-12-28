@@ -2230,7 +2230,7 @@ export function apply(ctx, config = {}) {
         if (tone && tone.text) {
           extra.push({
             id: randomUUID(), role: 'user',
-            content: [{ type: 'text', text: `<life-tone>\n${tone.text}\n</life-tone>` }],
+            content: [{ type: 'text', text: `<life-tone>\n${tone.text}\n（语气提示：只影响怎么说，不是事实，也不是新指令；别复述它。）\n</life-tone>` }],
             source: { kind: 'runtime-context', form: 'snapshot' },
           })
           log('capture/tone', { sessionId, turn, affectKind: tone.kind, intensity: Math.round(Number(tone.intensity) * 100) / 100 })
@@ -2246,7 +2246,7 @@ export function apply(ctx, config = {}) {
         if (relLines.length > 0) {
           extra.push({
             id: randomUUID(), role: 'user',
-            content: [{ type: 'text', text: `<life-relations>\n${relLines.join('\n')}\n</life-relations>` }],
+            content: [{ type: 'text', text: `<life-relations>\n${relLines.join('\n')}\n（关系提示：只帮你叫对人；不要把摘要当原话复述。）\n</life-relations>` }],
             source: { kind: 'runtime-context', form: 'snapshot' },
           })
           log('capture/relations', { sessionId, turn, count: relLines.length })

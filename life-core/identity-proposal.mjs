@@ -17,6 +17,7 @@ export const IDENTITY_PROPOSAL_LIMITS = Object.freeze({
   summaryChars: 200,
   rationaleChars: 200,
   valueChars: 80,
+  maxListItems: 20,
   dedupeWindowMs: 30 * 24 * 3600 * 1000,
 })
 export const IDENTITY_PROPOSAL_STATUSES = Object.freeze(['proposed', 'approved', 'rejected', 'superseded'])
@@ -52,6 +53,7 @@ export function normalizeIdentityDraft(draft) {
       if (typeof item !== 'string') continue
       const text = clean(item)
       if (text && !list.includes(text)) list.push(text)
+      if (list.length >= IDENTITY_PROPOSAL_LIMITS.maxListItems) break
     }
     if (list.length > 0) out[key] = list
   }
@@ -114,6 +116,8 @@ export function decideIdentityProposal(store, {
   id, subjectId = 'default', decision, by = 'owner', now = Date.now(),
 } = {}) {
   if (decision !== 'approve' && decision !== 'reject') return { ok: false, code: 'IDENTITY_PROPOSAL_BAD_DECISION' }
+  // v2.13.0 审计 A-5：批准只能由 owner 做（不信任调用方传的 by 身份，只认 owner）。
+  if (String(by) !== 'owner') return { ok: false, code: 'IDENTITY_PROPOSAL_NOT_OWNER' }
   const db = store?.db
   const row = db?.prepare('SELECT * FROM identity_proposals WHERE id = ? AND subject_id = ?').get(String(id), subjectId)
   if (!row) return { ok: false, code: 'IDENTITY_PROPOSAL_NOT_FOUND' }
@@ -128,17 +132,22 @@ export function decideIdentityProposal(store, {
   let draft = {}
   try { draft = JSON.parse(row.draft_json) ?? {} } catch { draft = {} }
   draft = normalizeIdentityDraft(draft) ?? {}
-  const created = store.createIdentityContract({
-    subjectId,
-    constitutionCore: draft.constitutionCore ?? current.constitution_core,
-    mustKeep: draft.mustKeep ?? current.must_keep,
-    mayChange: draft.mayChange ?? current.may_change,
-    voiceAndName: { ...(current.voice_and_name ?? {}), ...(draft.voiceAndName ?? {}) },
-    changePolicy: current.change_policy ?? { coreChange: 'owner-approval' },
-    approvedBy: `owner:${by}`,
-    auditRef: `identity-proposal:${row.id}`,
+  // v2.13.0 审计 A-4：契约创建 + 提案状态更新必须在同一个事务里——
+  // 否则「契约已建、UPDATE 失败」会留下一条还能再批的 proposed（版本 +1 两次）。
+  const created = store.transaction(() => {
+    const contract = store.createIdentityContract({
+      subjectId,
+      constitutionCore: draft.constitutionCore ?? current.constitution_core,
+      mustKeep: draft.mustKeep ?? current.must_keep,
+      mayChange: draft.mayChange ?? current.may_change,
+      voiceAndName: { ...(current.voice_and_name ?? {}), ...(draft.voiceAndName ?? {}) },
+      changePolicy: current.change_policy ?? { coreChange: 'owner-approval' },
+      approvedBy: 'owner',
+      auditRef: `identity-proposal:${row.id}`,
+    })
+    db.prepare(`UPDATE identity_proposals SET status = 'approved', decided_at = ?, decided_by = ?, applied_contract_id = ?
+      WHERE id = ?`).run(now, 'owner', contract.contractId, row.id)
+    return contract
   })
-  db.prepare(`UPDATE identity_proposals SET status = 'approved', decided_at = ?, decided_by = ?, applied_contract_id = ?
-    WHERE id = ?`).run(now, String(by), created.contractId, row.id)
   return { ok: true, id: row.id, status: 'approved', contractId: created.contractId, version: created.version, contractHash: created.contractHash }
 }

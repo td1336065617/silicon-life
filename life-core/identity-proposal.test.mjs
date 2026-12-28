@@ -51,7 +51,7 @@ test('draft: normalize/summarize; create → proposed; approve → new contract 
     assert.equal(after.version, 2)
     assert.equal(after.voice_and_name.name, '怀远')
     assert.equal(after.voice_and_name.tone, '松一点')
-    assert.equal(after.approved_by, 'owner:owner')
+    assert.equal(after.approved_by, 'owner')
     assert.equal(after.audit_ref, `identity-proposal:${created.id}`)
     assert.equal(store.db.prepare('SELECT status FROM identity_contracts WHERE contract_id = ?').get(before.contract_id).status, 'superseded')
     assert.equal(after.constitution_core.includes('安全'), true)
@@ -82,6 +82,13 @@ test('reject is final; proposed cap of 3; duplicate summary returns the same id'
     assert.equal(createIdentityProposal(store.db, { draft: {}, now }).code, 'IDENTITY_DRAFT_EMPTY')
     assert.equal(decideIdentityProposal(store, { id: ids[1], decision: 'maybe' }).code, 'IDENTITY_PROPOSAL_BAD_DECISION')
     assert.equal(listIdentityProposals(store.db, 'default').length, 3)
+    // v2.13.0 审计 A-5：只有 owner 能批（传别的 by 一律拒绝，提案保持 proposed）。
+    const before = store.getIdentityContract('default').version
+    const notOwner = decideIdentityProposal(store, { id: ids[1], decision: 'approve', by: 'system' })
+    assert.equal(notOwner.ok, false)
+    assert.equal(notOwner.code, 'IDENTITY_PROPOSAL_NOT_OWNER')
+    assert.equal(store.db.prepare('SELECT status FROM identity_proposals WHERE id = ?').get(ids[1]).status, 'proposed')
+    assert.equal(store.getIdentityContract('default').version, before)
   } finally { store.close() }
 })
 

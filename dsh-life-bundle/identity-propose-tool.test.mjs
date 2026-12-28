@@ -54,7 +54,7 @@ test('life_identity_propose: draft → proposal (proposed) → owner approve →
     const contract = store.getIdentityContract('s1')
     assert.equal(contract.version, 2, 'owner approval created the next version')
     assert.equal(contract.voice_and_name.name, '怀远')
-    assert.equal(contract.approved_by, 'owner:owner')
+    assert.equal(contract.approved_by, 'owner')
     assert.equal(contract.audit_ref, `identity-proposal:${res.id}`)
 
     const rendered = tool.output.render({}, res)[0].text
@@ -86,6 +86,45 @@ test('life_identity_propose: empty draft and pending cap fail soft with ok:false
     assert.equal(fourth.ok, false)
     assert.equal(fourth.error.code, 'IDENTITY_PROPOSAL_LIMIT')
   } finally { store.close() }
+})
+
+test('life_identity_propose fail-closed: no genesis / sandbox permission off / non-active lifecycle', async () => {
+  const signal = { signal: new AbortController().signal }
+  // 1) no genesis
+  const noGenesis = new LifeStore(':memory:')
+  try {
+    noGenesis.addSubject('s1', 'test')
+    noGenesis.ensureLifecycle('s1')
+    const res = await identityTool(noGenesis).execute({ tone: 'x' }, signal)
+    assert.equal(res.ok, false)
+    assert.equal(res.error.code, 'GENESIS_REQUIRED')
+    assert.equal(listIdentityProposals(noGenesis.db, 's1').length, 0)
+  } finally { noGenesis.close() }
+  // 2) sandbox permission disabled
+  const noPerm = new LifeStore(':memory:')
+  try {
+    noPerm.addSubject('s1', 'test')
+    noPerm.ensureGenesis({ subjectId: 's1', createdBy: 'owner', host: 'dsh', initialPermissions: { local: false } })
+    noPerm.ensureLifecycle('s1')
+    noPerm.createIdentityContract({ subjectId: 's1', approvedBy: 'owner' })
+    const res = await identityTool(noPerm).execute({ tone: 'x' }, signal)
+    assert.equal(res.ok, false)
+    assert.equal(res.error.code, 'SANDBOX_DISABLED')
+    assert.equal(listIdentityProposals(noPerm.db, 's1').length, 0)
+  } finally { noPerm.close() }
+  // 3) lifecycle paused
+  const paused = new LifeStore(':memory:')
+  try {
+    paused.addSubject('s1', 'test')
+    paused.ensureGenesis({ subjectId: 's1', createdBy: 'owner', host: 'dsh', initialPermissions: { local: true } })
+    paused.ensureLifecycle('s1')
+    paused.transitionLifecycle('s1', 'paused', { by: 'owner', reason: 'test' })
+    paused.createIdentityContract({ subjectId: 's1', approvedBy: 'owner' })
+    const res = await identityTool(paused).execute({ tone: 'x' }, signal)
+    assert.equal(res.ok, false)
+    assert.equal(res.error.code, 'LIFECYCLE_NOT_ACTIVE')
+    assert.equal(listIdentityProposals(paused.db, 's1').length, 0)
+  } finally { paused.close() }
 })
 
 test('HTTP: proposals created by the tool are listed and approvable from the 3210 card endpoints', async () => {

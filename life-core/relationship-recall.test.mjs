@@ -43,6 +43,10 @@ test('evidence key normalization + target match + lines', () => {
   assert.equal(normalizeRelationshipEvidenceKey('memory_entry:entry-1'), 'entry:entry-1')
   assert.equal(normalizeRelationshipEvidenceKey('entry:entry-2'), 'entry:entry-2')
   assert.equal(normalizeRelationshipEvidenceKey('e1'), 'episode:e1')
+  assert.equal(normalizeRelationshipEvidenceKey('episode:e1#abcd1234'), 'episode:e1', 'v2.13.0 P1: strip #hash suffix')
+  assert.equal(normalizeRelationshipEvidenceKey('memory_entry:entry-1#deadbeef'), 'entry:entry-1')
+  assert.equal(normalizeRelationshipEvidenceKey('e1#abcd1234'), 'episode:e1')
+  assert.equal(normalizeRelationshipEvidenceKey('episode:#abcd1234'), null)
   assert.equal(normalizeRelationshipEvidenceKey('  '), null)
 
   const terms = [
@@ -86,14 +90,15 @@ test('recall: naming the relationship target boosts its evidence episode and tag
     assert.ok(before.some((h) => h.id === 'e1'))
     const beforeE1 = before.find((h) => h.id === 'e1')
 
-    seedRelationship(store, { refs: ['episode:e1'] })
+    seedRelationship(store, { refs: ['episode:e1#abcd1234'] }) // real-service form, not hand-seeded bare id
     const after = await core.recall(query, { budget: 5, now: 5000, deadlineMs: 1000 })
     const afterE1 = after.find((h) => h.id === 'e1')
     assert.ok(afterE1, 'e1 still recalled')
     assert.ok(Math.abs((afterE1.score - beforeE1.score) - RELATIONSHIP_RECALL.boost) < 1e-9, 'evidence episode gains exactly the boost')
     assert.equal(afterE1.relationshipTarget, '小明')
     const other = after.find((h) => h.id === 'e2')
-    if (other) assert.equal(other.relationshipTarget, undefined, 'non-evidence hit is untouched')
+    assert.ok(other, 'e2 is in the result set (unconditional)');
+    assert.equal(other.relationshipTarget, undefined, 'non-evidence hit is untouched')
     assert.equal(after.find((h) => h.id === 'e3').relationshipTarget, undefined, 'other 小明 episode is not evidence')
 
     const plain = await core.recall('今天天气怎么样', { budget: 5, now: 5000, deadlineMs: 1000 })

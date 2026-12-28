@@ -40,7 +40,9 @@ export function reconcileMemories(db, { subjectId = 'default', now = Date.now(),
   } catch { traceRows = [] }
   const traces = traceRows.map((row) => ({
     at: Number(row.created_at) || 0,
-    ids: [...parseIdList(row.injected_ids_json), ...parseIdList(row.selected_ids_json)],
+    // v2.13.0 审计 P2（A-2/C-1）：真实 trace 的 injected 与 selected 是同一批 id——
+    // 每个 trace 内先去重再计数，否则 recallCount 恰好 ×2。
+    ids: [...new Set([...parseIdList(row.injected_ids_json), ...parseIdList(row.selected_ids_json)])],
   }))
   const counts = new Map()
   for (const trace of traces) for (const id of trace.ids) counts.set(id, (counts.get(id) ?? 0) + 1)
@@ -49,7 +51,8 @@ export function reconcileMemories(db, { subjectId = 'default', now = Date.now(),
   try {
     correctionRows = db.prepare(`SELECT c.episode_id, c.old_content, c.new_content, c.reason, c.corrected_by, c.created_at, e.subject_id
       FROM episode_corrections c LEFT JOIN episodes e ON e.id = c.episode_id
-      WHERE c.created_at >= ? ORDER BY c.created_at DESC LIMIT ?`).all(since, MEMORY_RECONCILE_LIMITS.maxItems * 4) ?? []
+      WHERE c.created_at >= ? AND (e.deleted IS NULL OR e.deleted = 0)
+      ORDER BY c.created_at DESC LIMIT ?`).all(since, MEMORY_RECONCILE_LIMITS.maxItems * 4) ?? []
   } catch { correctionRows = [] }
   correctionRows = correctionRows.filter((row) => row.subject_id == null || row.subject_id === subjectId)
 
@@ -57,7 +60,8 @@ export function reconcileMemories(db, { subjectId = 'default', now = Date.now(),
   for (const row of correctionRows) if (!correctedByEpisode.has(row.episode_id)) correctedByEpisode.set(row.episode_id, row)
 
   let episodeStmt = null
-  try { episodeStmt = db.prepare('SELECT id, subject_id, content FROM episodes WHERE id = ?') } catch { episodeStmt = null }
+  // v2.13.0 审计 P2（A-3）：软删的 episode 不进 referenced / corrected 名单。
+  try { episodeStmt = db.prepare('SELECT id, subject_id, content FROM episodes WHERE id = ? AND deleted = 0') } catch { episodeStmt = null }
 
   const referenced = []
   for (const [id, recallCount] of counts) {

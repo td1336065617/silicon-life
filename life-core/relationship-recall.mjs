@@ -22,13 +22,22 @@ function cleanText(value, max = 120) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
 }
 
-/** 关系证据 ref → 召回的 candidate key（'episode:<id>' / 'entry:<id>'）。裸 id 视作 episode。 */
+/**
+ * 关系证据 ref → 召回的 candidate key（'episode:<id>' / 'entry:<id>'）。裸 id 视作 episode。
+ * relationship-service 写的 ref 形如 `episode:<id>#<hash8>`（v2.7 审计 P1：不剥哈希后缀
+ * 会让 keyTargets 在真实证据上永不命中）——值一律取 `#` 之前的部分。
+ */
 export function normalizeRelationshipEvidenceKey(ref) {
   const raw = String(ref ?? '').trim()
   if (!raw) return null
   const match = /^(episode|entry|memory_entry):(.+)$/.exec(raw)
-  if (match) return `${match[1] === 'memory_entry' ? 'entry' : match[1]}:${match[2]}`
-  return `episode:${raw}`
+  if (match) {
+    const value = match[2].split('#')[0].trim()
+    if (!value) return null
+    return `${match[1] === 'memory_entry' ? 'entry' : match[1]}:${value}`
+  }
+  const bare = raw.split('#')[0].trim()
+  return bare ? `episode:${bare}` : null
 }
 
 /** 当前 subject 的关系对象（最多 8 条；target 必须非空）。 */
