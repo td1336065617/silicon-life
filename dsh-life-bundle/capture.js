@@ -16,6 +16,7 @@ import { assertStartupGovernanceIntegrity } from '../life-core/governance-legacy
 import { EgressCoverageGate } from '../life-core/egress-coverage.mjs'
 import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
+import { resolveRecallCooldownHours, injectedWithinWindow } from '../life-core/recall-governance.mjs'
 import {
   RECALL_PROMPT_RULE, RECALL_ABSENCE_SAMPLE, RECALL_GATE_LIMITS,
   scanRecallText, filterReconstructItems, buildRecallShell,
@@ -2406,6 +2407,7 @@ export function apply(ctx, config = {}) {
       }
       let guardFailed = false
       const guardSuppressed = []
+      let cooledSuppressed = []
       let hitPool = []
       let hits = []
       if (current) {
@@ -2558,8 +2560,34 @@ export function apply(ctx, config = {}) {
         // FR-35: no lookup claim may reach the prompt; drop matching
         // candidates before the gate builds the impression text (the scan
         // runs again on the selected items below).
-        const safeCandidates = candidates.filter((item) => scanRecallText(item.content).ok)
-        const blockedCandidates = candidates.length - safeCandidates.length
+        const scanSafe = candidates.filter((item) => scanRecallText(item.content).ok)
+        const blockedCandidates = candidates.length - scanSafe.length
+        // v2.19.0 同 id 冷却：窗口内已经注入过的 id 不再注入（窗口看 ui-settings 的
+        // recallCooldown.hours，env LIFE_RECALL_COOLDOWN_HOURS 可覆盖；0=关）。
+        // 锚是墙钟窗口而不是「最近 K 轮」：跨重启稳定、不随聊天频率漂移。
+        let cooledIds = new Set()
+        let cooldownHours = 0
+        try {
+          cooldownHours = resolveRecallCooldownHours(recallSettings?.recallCooldown ?? null, process.env)
+          if (cooldownHours > 0) {
+            cooledIds = injectedWithinWindow(store.db, {
+              subjectId,
+              sinceMs: clock() - cooldownHours * 3600 * 1000,
+              excludeTraceId: `recall:${sessionId}:${String(turn ?? '')}`,
+            })
+          }
+        } catch { cooledIds = new Set() }
+        cooledSuppressed = cooledIds.size > 0
+          ? candidates.filter((item) => cooledIds.has(item.id)).map((item) => ({ id: String(item.id) }))
+          : []
+        const safeCandidates = cooledSuppressed.length > 0
+          ? scanSafe.filter((item) => !cooledIds.has(item.id))
+          : scanSafe
+        if (cooledSuppressed.length > 0) {
+          log('capture/recall-cooled', {
+            sessionId, turn, cooled: cooledSuppressed.length, hours: cooldownHours,
+          })
+        }
         // The trace stores the C-10 envelope (hash/refs, never raw content) so
         // its injected/referenced stages can be re-validated; the gate already
         // enforced the same policy above.
@@ -2691,6 +2719,12 @@ export function apply(ctx, config = {}) {
           const suppressedMap = new Map()
           for (const item of guardSuppressed) {
             if (item && item.id !== null && item.id !== undefined) suppressedMap.set(String(item.id), { id: String(item.id), reason: 'guard' })
+          }
+          // v2.19.0 同 id 冷却：被冷却挡下的候选只记 {id, reason:'cooldown'}（绝不记正文）。
+          for (const item of cooledSuppressed) {
+            if (item && item.id !== null && item.id !== undefined && !suppressedMap.has(String(item.id))) {
+              suppressedMap.set(String(item.id), { id: String(item.id), reason: 'cooldown' })
+            }
           }
           const traced = await runLeased('capture.recall-trace', (lease) => {
             return leasedCommit(lease, `recall-trace:${traceId}`, () => {
@@ -3037,7 +3071,7 @@ export function apply(ctx, config = {}) {
                   try {
                     writeback = readProcessSwitches({ root, env: process.env }).usedWriteback === true
                   } catch { writeback = false }
-                  if (writeback) {
+                  if (writeback && picked.kind === 'memory_entry') {
                     try {
                       core.recordUsageSignal(picked.entryId, {
                         trace, signal: picked.signal, writeback: true, now: clock(),

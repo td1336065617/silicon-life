@@ -298,14 +298,22 @@ test('FR-36 counter-examples: cited-not-injected=0, template=0, collision=0, par
   }
 })
 
-test('FR-36: episodes never own a usage signal; trace.injected guard and subject mismatch fail closed', (t) => {
+test('FR-36: an episode may own a trace-only signal (never a counter); trace.injected guard and subject mismatch fail closed', (t) => {
   const { store, traceStore } = fixture(t)
   const episodeOnly = pickUsageSignal({
     replyText: '我们聊过一些旧事', userText: '', systemText: null,
     injected: [{ id: 'ev-1', content: '我们聊过一些旧事', source_kind: 'episode' }],
   })
-  assert.equal(episodeOnly.signal, null)
-  assert.equal(episodeOnly.reason, 'no_memory_entry')
+  // v2.19.0: episode 可以拥有 trace 级信号（只有 memory_entry 才有 C-11 计数器/回写）
+  assert.equal(episodeOnly.reason, 'ok')
+  assert.equal(episodeOnly.kind, 'episode')
+  assert.ok(episodeOnly.signal && episodeOnly.signal.tokens.length > 0)
+  assert.equal(episodeOnly.signal.source_kind, 'episode')
+  const episodeWrite = applyUsageSignal({
+    store, subjectId: 'default', trace: null, entryId: 'ev-1', signal: episodeOnly.signal, writeback: true, now: 1,
+  })
+  assert.equal(episodeWrite.applied, false)
+  assert.equal(episodeWrite.reason, 'entry_not_active')
 
   const trace = saveInjectedTrace(traceStore, { entries: [{ id: 'entry-orchid', content: ORCHID }] })
   const signal = { method: 'reply_overlap', tokens: ['orchid'], overlap: 1, system_checked: false }

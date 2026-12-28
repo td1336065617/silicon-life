@@ -1134,6 +1134,13 @@ export const MESSAGES = Object.freeze({
     "ui.1041": "A · 自动",
     "ui.1042": "B · 观察中",
     "ui.1043": "C · 手动",
+    "ui.1044": "同一条记忆别每轮都塞",
+    "ui.1045": "被抽进提示的词条，在下面这个窗口里不再重复抽。同一件事再问一遍，上一次的回答还在对话里。0 = 关。",
+    "ui.1046": "冷却窗口",
+    "ui.1047": "关",
+    "ui.1048": "6 小时",
+    "ui.1049": "24 小时",
+    "ui.1050": "72 小时",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2233,6 +2240,13 @@ export const MESSAGES = Object.freeze({
     "ui.1041": "A · auto",
     "ui.1042": "B · watching",
     "ui.1043": "C · manual",
+    "ui.1044": "Don't re-inject the same memory every turn",
+    "ui.1045": "An entry that reached the prompt won't be picked again inside this window. If you ask again, the last answer is still in the chat. 0 = off.",
+    "ui.1046": "Cooldown",
+    "ui.1047": "Off",
+    "ui.1048": "6 hours",
+    "ui.1049": "24 hours",
+    "ui.1050": "72 hours",
   }),
 })
 

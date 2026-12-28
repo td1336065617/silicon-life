@@ -14,8 +14,9 @@
  *     appear in the system text. When system text cannot be obtained the
  *     signal records `system_checked:false`;
  *   - unique ownership: a token that appears in >= 2 injected items is dropped;
- *     after dropping, exactly one item must still have candidate tokens, and
- *     that item must be a memory entry (`memory_entries` carries the counters);
+ *     after dropping, exactly one item must still have candidate tokens (v2.19.0:
+ *     an episode may own a trace-only signal; only `memory_entries` carry the
+ *     C-11 counters and receive writeback);
  *   - at most one item per turn (a tie yields no signal). No signal => nothing
  *     is written (no trace stage, no entry counter).
  *
@@ -132,9 +133,10 @@ export function overlapTokens({ replyText = '', userText = '', systemText = null
 }
 
 /**
- * Pick at most one injected memory entry whose unique, non-user, non-system
- * tokens appear in the reply. A tie (>= 2 items with candidates) yields no
- * signal; an episode-only candidate yields none either (no C-11 columns).
+ * Pick at most one injected item (memory entry or episode; v2.19.0) whose
+ * unique, non-user, non-system tokens appear in the reply. A tie (>= 2 items
+ * with candidates) yields no signal. `kind` says which kind won; only a
+ * memory_entry can be written back (episode signals are trace-only).
  *
  * @param {{replyText?:string, userText?:string, systemText?:string|null,
  *   injected?:Array<{id:string, content?:string, source_kind?:string}>}} input
@@ -171,8 +173,9 @@ export function pickUsageSignal({ replyText = '', userText = '', systemText = nu
   if (candidates.length === 0) return { signal: null, entryId: null, reason: 'no_unique_token' }
   if (candidates.length > 1) return { signal: null, entryId: null, reason: 'ambiguous' }
   const owner = candidates[0]
-  if (owner.kind !== 'memory_entry') return { signal: null, entryId: null, reason: 'no_memory_entry' }
-
+  // v2.19.0: episodes may own a trace-level signal too (source_kind tells the
+  // caller). The C-11 counters live on memory entries only, so writeback keeps
+  // requiring memory_entry; an episode signal is trace-only.
   const tokens = owner.tokens.slice(0, USAGE_SIGNAL_LIMITS.maxTokens)
   return {
     signal: {
@@ -180,8 +183,10 @@ export function pickUsageSignal({ replyText = '', userText = '', systemText = nu
       tokens,
       overlap: owner.tokens.length,
       system_checked: systemChecked,
+      source_kind: owner.kind,
     },
     entryId: owner.id,
+    kind: owner.kind,
     reason: 'ok',
   }
 }

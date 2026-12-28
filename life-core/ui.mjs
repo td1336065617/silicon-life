@@ -87,6 +87,7 @@ import {
 import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry } from './memory-entries.mjs'
 import { classifyCandidate, normalizeCandidateAutoReviewLevel } from './candidate-auto-review.mjs'
+import { normalizeRecallCooldownHours } from './recall-governance.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
@@ -2544,6 +2545,19 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         </select>
       </div>
     </div>
+    <div class="card" id="card-recall-cooldown">
+      <div class="card-head"><h2>${tr('ui.1044')}</h2></div>
+      <p class="hint">${tr('ui.1045')}</p>
+      <div class="field-row">
+        <label class="field-label" for="recallCooldownHours">${tr('ui.1046')}</label>
+        <select id="recallCooldownHours" aria-label="${tr('ui.1046')}" onchange="saveRecallCooldown()">
+          <option value="0">${tr('ui.1047')}</option>
+          <option value="6">${tr('ui.1048')}</option>
+          <option value="24">${tr('ui.1049')}</option>
+          <option value="72">${tr('ui.1050')}</option>
+        </select>
+      </div>
+    </div>
     </div>
     <div class="settings-group" id="group-identity">
     <h3 class="settings-group-title">${tr('ui.1031')}</h3>
@@ -4234,6 +4248,8 @@ async function refreshSettings() {
       if (tEl) tEl.value = (data.turnTail && data.turnTail.mode) || 'silent';
       const carEl = document.getElementById('candidateAutoReviewLevel');
       if (carEl) carEl.value = (data.candidateAutoReview && data.candidateAutoReview.level) || 'off';
+      const rcEl = document.getElementById('recallCooldownHours');
+      if (rcEl) rcEl.value = String((data.recallCooldown && data.recallCooldown.hours != null) ? data.recallCooldown.hours : 24);
       const hEl = document.getElementById('habitsEnabled');
       if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
@@ -4308,6 +4324,11 @@ async function saveTurnTailMode() {
 async function saveCandidateAutoReview() {
   const el = document.getElementById('candidateAutoReviewLevel');
   await call('/api/settings/candidate-auto-review', 'POST', { level: el ? el.value : 'off' });
+  refreshSettings();
+}
+async function saveRecallCooldown() {
+  const el = document.getElementById('recallCooldownHours');
+  await call('/api/settings/recall-cooldown', 'POST', { hours: el ? Number(el.value) : 24 });
   refreshSettings();
 }
 async function saveEmbedEnabled(enabled) {
@@ -7145,6 +7166,21 @@ async function loadDocProposals() {
         } catch { /* audit is best effort */ }
         const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         return json(res, 200, { ok: true, candidateAutoReview: view.candidateAutoReview })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/recall-cooldown') {
+        // v2.19.0: same-id recall cooldown window in hours (0 = off, default 24).
+        // Stored in ui settings next to the other switches; capture reads the
+        // same file at pre-step time.
+        const payload = await body(req)
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const hours = normalizeRecallCooldownHours(payload.hours)
+        const before = readUiSettings(sleepStateRoot).recallCooldown?.hours ?? 24
+        writeUiSettings(sleepStateRoot, { recallCooldown: { hours } })
+        try {
+          store.recordAudit(DEFAULT_SUBJECT, 'recall_cooldown_settings', { from: before, to: hours })
+        } catch { /* audit is best effort */ }
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
+        return json(res, 200, { ok: true, recallCooldown: view.recallCooldown })
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/workspace') {
         // v2.1 §4.4 (FR-62 kill switch): workspace.enabled only. Non-boolean

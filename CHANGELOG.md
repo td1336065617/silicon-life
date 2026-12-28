@@ -1,5 +1,17 @@
 # 硅基生命 CHANGELOG
 
+## [2.19.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1341/1341；bundle 158/158）
+
+### 新增（注入治理）
+- **同 id 冷却**：`life-core/recall-governance.mjs`（小时归一/解析、`injectedWithinWindow`、`correctedEpisodeIds`、`downweightCorrected`）；capture pre-step 在 gate 之前过滤窗口内已注入 id（`trace.suppressed {id, reason:'cooldown'}`、日志 `capture/recall-cooled`、trace 结构不变）；3210「同一条记忆别每轮都塞」卡（关/6/24/72h，默认 24；POST `/api/settings/recall-cooldown` + audit `recall_cooldown_settings`）；env `LIFE_RECALL_COOLDOWN_HOURS` 可覆盖。
+- **纠正后降权**：`core._recallHybrid` 对 `episode_corrections` 里的 episode `hybridScore × 0.5` 并标 `corrected`（gate → uncertain；仍可召回）。
+- **usage_signal 接线**：根因 = `pickUsageSignal` 只认 memory_entry owner，而 live memory_entries=0、注入全是 episode → 恒 `no_memory_entry`（不是“没用”）。改为 episode 可拥有 trace 级 signal（带 kind/source_kind）；回写仍只 memory_entry（`LIFE_USED_WRITEBACK_ENABLED` 仍默认关）。
+- 测试：`recall-governance.test.mjs` 4 条 + `injection-governance.test.mjs` 1 条（真实 pre-step 两轮）；反向验证（去冷却过滤→红；去纠正降权→红）。设计《硅基生命-设计-v2.19.md》。
+- 基线（近 7 天）：101 trace / 82 注入（81.2%）/ 122 条 / 1.49 条每注入轮 / 重复 17× / usage_signal 0。**重启后的对照**待 DSH 重启。
+- **需 DSH 重启**后 capture 改动生效。
+
 ## [2.18.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1337/1337；bundle 157/157）
