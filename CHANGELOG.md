@@ -9,7 +9,7 @@
 - **`diary-backfill.mjs`**（新）+ `cli.mjs diary-backfill <db> --dry-run | --drain [--max n] [--prune-refs] [--model-url ...]`：盘点（覆盖/未覆盖按天、死引用、还差几篇）；清 `diary_entries.source_refs_json` 里指向已删 episode 的死引用；循环 plan→write 补写（validation_failed / model_error 最多重试 3 次）；apply 前 backupTo + manifest，写 audit `diary_backfill_drained`。
 - **3210 时间线「补写于」标**：`/api/timeline` 的 diary 项带 `backfilled`（created 的日子 ≠ diary day），UI 追加 `补写于 {date}`（ui.1034；zh/en；CLIENT_I18N_KEYS）；ui.mjs 不硬编码中文。
 - **测试**：`diary-backfill.test.mjs` 5 条（today-first / summarize+prune / drain / HTTP 模型 / timeline backfilled）。反向验证两处（today-first 改回 → 红；死引用不删 → 红）。
-- **live**：uncovered 229 → 7（只剩 12-28 最后窗口待静默）；死引用 240 清掉（97 篇）；day 分布 12-24 106 / 12-25 5 / 12-26 6 / 12-27 3 / 12-28 43。备份 `~/.dsh/life/backups/life-pre-diary-backfill-20261228153808.db`、`…153900.db`。
+- **live**：uncovered 229 → 0（三次 drain：3 + 60 + 1 篇；第三次在窗口静默后）；死引用 240 清掉（97 篇）；最终 166 篇：12-24 106 / 12-25 5 / 12-26 6 / 12-27 3 / 12-28 44（+11-30、12-01 各 1）。备份 `~/.dsh/life/backups/life-pre-diary-backfill-20261228153808.db`、`…153900.db`、`…155503.db`。
 - 设计记录：《硅基生命-设计-v2.17.md》。**today-first 要 DSH 重启后在 capture 里生效**（drain 已用 CLI 补齐）。
 
 ## [2.16.0] - 2026-12-28
