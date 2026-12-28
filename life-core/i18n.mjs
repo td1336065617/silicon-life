@@ -1141,6 +1141,8 @@ export const MESSAGES = Object.freeze({
     "ui.1048": "6 小时",
     "ui.1049": "24 小时",
     "ui.1050": "72 小时",
+    "ui.1051": "钉住：让它能被提起",
+    "ui.1052": "这是它自己从几段对话里缩出来的话，默认不会被提起。钉住就按你亲口说过的算。",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2247,6 +2249,8 @@ export const MESSAGES = Object.freeze({
     "ui.1048": "6 hours",
     "ui.1049": "24 hours",
     "ui.1050": "72 hours",
+    "ui.1051": "Pin: let it be recalled",
+    "ui.1052": "This was condensed by itself from several conversations and is never recalled by default. Pin it to treat it as something you told it.",
   }),
 })
 

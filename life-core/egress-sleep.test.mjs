@@ -193,7 +193,7 @@ test('DshModelAdapter.abstract calls complete with surface background_sleep and 
   assert.equal(seen[0].mode, 'record')
   const promptText = seen[0].units[0].text
   assert.match(promptText, /离线巩固|整理/)
-  assert.match(promptText, /只返回 JSON 数组/)
+  assert.match(promptText, /只输出一个 JSON 数组/)
   assert.match(promptText, /"op":"add"\|"merge"\|"supersede"/)
 
   // a denying gate prevents any stream call

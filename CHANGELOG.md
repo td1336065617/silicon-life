@@ -1,5 +1,16 @@
 # 硅基生命 CHANGELOG
 
+## [2.20.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1347/1347；bundle 158/158）
+
+### 修复（睡眠压缩 v1：让 sleep 真能产出）
+- **invalid_output 不再白烧一天**：`sleep.mjs` 把「模型回复不是 JSON 数组」记 `invalid_output` 并在 `maxModelCallsPerRun` 内重试（原来调一次就 break，2 次的额度只用 1 次）；全部失败 → run `failed`（model_all_attempts_failed，可重试、不占当天）。首夜 0 产出的直接原因就在这里（invalid_output 1 → add 0）。
+- **宽松解析**：`model.mjs` 新增 `extractJsonValue`（剥 ``` 围栏 → 平衡扫描 `[..]`/`{..}` → `unwrapOpsValue` 解 `{ops:[...]}` 壳）；`abstract` 改用它，prompt 收紧为「只输出一个 JSON 数组…不要代码块」。
+- **untrusted_source gate**：核实 72/120 全是 tool episode 的候选（v2.14 已删）；现 69 条候选全过 gate（14 trusted_user + 55 derived），live dry-run gated_out = 0。规则不改（untrusted 不进抽象）。
+- **owner pin**：`memory-entries.mjs` 新 `pinMemoryEntry`（derived_summary → direct + injectable=1 + tier core + audit `memory_entry_pinned`，幂等、subject 校验、C-11 拒绝）；`POST /api/memory-entries/:id/pin`；3210 条目详情显示「钉住：让它能被提起」（ui.1051/1052）。
+- 测试：`sleep-v220.test.mjs` 6 条（解析 4 形态 / adapter / 重试成功 / 全失败 / pin 单测 / pin HTTP）；反向验证（去重试 → 2 红）。设计《硅基生命-设计-v2.20.md》。
+
 ## [2.19.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1341/1341；bundle 158/158）

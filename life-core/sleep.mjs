@@ -1224,11 +1224,20 @@ export async function runSleepSweep(core, options = {}) {
         modelAbort = { status: 'aborted_lifecycle', error: 'version_changed', reason: 'version_changed' }
         break
       }
-      modelAttempts.push({ attempt, ok: true, calls: 1, reason: 'ok' })
-      modelOk += 1
       const validated = validateAbstractOps(rawResult, {
         candidates: eligibleCandidates, entries: eligibleEntries, store, rejected: baseRejected, proposedMerges,
       })
+      if (!Array.isArray(rawResult)) {
+        // v2.20: a reply that is not a JSON array (prose / unparsable) is NOT a
+        // usable answer. Count it as invalid_output and retry within
+        // maxModelCallsPerRun instead of ending the run with zero ops while
+        // occupying the day's run key.
+        modelAttempts.push({ attempt, ok: false, calls: 1, reason: 'invalid_output' })
+        if (attempt < maxAttempts) continue
+        break
+      }
+      modelAttempts.push({ attempt, ok: true, calls: 1, reason: 'ok' })
+      modelOk += 1
       modelOps = validated.ops
       break // one successful abstract call is enough
     }

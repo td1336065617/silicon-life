@@ -7,6 +7,55 @@ function parseJson(text, fallback) {
   try { return JSON.parse(cleaned) } catch { return fallback }
 }
 
+/**
+ * v2.20: extract a JSON value from a model reply that may wrap it in prose or
+ * a fenced block. Returns null when nothing parses (caller counts it as
+ * invalid_output). `parseJson` stays strict for the older callers.
+ */
+export function extractJsonValue(text) {
+  const raw = String(text ?? '').trim()
+  if (!raw) return null
+  const unfenced = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim()
+  try { return JSON.parse(unfenced) } catch { /* scan below */ }
+  for (const [open, close] of [['[', ']'], ['{', '}']]) {
+    const start = unfenced.indexOf(open)
+    if (start < 0) continue
+    let depth = 0
+    let inString = false
+    let escaped = false
+    for (let i = start; i < unfenced.length; i += 1) {
+      const ch = unfenced[i]
+      if (inString) {
+        if (escaped) escaped = false
+        else if (ch === '\\') escaped = true
+        else if (ch === '"') inString = false
+        continue
+      }
+      if (ch === '"') { inString = true; continue }
+      if (ch === open) depth += 1
+      else if (ch === close) {
+        depth -= 1
+        if (depth === 0) {
+          try { return JSON.parse(unfenced.slice(start, i + 1)) } catch { break }
+        }
+      }
+    }
+  }
+  return null
+}
+
+// v2.20: a model may answer {"ops":[...]} instead of a bare array; unwrap the
+// common wrappers before handing the value to validateAbstractOps.
+export function unwrapOpsValue(value) {
+  if (Array.isArray(value)) return value
+  if (value && typeof value === 'object') {
+    for (const key of ['ops', 'operations', 'result']) {
+      if (Array.isArray(value[key])) return value[key]
+    }
+  }
+  return value
+}
+
 export class DshModelAdapter {
   constructor({ stream, provider, model, maxTokens = 1200, timeoutMs = 30000, maxRetries = 0, pricing = null, egress = null, egressMode = 'record', egressCoverage = null, temperature = null }) {
     if (typeof stream !== 'function') throw new Error('DshModelAdapter requires stream')
@@ -127,13 +176,13 @@ export class DshModelAdapter {
       })),
     }
     const prompt = [
-      '离线巩固/整理：以下是候选与长期条目的短摘要。只返回 JSON 数组，不要解释。',
+      '离线巩固/整理：以下是候选与长期条目的短摘要。只输出一个 JSON 数组（以 [ 开头、以 ] 结尾），不要代码块、不要解释、不要多余的字。',
       '每项只允许：{"op":"add"|"merge"|"supersede","targetId":string?,"sourceIds":[string],"gist":string?}。',
       'add 可带 gist（≤120字，且需至少两个不同 episode 支撑）；merge/supersede 的正文由程序组装，不要输出正文。',
       'sourceIds 只能引用下面列出的 id；不要编造。没有把握就返回 []。',
       JSON.stringify(payload),
     ].join('\n')
     const text = await this.complete(prompt, '你是记忆离线巩固/整理器。只返回 JSON 数组，不写正文。', 'background_sleep')
-    return parseJson(text, null)
+    return unwrapOpsValue(extractJsonValue(text))
   }
 }

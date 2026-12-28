@@ -669,6 +669,40 @@ export function entryChange(store, id) {
  * `usage_score` (0.9/0.1), and `strength` is never modified. Returns null when
  * the entry is missing / not active / not owned by the subject.
  */
+/**
+ * v2.20 owner pin: a sleep-derived gist (`derived_summary`, injectable=0) is
+ * never recalled. When the owner decides a gist is worth recalling, pin it:
+ * the entry becomes an owner-vouched direct memory (`derivation: 'direct'`,
+ * `injectable: 1`, `tier: 'core'`) so `_recallFtsHits` can pick it and the
+ * nightly sweep never downgrades a core row. One-way: there is no unpin.
+ */
+export function pinMemoryEntry(store, entryId, { subjectId = null, now = Date.now(), actor = 'owner' } = {}) {
+  const row = store.getMemoryEntry(entryId)
+  if (!row) return { ok: false, reason: 'not_found' }
+  if (subjectId && row.subject_id !== subjectId) return { ok: false, reason: 'not_found' }
+  if (row.status !== 'active') return { ok: false, reason: 'not_active' }
+  if (row.derivation === 'direct' && Number(row.injectable) === 1 && row.tier === 'core') {
+    return { ok: true, changed: false, entry: row }
+  }
+  let updated = null
+  try {
+    updated = store.updateMemoryEntryUnsafe(entryId, {
+      derivation: 'direct', injectable: 1, tier: 'core', updated_at: now,
+    })
+  } catch (error) {
+    // C-11: a direct entry needs a candidate evidence ref; a gist built only
+    // from episodes cannot be pinned without one.
+    return { ok: false, reason: 'pin_rejected', detail: String(error?.message ?? error).slice(0, 200) }
+  }
+  if (typeof store.recordAudit === 'function') {
+    store.recordAudit(row.subject_id, 'memory_entry_pinned', {
+      entryId, actor,
+      from: { derivation: row.derivation ?? null, injectable: Number(row.injectable) === 1, tier: row.tier ?? null },
+    })
+  }
+  return { ok: true, changed: true, entry: updated ?? store.getMemoryEntry(entryId) }
+}
+
 export function applyUsageSignalToEntry(store, entryId, { now = Date.now(), alpha = 0.1, subjectId = null } = {}) {
   if (typeof entryId !== 'string' || entryId.length === 0) return null
   const row = typeof store?.getMemoryEntry === 'function' ? store.getMemoryEntry(entryId) : null
