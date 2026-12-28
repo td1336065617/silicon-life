@@ -24,6 +24,7 @@ import { WakeScheduler } from '../life-core/wake-scheduler.mjs'
 import { createSandboxReminderAdapter } from '../life-core/sandbox-reminder-adapter.mjs'
 import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
+import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { ensureActiveBackup } from '../life-core/bootstrap-backup.mjs'
 import { createHostEgressAdapter } from './egress-host-adapter.js'
 import { createBackupPolicy, loadBackupKeys } from '../life-core/backup-policy.mjs'
@@ -802,6 +803,7 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('<system-reminder>')) return false
   if (text.trimStart().startsWith('<life-recall>')) return false
   if (text.trimStart().startsWith('<life-self-state>')) return false
+  if (text.trimStart().startsWith('<life-identity>')) return false
   if (text.trimStart().startsWith('<goal_round>')) return false
   if (text.trimStart().startsWith('[V4.1-Flash State Anchor')) return false
   if (text.trimStart().startsWith('[Turn Delivery Gate]')) return false
@@ -2150,6 +2152,27 @@ export function apply(ctx, config = {}) {
         }
       } catch (error) {
         log('capture/self-state-error', { sessionId, turn, message: String(error).slice(0, 300) })
+      }
+
+      // 身份契约（2026-12-28 owner）：每轮读一次最新契约，压成 ≤200 字的一行摘要
+      // 注入在自状态之后。改了契约下一轮就生效；该块以 <life-identity> 开头，
+      // 已被 captureSessionEvent / turn-capture NOISE_PREFIXES 过滤，不会被记回来。
+      try {
+        const contract = typeof store.getIdentityContract === 'function' ? store.getIdentityContract(subjectId) : null
+        const summary = contract ? buildIdentitySummary(contract) : null
+        if (summary && summary.text) {
+          extra.push({
+            id: randomUUID(), role: 'user',
+            content: [{ type: 'text', text: `<life-identity>\n${summary.text}\n</life-identity>` }],
+            source: { kind: 'runtime-context', form: 'snapshot' },
+          })
+          log('capture/identity', {
+            sessionId, turn, version: contract.version ?? null,
+            chars: summary.text.length, truncated: summary.truncated === true,
+          })
+        }
+      } catch (error) {
+        log('capture/identity-error', { sessionId, turn, message: String(error).slice(0, 300) })
       }
       // Sandbox reminder tick: reconcile reminders the core already surfaced,
       // then schedule due reminders as deterministic prospective items. The

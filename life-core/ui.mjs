@@ -87,6 +87,7 @@ import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry } from './memory-entries.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
+import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
 import {
   resolveBackgroundModel, validateBackgroundModelSelection,
   normalizeBackgroundModelConfig, publicBackgroundModel,
@@ -675,6 +676,24 @@ function sanitizeGate(gate) {
   return out
 }
 
+function identityViewOf(contract) {
+  if (!contract) return null
+  return {
+    contractId: contract.contract_id,
+    version: contract.version,
+    status: contract.status,
+    hash: contract.contract_hash,
+    approvedBy: contract.approved_by ?? null,
+    createdAt: contract.created_at ?? null,
+    voiceAndName: contract.voice_and_name ?? {},
+    constitutionCore: contract.constitution_core ?? [],
+    mustKeep: contract.must_keep ?? [],
+    mayChange: contract.may_change ?? [],
+    changePolicy: contract.change_policy ?? {},
+    summary: buildIdentitySummary(contract).text,
+  }
+}
+
 function writeSuccess(res, result, extra = {}) {
   return json(res, 200, {
     ok: true,
@@ -832,7 +851,9 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963"])
+const CLIENT_I18N_KEYS = Object.freeze(["ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963",
+  /* v2.4.0 identity card */ 'ui.978', 'ui.979', 'ui.980', 'ui.981', 'ui.982', 'ui.983'
+])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -2397,6 +2418,35 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <div id="workspaceItems" class="hint"></div>
       <div id="workspaceConflicts"></div>
     </div>
+    <div class="card" id="card-identity">
+      <div class="card-head"><h2>${tr('ui.970')}</h2><button class="btn btn-sm" type="button" onclick="refreshIdentityCard()">${tr('ui.051')}</button></div>
+      <p class="hint">${tr('ui.971')}</p>
+      <div class="field-row">
+        <label class="field-label" for="identityName">${tr('ui.972')}</label>
+        <input id="identityName" maxlength="40">
+        <label class="field-label" for="identitySelfName">${tr('ui.973')}</label>
+        <input id="identitySelfName" maxlength="40">
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="identityTone">${tr('ui.974')}</label>
+        <input id="identityTone" maxlength="60">
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="identityCore">${tr('ui.975')}</label>
+        <textarea id="identityCore" rows="2" maxlength="400"></textarea>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="identityMustKeep">${tr('ui.976')}</label>
+        <textarea id="identityMustKeep" rows="2" maxlength="600"></textarea>
+      </div>
+      <div class="field-row">
+        <label class="field-label" for="identityMayChange">${tr('ui.977')}</label>
+        <textarea id="identityMayChange" rows="1" maxlength="300"></textarea>
+      </div>
+      <div class="hint" id="identityMeta"></div>
+      <div class="hint" id="identityStatus"></div>
+      <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="saveIdentity()">${tr('common.save')}</button></div>
+    </div>
     <div class="card" id="card-background-model">
       <div class="card-head"><h2>${tr('ui.911')}</h2><button class="btn btn-sm" type="button" onclick="refreshBackgroundModelCard()">${tr('ui.051')}</button></div>
       <p class="hint">${tr('ui.912')}</p>
@@ -3888,6 +3938,51 @@ async function purgeInferencesFromUi() {
     loadHabitShadows(); loadObservability();
   }
 }
+async function refreshIdentityCard() {
+  const data = await getJson('/api/identity').catch(function () { return null; });
+  const st = document.getElementById('identityStatus');
+  if (!data || data.ok !== true) {
+    if (st) st.textContent = T('ui.982');
+    return;
+  }
+  if (!data.identity) {
+    if (st) st.textContent = T('ui.978');
+    return;
+  }
+  const id = data.identity;
+  const v = id.voiceAndName || {};
+  const setVal = function (id2, val) { const el = document.getElementById(id2); if (el) el.value = val || ''; };
+  setVal('identityName', v.name);
+  setVal('identitySelfName', v.selfName);
+  setVal('identityTone', v.tone);
+  setVal('identityCore', (id.constitutionCore || []).join('\\n'));
+  setVal('identityMustKeep', (id.mustKeep || []).join('\\n'));
+  setVal('identityMayChange', (id.mayChange || []).join('\\n'));
+  const meta = document.getElementById('identityMeta');
+  if (meta) meta.textContent = T('ui.981', { version: id.version, hash: String(id.hash || '').slice(0, 12) });
+  if (st) st.textContent = '';
+}
+function identityLines(id) {
+  const el = document.getElementById(id);
+  return String(el ? el.value : '').split('\\n').map(function (s) { return s.trim(); }).filter(function (s) { return s !== ''; });
+}
+async function saveIdentity() {
+  const st = document.getElementById('identityStatus');
+  if (st) st.textContent = T('ui.983');
+  const payload = {
+    voiceAndName: { name: value('identityName'), selfName: value('identitySelfName'), tone: value('identityTone') },
+    constitutionCore: identityLines('identityCore'),
+    mustKeep: identityLines('identityMustKeep'),
+    mayChange: identityLines('identityMayChange')
+  };
+  const res = await call('/api/identity', 'POST', payload);
+  if (res && res.ok === false) {
+    if (st) st.textContent = T('ui.979') + (res.error || res.code || '');
+    return;
+  }
+  if (res && res.identity && res.identity.version) flash(T('ui.980', { version: res.identity.version }), 'ok');
+  await refreshIdentityCard();
+}
 async function refreshSettings() {
   try {
     const data = await getJson('/api/settings').catch(function () { return null; });
@@ -3921,6 +4016,7 @@ async function refreshSettings() {
       renderBackgroundModelCard(data);
       // v2.1.1: FR-63 process model switch + disclosure + data-free probe.
       renderProcessModelCard(data);
+      if (typeof refreshIdentityCard === 'function') refreshIdentityCard();
       // v2.1: workspace + hints switches (hints depends on workspace).
       const wsView = data.workspace || {};
       const hintsView = data.hints || {};
@@ -5449,6 +5545,49 @@ async function loadDocProposals() {
           }
         } catch { view.context = { ...(view.context ?? {}), noticeSeen: false } }
         return json(res, 200, { ok: true, ...view })
+      }
+      if (req.method === 'GET' && url.pathname === '/api/identity') {
+        // 2026-12-28 owner: read the active identity contract (name/voice/core).
+        let contract = null
+        try { contract = store.getIdentityContract(DEFAULT_SUBJECT) } catch { contract = null }
+        return json(res, 200, { ok: true, identity: identityViewOf(contract) })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/identity') {
+        // 2026-12-28 owner: create the next identity contract version. Core /
+        // must-keep changes are recorded as owner-approved with an audit ref
+        // (createIdentityContract enforces that); every save writes an audit row.
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.identity.update')
+        const current = (() => { try { return store.getIdentityContract(DEFAULT_SUBJECT) } catch { return null } })()
+        const normalized = normalizeIdentityInput(payload, current)
+        if (!normalized.ok) throw badRequest(normalized.error)
+        const before = identityViewOf(current)
+        const auditRef = `ui:identity:${Date.now()}`
+        const result = await runWrite(ctx, {
+          targetId: 'identity:default',
+          snapshot: () => (before ? { version: before.version, hash: before.hash } : null),
+          diff: () => ({ fields: ['voiceAndName', 'constitutionCore', 'mustKeep', 'mayChange'] }),
+          mutate: () => {
+            const created = store.createIdentityContract({
+              subjectId: DEFAULT_SUBJECT,
+              constitutionCore: normalized.value.constitutionCore,
+              mustKeep: normalized.value.mustKeep,
+              mayChange: normalized.value.mayChange,
+              voiceAndName: normalized.value.voiceAndName,
+              changePolicy: current?.change_policy ?? { coreChange: 'owner-approval' },
+              approvedBy: 'owner',
+              auditRef,
+            })
+            try {
+              store.recordAudit(ctx.subjectId, 'identity_contract_updated', {
+                version: created.version, contractId: created.contractId, contractHash: created.contractHash,
+              })
+            } catch { /* audit is best effort */ }
+            return created
+          },
+        })
+        const after = (() => { try { return store.getIdentityContract(DEFAULT_SUBJECT) } catch { return null } })()
+        return writeSuccess(res, result, { identity: identityViewOf(after) })
       }
       if (req.method === 'GET' && url.pathname === '/api/workspace') {
         // v2.1 (FR-62 §4.4): read-only finite workspace projection for the

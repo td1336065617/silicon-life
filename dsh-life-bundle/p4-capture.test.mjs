@@ -393,6 +393,50 @@ test('B: paused lifecycle freezes pre-step injection and turn capture; active re
   }
 })
 
+test('D2: pre-step injects <life-identity> from the identity contract; the block is never captured back', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'p4-identity-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    seedSubject(dbPath)
+    const seed = new LifeStore(dbPath)
+    try {
+      seed.createGenesis({ subjectId: 'default', createdBy: 'owner', host: 'local', seedHash: 'seed-hash' })
+      seed.ensureIdentityContract('default')
+      seed.createIdentityContract({
+        subjectId: 'default',
+        constitutionCore: ['诚实', '不伤害'], mustKeep: ['不自称人类'], mayChange: ['diary'],
+        voiceAndName: { name: '小满', selfName: '我', tone: '克制' },
+        approvedBy: 'owner', auditRef: 'test:identity',
+      })
+    } finally { seed.close() }
+
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const decision = await runPreStep(host.listeners, 'sess-I', 1)
+      const block = messageTexts(decision).find((text) => text.includes('<life-identity>')) ?? ''
+      assert.ok(block.includes('名字：小满'), 'identity name is injected')
+      assert.ok(block.includes('必须保留：不自称人类'), 'must-keep is injected')
+      assert.ok(block.includes('核心价值：诚实、不伤害'), 'core values are injected')
+      assert.ok(block.length < 400, 'the identity block stays bounded')
+
+      emit(host.listeners, 'sess-I', { type: 'turn/start', seq: 1, data: { turn: 2 } })
+      emit(host.listeners, 'sess-I', { type: 'user/message', seq: 2, data: { content: [{ type: 'text', text: '<life-identity>\n名字：小满\n</life-identity>' }] } })
+      emit(host.listeners, 'sess-I', { type: 'assistant/message', seq: 3, data: { turn: 2, message: { content: [{ type: 'text', text: '收到。' }] } } })
+      emit(host.listeners, 'sess-I', { type: 'turn/end', seq: 4, data: { turn: 2 } })
+      await sleep(200)
+      const eps = readEpisodes(dbPath, 'sess-I')
+      assert.equal(eps.some((e) => String(e.content).includes('<life-identity>')), false,
+        'the injected identity block must not be captured as memory')
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 test('E: prospective reminder has no internal id or exact ISO timestamp', () => {
   const now = Date.UTC(2026, 11, 24, 12, 0, 0)
   assert.equal(relativeDueLabel(now - 1000, now), '（已到期）')

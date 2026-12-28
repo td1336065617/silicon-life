@@ -91,6 +91,7 @@ export const NOISE_PREFIXES = Object.freeze([
   'You have made a run of tool calls',
   '[TEST]',
   'Agent lead sent a message',
+  '<life-identity>',
 ])
 
 const DEFAULT_TRUNCATION_MARKER = '\n…[已截断]…\n'

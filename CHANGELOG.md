@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.4.0] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1291/1291；bundle 146/146）
+
+### 新增
+- **身份契约（初始人格）初始化链条**（设计见《硅基生命-设计-身份契约初始化.md》）：3210「设置」页新增「身份契约」卡（名字/自称/口吻/核心价值/必须保留/可变项），`GET/POST /api/identity` 读写；保存产生新版本（旧 active → superseded）+ owner 批准 + `identity_contract_updated` 审计；核心价值/必须保留的变更按 owner-approval 记录（`createIdentityContract` 原有约束）。
+- **注入生效**：`capture` 每轮 pre-step 读最新契约，压成 ≤200 字一行，以 `<life-identity>` 块注入在 `<life-self-state>` 之后；改契约下一轮即生效；该块被 `captureSessionEvent` 与 `turn-capture` NOISE_PREFIXES 过滤，不会被记回记忆；失败只记日志、不阻断该轮。
+- 新模块 `life-core/identity-summary.mjs`（校验/摘要纯函数）+ `identity-summary.test.mjs`（5）+ `identity-ui.test.mjs`（3）+ `p4-capture.test.mjs` D2（注入且不回写；反向验证删注入即红）。
+
+### 变更
+- 3210 i18n 新增 ui.970–ui.983（zh/en），`CLIENT_I18N_KEYS` 同步。
+
+### 已知限制
+- 注入的是契约摘要（每轮约 ≤200 字的身份描述），不改变模型权重或系统提示；不保证行为一致性。
+- 只有 3210 有可编辑入口；DSH 面板暂无该卡片。
+- 身份契约不参与召回（按需求不进检索链路）。
+
 ## [2.3.1] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1283/1283；bundle 145/145）
