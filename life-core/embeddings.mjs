@@ -416,8 +416,6 @@ export async function backfillEmbeddings(store, {
     result.errors.push(failure('EMBED_LIST_FAILED', error))
     return result
   }
-  const rows = allRows.slice(0, maxRows)
-  result.attempted = rows.length
 
   // Step 1: semantic route off while rebuilding; keep the old meta identity.
   try {
@@ -438,19 +436,28 @@ export async function backfillEmbeddings(store, {
       existing.set(`${type}:${ownerId}`, row)
     }
   }
+  // Collect up to maxRows *pending* rows by scanning the whole list: the
+  // previous slice(maxRows)-then-skip approach re-examined the same first page
+  // on every run, so a repeat --backfill never reached rows past it.
   const pending = []
-  for (const row of rows) {
-    const hash = contentHash(row.content)
-    if (isVectorFresh(existing.get(`${row.owner_type}:${row.owner_id}`), hash)) {
-      result.skipped += 1
-      continue
+  let examined = 0
+  if (maxRows > 0) {
+    for (const row of allRows) {
+      examined += 1
+      const hash = contentHash(row.content)
+      if (isVectorFresh(existing.get(`${row.owner_type}:${row.owner_id}`), hash)) {
+        result.skipped += 1
+        continue
+      }
+      if (typeof row.content !== 'string' || row.content.trim().length === 0) {
+        result.skipped += 1
+        continue
+      }
+      pending.push({ row, hash })
+      if (pending.length >= maxRows) break
     }
-    if (typeof row.content !== 'string' || row.content.trim().length === 0) {
-      result.skipped += 1
-      continue
-    }
-    pending.push({ row, hash })
   }
+  result.attempted = examined
 
   // Step 3: embed in batches; failures never throw.
   for (let offset = 0; offset < pending.length; offset += size) {

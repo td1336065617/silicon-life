@@ -330,3 +330,41 @@ test('reindex --category=fts rebuilds both token indexes (deleted rows excluded)
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('embed --backfill pages past already-fresh rows (repeat runs make progress)', async () => {
+  // 2026-12-28 defect: `slice(0, maxRows)` then skip-fresh meant every
+  // repeat --backfill re-read the same first page and embedded 0 new rows.
+  const dir = mkdtempSync(join(tmpdir(), 'life-cli-embed-paging-'))
+  const dbPath = join(dir, 'life.db')
+  const shim = await startShim()
+  try {
+    const store = new LifeStore(dbPath, { backup: false })
+    try {
+      store.addSubject('default', 'test')
+      store.ensureLifecycle('default')
+      for (let i = 1; i <= 5; i++) {
+        store.appendEpisode({ id: 'p' + i, subjectId: 'default', content: '分页记忆 ' + i, createdAt: 1000 + i })
+      }
+    } finally { store.close() }
+    const env = { LIFE_EMBED_MAX_ROWS_PER_DAY: '20' }
+    const args = ['embed', dbPath, '--backfill', '--limit=2', '--model', 'test-m', '--dim', '2', '--url', shim.url]
+    const r1 = await runCli(args, env)
+    assert.equal(r1.status, 0, r1.stderr)
+    assert.equal(r1.json.embedded, 2)
+    assert.equal(r1.json.switched, false)
+    const r2 = await runCli(args, env)
+    assert.equal(r2.status, 0, r2.stderr)
+    assert.equal(r2.json.embedded, 2, 'second run must advance to the next page, not skip the first')
+    assert.equal(r2.json.switched, false)
+    const r3 = await runCli(args, env)
+    assert.equal(r3.status, 0, r3.stderr)
+    assert.equal(r3.json.embedded, 1)
+    assert.equal(r3.json.switched, true)
+    assert.equal(r3.json.status, 'ready')
+    const r4 = await runCli(args, env)
+    assert.equal(r4.json.embedded, 0, 'fully fresh DB is a no-op')
+  } finally {
+    shim.server.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

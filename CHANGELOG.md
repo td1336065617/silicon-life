@@ -1,5 +1,16 @@
 # 硅基生命 CHANGELOG
 
+## [2.3.1] - 2026-12-28
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1283/1283；bundle 145/145）
+
+### 修复
+- `embed --backfill` 永远只处理列表前 `limit` 行：先 `slice(0, maxRows)` 再跳过已是最新向量的行，导致重复跑时每次都跳过同一批、后面的行永远轮不到（默认 `--limit=200` 时真实库卡在 200/954）。改为扫描全表、凑够 maxRows 条「待嵌入」再停；`attempted` 记实际扫过的行数。新增 `cli-embed.test.mjs` 回归（5 行、`--limit=2` 连续三次分别嵌 2/2/1 并转 `ready`；旧逻辑下必红）。
+
+### 变更（数据/开关，2026-12-28）
+- 语义索引已补齐：`embedding_meta` 从 `disabled` → `ready`，954/954 行（100%）嵌入，`bge-small-zh-v1.5`/512 维、本地 embed-shim。
+- 三个默认关的开关已由 owner 在 3210 打开：`workspace.enabled=true`、`hints.enabled=true`（含提示披露确认）、`processModel.enabled=true` 且 `perProcess.narrative/metacognition=true`（披露确认绑定 `qianwen/deepseek-v4.1-flash-1214`，预算 3/日）。开启前已备份 `backups/life-pre-switches-20261228-190844.db`。
+
 ## [2.3.0] - 2026-12-28
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1282/1282；bundle 145/145）
