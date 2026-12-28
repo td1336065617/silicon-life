@@ -164,3 +164,19 @@ test('CLI: runs read-only against a file db and prints JSON', () => {
     assert.equal(parsed.samples[0].injected[0].id, 'e1')
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })
+
+test('v2.21.0: usageSignals counts traces whose usage_signal is present', () => {
+  const { store, now } = seed()
+  try {
+    insertTrace(store, {
+      id: 'u1', createdAt: now - 1000, injectedIds: ['e1'],
+      trace: { subjectId: 'default', injected: [{ id: 'e1' }], usage_signal: { method: 'reply_overlap', tokens: ['a'] } },
+    })
+    insertTrace(store, {
+      id: 'u2', createdAt: now - 2000, injectedIds: ['e1'],
+      trace: { subjectId: 'default', injected: [{ id: 'e1' }], usage_signal: null },
+    })
+    const report = buildRecallQualityReport(store.db, { now, days: 7 })
+    assert.equal(report.summary.usageSignals, 1)
+  } finally { store.close() }
+})

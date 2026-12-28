@@ -95,6 +95,7 @@ export function buildRecallQualityReport(db, {
   let injectedTraces = 0
   let totalInjected = 0
   let degraded = 0
+  let usageSignals = 0
   const latencies = []
   let tokenSum = 0
   let tokenCount = 0
@@ -124,6 +125,7 @@ export function buildRecallQualityReport(db, {
     const reason = typeof trace.reason === 'string' && trace.reason ? trace.reason : (row.reason ?? 'none')
     reasons[reason] = (reasons[reason] ?? 0) + 1
     if (trace.degrade || trace.degraded) degraded += 1
+    if (trace.usage_signal && typeof trace.usage_signal === 'object') usageSignals += 1
 
     const latency = Number(row.latency_ms)
     if (Number.isFinite(latency) && latency >= 0) latencies.push(latency)
@@ -237,6 +239,7 @@ export function buildRecallQualityReport(db, {
       injectedDistribution: sortCounts(injectionDistribution),
       reasons: sortCounts(reasons),
       degraded,
+      usageSignals,
       latency: { count: sortedLatency.length, p50: percentile(sortedLatency, 50), p95: percentile(sortedLatency, 95) },
       avgTokens: tokenCount > 0 ? Number((tokenSum / tokenCount).toFixed(2)) : null,
       routes,

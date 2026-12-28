@@ -17,11 +17,11 @@ import {
   servePage, makeHarness, textOf, findOne, settle,
 } from './ui-dom-harness.mjs'
 
-test('8 tabs: tablist + tab (id/aria-controls/aria-selected/tabindex) and tabpanels (aria-labelledby)', async (t) => {
+test('9 tabs: tablist + tab (id/aria-controls/aria-selected/tabindex) and tabpanels (aria-labelledby)', async (t) => {
   const { html } = await servePage(t)
   assert.match(html, /<nav class="tabs main-tabs" role="tablist"/)
   const buttons = html.match(/<button[^>]*role="tab"[^>]*>/g) ?? []
-  assert.equal(buttons.length, 8, 'eight tabs when LIFE_DOCS_ENABLED=1 (six base + docs + graph)')
+  assert.equal(buttons.length, 9, 'nine tabs when LIFE_DOCS_ENABLED=1 (six base + it + docs + graph)')
   const names = []
   for (const button of buttons) {
     const dataTab = /data-tab="([^"]+)"/.exec(button)
@@ -32,7 +32,7 @@ test('8 tabs: tablist + tab (id/aria-controls/aria-selected/tabindex) and tabpan
     assert.match(button, /aria-selected="(true|false)"/, `tab needs aria-selected: ${button}`)
     assert.match(button, /tabindex="(0|-1)"/, `tab needs roving tabindex: ${button}`)
   }
-  assert.deepEqual(names.sort(), ['docs', 'governance', 'graph', 'maintenance', 'memories', 'overview', 'settings', 'timeline'])
+  assert.deepEqual(names.sort(), ['docs', 'governance', 'graph', 'it', 'maintenance', 'memories', 'overview', 'settings', 'timeline'])
   for (const name of names) {
     assert.match(html, new RegExp(`id="panel-${name}"[^>]*aria-labelledby="tab-${name}"`), `panel ${name} must be labelled by its tab`)
   }

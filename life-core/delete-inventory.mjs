@@ -70,7 +70,7 @@ const REASON_PATTERN = /^[A-Za-z0-9_.:-]{1,64}$/
 const BACKUP_FILE_PATTERN = /\.(db|db-wal|db-shm|enc|life|bak|sha256)$|\.manifest\.json$/i
 const LOG_FILE_PATTERN = /\.(log|ndjson|jsonl)$/i
 const GOVERNANCE_FILE_PATTERN = /(^|[._-])governance[-_.]?ledger([._-]|$)|\.(govledger|govhwm)$/i
-const DB_COUNT_TABLES = Object.freeze([
+export const DB_COUNT_TABLES = Object.freeze([
   'subjects', 'source_envelopes', 'episodes', 'encoding_candidates', 'diary_entries', 'reflections',
   'self_state_versions', 'relationships', 'open_decisions', 'prospective_items', 'recall_traces',
   'wake_events', 'audit_log', 'genesis_records', 'identity_contracts', 'lifecycle_states',

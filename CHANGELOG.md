@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.21.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1352/1352；bundle 158/158）
+
+### 新增
+- **3210「它」独立 tab**：身份契约 / 身份候选 / 主动性 三张卡从「设置」搬到新 tab（`tab-it` / `panel-it`，`showTab('it')` 加载）；设置页剩三组；不动逻辑与端点。
+- **概览「召回质量」卡**：只读 `GET /api/recall-quality?days=7`（复用 v2.15 `buildRecallQualityReport`）→ 有 trace 的轮 / 注入率 / 平均注入 / 延迟 p50·p95 / 降级 / 被提到（弱信号）/ 重复注入 top3；`summary` 新增 `usageSignals` 计数；i18n ui.1053–1063 + `tab.it`。
+
+### 修复（v2.13 审计遗留）
+- **A-9**：周报 audit payload 不再带记忆正文 —— `oldHash/oldLen/newHash/newLen`、`contentHash/contentLen`（sha256 前 12 位 + 长度）；测试同步。
+- **C-9**：导出 `DB_COUNT_TABLES` / `LIFE_DB_TABLES`；新 `table-inventory.test.mjs` 断言两清单都含 initiatives / identity_proposals。
+- 其他：migration 测试名 1..8 对齐；i18n 键正则支持双引号；补 relationshipRecallFor 无 evidence、reconcile days clamp、usageSignals 计数测试。
+
+### 测试
+- life-core **1352/1352**、bundle **158/158**；反向验证 4 处（删 tab-it / 塞回原文 / 去 identity_proposals / 去 usageSignals 计数 → 各自红 → 恢复绿）。
+- 设计《硅基生命-设计-v2.21.md》。
+
 ## [2.20.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1347/1347；bundle 158/158）

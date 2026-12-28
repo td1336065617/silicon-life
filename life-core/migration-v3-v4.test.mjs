@@ -362,7 +362,7 @@ test('持 WriterLease：已持有租约才能迁移；失租/未持有直接拒�
   } finally { db.close() }
 })
 
-test('MIGRATIONS 注册表：版本 1..6 连续、名与目标一致；缺 backupKey 时既有库升级被拒', (t) => {
+test('MIGRATIONS 注册表：版本 1..8 连续、名与目标一致；缺 backupKey 时既有库升级被拒', (t) => {
   assert.deepEqual(MIGRATIONS.map((step) => step.version), [1, 2, 3, 4, 5, 6, 7, 8])
   assert.equal(CURRENT_SCHEMA_VERSION, 8)
   const dir = tempDir(t)

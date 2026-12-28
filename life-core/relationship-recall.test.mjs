@@ -105,3 +105,16 @@ test('recall: naming the relationship target boosts its evidence episode and tag
     assert.equal(plain.some((h) => h.relationshipTarget), false, 'no target in query → no boost')
   } finally { store.close() }
 })
+
+
+test('relationshipRecallFor: a matched relationship with no active evidence still matches but yields no keys', () => {
+  const store = newStore()
+  try {
+    seedRelationship(store, { refs: [] })
+    const hit = relationshipRecallFor({ db: store.db, subjectId: 'default', query: '小明最近在忙什么' })
+    assert.ok(hit, 'the target still matches the query')
+    assert.equal(hit.terms.length, 1)
+    assert.equal(hit.keyTargets.size, 0, 'no evidence rows → no boost keys')
+    assert.equal(hit.boost, RELATIONSHIP_RECALL.boost)
+  } finally { store.close() }
+})

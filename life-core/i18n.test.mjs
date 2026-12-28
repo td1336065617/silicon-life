@@ -65,9 +65,9 @@ test('en interface strings carry zero Chinese once proper names are whitelisted'
 test('server dictionary key hygiene: every ui.* key has a reference point in ui.mjs (no dead keys)', () => {
   const source = readFileSync(join(HERE, 'ui.mjs'), 'utf8')
   const referenced = new Set()
-  for (const match of source.matchAll(/\btr\('([^']+)'/g)) referenced.add(match[1])
-  for (const match of source.matchAll(/\bT\('([^']+)'/g)) referenced.add(match[1])
-  for (const match of source.matchAll(/translate\([^,]+,\s*'([^']+)'/g)) referenced.add(match[1])
+  for (const match of source.matchAll(/\btr\(['"]([^'"]+)['"]/g)) referenced.add(match[1])
+  for (const match of source.matchAll(/\bT\(['"]([^'"]+)['"]/g)) referenced.add(match[1])
+  for (const match of source.matchAll(/translate\([^,]+,\s*['"]([^'"]+)['"]/g)) referenced.add(match[1])
   // Keys held in constants / object literals (e.g. ui.816/817/830) are real
   // reference points too; comments carry no quoted ui.* key literals.
   for (const match of source.matchAll(/['"](ui\.\d+)['"]/g)) referenced.add(match[1])
@@ -270,9 +270,9 @@ test('locale=en: the served page and its inline script carry zero Chinese UI str
 test('every translate key literal used by ui.mjs exists in both dictionaries and client keys stay embedded', () => {
   const source = readFileSync(join(HERE, 'ui.mjs'), 'utf8')
   const keys = new Set()
-  for (const match of source.matchAll(/\btr\('([^']+)'/g)) keys.add(match[1])
-  for (const match of source.matchAll(/\bT\('([^']+)'/g)) keys.add(match[1])
-  for (const match of source.matchAll(/translate\((?:locale|'zh'|'en'),\s*'([^']+)'/g)) keys.add(match[1])
+  for (const match of source.matchAll(/\btr\(['"]([^'"]+)['"]/g)) keys.add(match[1])
+  for (const match of source.matchAll(/\bT\(['"]([^'"]+)['"]/g)) keys.add(match[1])
+  for (const match of source.matchAll(/translate\((?:locale|'zh'|'en'),\s*['"]([^'"]+)['"]/g)) keys.add(match[1])
   assert.ok(keys.size >= 850, `expected the full 3210 dictionary in use, found ${keys.size}`)
   for (const key of keys) {
     assert.ok(Object.hasOwn(MESSAGES.zh, key), `ui.mjs uses key missing from zh: ${key}`)
@@ -280,7 +280,7 @@ test('every translate key literal used by ui.mjs exists in both dictionaries and
   }
   // Client-side T() keys must be exactly the subset embedded into the page.
   const clientKeys = new Set()
-  for (const match of source.matchAll(/\bT\('([^']+)'/g)) clientKeys.add(match[1])
+  for (const match of source.matchAll(/\bT\(['"]([^'"]+)['"]/g)) clientKeys.add(match[1])
   const listMatch = /const CLIENT_I18N_KEYS = Object\.freeze\(\[([^\]]*)\]\)/.exec(source)
   assert.ok(listMatch, 'CLIENT_I18N_KEYS must be declared')
   const embedded = new Set([...listMatch[1].matchAll(/["']([^"']+)["']/g)].map((m) => m[1]))

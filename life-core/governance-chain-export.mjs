@@ -73,7 +73,7 @@ export const GOVERNANCE_CHAIN_EXPORT_FORMAT = 'governance-chain-export/v1'
 const HEX64 = /^[0-9a-f]{64}$/
 
 /** life.db / LifeStore 的表名：治理账本导出遇到任一即拒绝，确保“不从 life.db 读治理”。 */
-const LIFE_DB_TABLES = Object.freeze([
+export const LIFE_DB_TABLES = Object.freeze([
   'affect_markers', 'audit_log', 'diary_entries', 'encoding_candidates', 'episode_corrections', 'episodes',
   'genesis_records', 'habit_patterns', 'identity_contracts', 'lifecycle_states',
   'lifecycle_transitions', 'open_decisions', 'owner_authorizations', 'process_queue', 'process_runs',

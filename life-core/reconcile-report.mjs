@@ -6,12 +6,18 @@
  * （event: memory_reconcile_report）。7 天内不重复（读最新一条 audit 行判断）。
  * 任何失败都不抛出：返回 { ran:false, reason }，由调用方决定是否记日志。
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { reconcileMemories, MEMORY_RECONCILE_LIMITS } from './memory-reconcile.mjs'
 
 export const RECONCILE_REPORT_EVENT = 'memory_reconcile_report'
 export const RECONCILE_REPORT_INTERVAL_MS = 7 * 24 * 3600 * 1000
 export const RECONCILE_REPORT_MAX_ITEMS = 10
+
+/** v2.21.0 A-9: audit payload keeps a sha256 prefix + byte length, never the memory text. */
+function digestOf(text) {
+  const value = String(text ?? '')
+  return { hash: createHash('sha256').update(value, 'utf8').digest('hex').slice(0, 12), len: value.length }
+}
 
 function parsePayload(text) {
   try {
@@ -40,15 +46,20 @@ export function buildReconcileReportPayload(report, { maxItems = RECONCILE_REPOR
     generatedAt: Number(report?.generatedAt) || Date.now(),
     windowDays: Number(report?.windowDays) || MEMORY_RECONCILE_LIMITS.defaultDays,
     totals: report?.totals ?? { referenced: 0, corrected: 0, correctedStillRecalled: 0, referencedAndCorrected: 0 },
-    correctedStillRecalled: corrected.filter((item) => Number(item.referencedAfter) > 0).slice(0, limit).map((item) => ({
-      episodeId: item.episodeId, oldContent: item.oldContent ?? '', newContent: item.newContent ?? '',
-      reason: item.reason ?? null, correctedBy: item.correctedBy ?? null, at: Number(item.at) || 0,
-      referencedAfter: Number(item.referencedAfter) || 0,
-    })),
+    correctedStillRecalled: corrected.filter((item) => Number(item.referencedAfter) > 0).slice(0, limit).map((item) => {
+      const oldD = digestOf(item.oldContent)
+      const newD = digestOf(item.newContent)
+      return {
+        episodeId: item.episodeId, oldHash: oldD.hash, oldLen: oldD.len, newHash: newD.hash, newLen: newD.len,
+        reason: item.reason ?? null, correctedBy: item.correctedBy ?? null, at: Number(item.at) || 0,
+        referencedAfter: Number(item.referencedAfter) || 0,
+      }
+    }),
     correctedCount: corrected.length,
-    referencedTop: referenced.slice(0, limit).map((item) => ({
-      id: item.id, content: item.content ?? '', recallCount: Number(item.recallCount) || 0, corrected: Boolean(item.corrected),
-    })),
+    referencedTop: referenced.slice(0, limit).map((item) => {
+      const d = digestOf(item.content)
+      return { id: item.id, contentHash: d.hash, contentLen: d.len, recallCount: Number(item.recallCount) || 0, corrected: Boolean(item.corrected) }
+    }),
   }
 }
 

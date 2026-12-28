@@ -103,3 +103,16 @@ test('HTTP: GET /api/memory-reconcile returns both lists without writing', async
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+
+test('reconcileMemories: days clamped (999→90, 0/NaN→default, negative→1)', () => {
+  const store = new LifeStore(':memory:', { backup: false })
+  try {
+    store.addSubject('default', 'test')
+    store.ensureLifecycle('default')
+    assert.equal(reconcileMemories(store.db, { days: 999 }).windowDays, 90)
+    assert.equal(reconcileMemories(store.db, { days: 0 }).windowDays, 7)
+    assert.equal(reconcileMemories(store.db, { days: Number.NaN }).windowDays, 7)
+    assert.equal(reconcileMemories(store.db, { days: -5 }).windowDays, 1)
+  } finally { store.close() }
+})
