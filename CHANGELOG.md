@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.47.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1467/1467；bundle 176/176）
+
+### 改动（「我的关系」派生视图 + 世界图排除自己）
+- 用户问「那个关联不包含你自己吗？」→ 结论「拆开」：世界图只放其他事物；「我的关系」做派生视图（task-106）。
+- 新增 `life-core/self-relations.mjs`：`buildSelfRelations(store,{subjectId,now})` 只读汇总 identity 契约（名字/自称/口吻）、people（档位/关系/备注/事件数/最近事件）、relationship_events（最近≤20）、relationships（印象摘要）、memory_entries（kind='preference' active）；缺表 best effort。
+- `GET /api/self-relations`（同 token 门，只读）。
+- 3210 关联图谱 tab 新增「我的关系（以我为中心）」卡（中心「我」、人物 / 喜好 / 关系印象 / 最近关系事件、空态、说明是派生视图），世界图卡加说明「只放其他事物，不放自己」；i18n zh/en 新键 ui.1131–ui.1146，CLIENT_I18N_KEYS 对齐。
+- `graph-extraction.mjs`：prompt 加「自指不算实体」；validate 过滤实体名 / 别名 / 关系 / 合并里的 self（「我」「她」「自己」或契约 name/selfName），`issues` 记 `self_reference`，`counts.skippedSelf` 计数。
+- 测试：新增 `v247-self-relations.test.mjs`（4）；life-core 1467/1467（i18n 12/12、graph-extraction 14/14）；反向验证 3 处先红后绿。
+- **需 DSH 重启才生效**（graph-extraction 在 DSH 进程）；3210 与 API 在 life-ui，restart 即可。
+- 无 schema 变更（仍 v13）；契约仍 v15。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.47.md》；白名单；README 2.47.0；两包 package.json 2.47.0。
+
 ## [2.46.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1463/1463；bundle 176/176）
