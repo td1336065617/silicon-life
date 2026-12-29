@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.46.0**（2026-12-29 人物档案改版：3210 人物卡文案说清「设置不是提示词」+空字段「未知」；初遇自动建档 ensurePersonForSpeaker（capture speakerIdFromMessageMeta，无 QQ 不触发）；遗忘机制 prunePeople（sleep 4b5：非 owner+低档+无信息+久未见 30/90 天→删+audit）；schema **v13** people.last_seen_at）
+> 版本 **2.47.0**（2026-12-29「我的关系」派生视图 + 世界图排除自己：`self-relations.mjs` 只读汇总契约/人物卡/关系事件/关系印象/偏好；`GET /api/self-relations`；3210 关联图谱 tab 新卡「我的关系（以我为中心）」（ui.1131–1146 zh/en）；`graph-extraction` prompt+validate 排除 self（「我/她/自己」/契约 name/selfName，`counts.skippedSelf`）；无 schema/契约变更）  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
