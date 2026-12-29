@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.42.0**（2026-12-29 独立审计修复：导出/导入/恢复覆盖 people + mood_states；owner 不参与 auto weight；D1 阶段规则接线（pinned「相处」行 + initiative proactiveCareLimit）；`expired` 进 MEMORY_ENTRY_STATUSES；bond 按人；idle 锚点；mood scene session_id；mood prune。测试 life-core 1450 / bundle 176）
+> 版本 **2.43.0**（2026-12-29 打开 D5：情绪→记忆权重开关接线——episode-decay CLI 读 ui-settings 的 `emotionMemoryBoost`（`LIFE_UI_SETTINGS`/`<db 同目录>/ui-settings.json`；env 仍优先；`--emotion-boost`/`--no-emotion-boost`）；3210 召回质量卡加复选框 + 说明（只影响 episode 保留期、手动 episode-decay 生效、默认关）；`POST /api/settings/emotion-memory-boost`；`GET /api/settings.emotionMemoryBoost`；live 已设 true；life-core 1453/1453、bundle 176/176；schema 仍 v12）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1450 条；life-core 零第三方依赖，不需要 npm install
+# 1453 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
