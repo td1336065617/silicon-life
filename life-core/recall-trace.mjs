@@ -870,7 +870,9 @@ export function normalizeTraceSpeakerPerson(input) {
   if (input === null || input === undefined) return null
   if (typeof input !== 'object' || Array.isArray(input)) return null
   const outcome = ['owner', 'person', 'new'].includes(input.outcome) ? input.outcome : 'none'
-  const source = ['turn-meta', 'message-tag', 'message-source'].includes(input.source) ? input.source : 'none'
+  // v2.65.0: qqbot-prefs-c2c —— qqbot 0.5.6 的 turn-meta 恒空，私聊改由
+  // model-prefs.json 反查发送者 openid（群聊仍走 message-tag）。
+  const source = ['turn-meta', 'message-tag', 'message-source', 'qqbot-prefs-c2c'].includes(input.source) ? input.source : 'none'
   return { outcome, source }
 }
 

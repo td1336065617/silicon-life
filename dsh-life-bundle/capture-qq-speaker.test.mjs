@@ -7,7 +7,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
@@ -180,6 +180,25 @@ test('v2.61.0: parseGroupSenderTag 解析群聊前缀 [昵称 (openid)]', () => 
   assert.equal(parseGroupSenderTag(null), null)
 })
 
+test('v2.65.0: parseGroupSenderTag 群聊带历史 → 只取最后一个 [Current message] 之后的标签', () => {
+  const withHistory = '[Chat history begins]\n[Bob (id-bob)] 早\n[Carol (id-carol)] 早呀\n\n[Chat history ends]\n[Current message]\n[Alice (id-alice)] 你好'
+  assert.deepEqual(parseGroupSenderTag(withHistory), { id: 'id-alice', name: 'Alice' })
+
+  // 历史里有多个标签（Bob 在最后一条历史里）→ 取 Current message 后的 Alice，不取 Bob
+  const historyWithBobLast = '[Chat history begins]\n[Alice (id-alice)] 之前\n[Bob (id-bob)] 后来\n[Chat history ends]\n[Current message]\n[Alice (id-alice)] 再问一次'
+  assert.deepEqual(parseGroupSenderTag(historyWithBobLast), { id: 'id-alice', name: 'Alice' })
+
+  // 历史 + 引用段（引用里也有一个 [Current message]）→ 仍取最后一个之后的本轮说话人
+  const historyQuote = '[Chat history begins]\n[Bob (id-bob)] 早\n[Chat history ends]\n[Current message]\n[Quoted message begins]\n[Bob (id-bob)] 引用的话\n[Quoted message ends]\n[Current message]\n[Alice (id-alice)] 你好'
+  assert.deepEqual(parseGroupSenderTag(historyQuote), { id: 'id-alice', name: 'Alice' })
+
+  // Current message 之后没有标签 → null（千万别拿历史里的 Bob）
+  assert.equal(parseGroupSenderTag('[Chat history begins]\n[Bob (id-bob)] 早\n[Chat history ends]\n[Current message]\n没有标签的一段话'), null)
+
+  // 旧格式不变
+  assert.deepEqual(parseGroupSenderTag('[小明 (openid-A1)] 你好'), { id: 'openid-A1', name: '小明' })
+})
+
 test('v2.61.0: resolveTurnSpeaker 优先级 message-source > message-tag > turn-meta', async () => {
   const withMeta = await resolveTurnSpeaker({
     messages: [{
@@ -317,5 +336,150 @@ test('v2.61.0: 没有任何发送者信息 → 不检测、不建档（退回现
     assert.equal(readLogLines(logPath).some((line) => line.kind === 'capture/speaker-detected'), false)
     const trace = readTrace(dir, 'sess-plain', 1)
     assert.equal(trace?.speakerPerson ?? null, null)
+  } finally { await disposeAll(host.effects) }
+})
+
+// ---------------------------------------------------------------------------
+// v2.65.0: qqbot 0.5.6 的 turnContext 没接线 → turn-meta 恒空；私聊发送者改由
+// model-prefs.json 的 sessionIds（qqbot:<appId>:c2c:<openid> → sessionId）反查。
+// ---------------------------------------------------------------------------
+
+test('v2.65.0: resolveTurnSpeaker 从 model-prefs.json 按 sessionId 反查 c2c openid', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-qq-prefs-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const prefsPath = join(dir, 'model-prefs.json')
+  writeFileSync(prefsPath, JSON.stringify({
+    sessionIds: {
+      'qqbot:1906852185:c2c:openid-prefs-1': 'sess-qq-prefs',
+      'qqbot:1906852185:group:grp-1': 'sess-qq-group-prefs',
+    },
+  }))
+  const prev = process.env.QQBOT_PREFS
+  process.env.QQBOT_PREFS = prefsPath
+  t.after(() => {
+    if (prev === undefined) delete process.env.QQBOT_PREFS
+    else process.env.QQBOT_PREFS = prev
+  })
+
+  const c2c = makePreStepPayload('sess-qq-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '你好' }], source: { kind: 'user' } }],
+  })
+  assert.deepEqual(await resolveTurnSpeaker(c2c, null), {
+    id: 'openid-prefs-1', name: '', source: 'qqbot-prefs-c2c',
+  })
+
+  const group = makePreStepPayload('sess-qq-group-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '你好' }], source: { kind: 'user' } }],
+  })
+  assert.equal(await resolveTurnSpeaker(group, null), null, 'group peerId is the group, not the speaker')
+
+  const unknown = makePreStepPayload('sess-not-in-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '你好' }], source: { kind: 'user' } }],
+  })
+  assert.equal(await resolveTurnSpeaker(unknown, null), null)
+
+  // 群聊正文标签优先于 prefs（即使这个 session 也有一份 c2c 映射）
+  const tagged = makePreStepPayload('sess-qq-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '[小明 (openid-tag-1)] 在吗' }], source: { kind: 'user' } }],
+  })
+  assert.deepEqual(await resolveTurnSpeaker(tagged, null), {
+    id: 'openid-tag-1', name: '小明', source: 'message-tag',
+  })
+
+  // 群聊带历史时：正文里历史标签在前、本轮标签在最后一个 [Current message] 之后
+  const withHistory = makePreStepPayload('sess-qq-history', {
+    turnMetaText: '',
+    messages: [{
+      role: 'user',
+      content: [{ type: 'text', text: '[Chat history begins]\n[Bob (openid-bob)] 早\n[Chat history ends]\n[Current message]\n[Alice (openid-alice)] 你好' }],
+      source: { kind: 'user' },
+    }],
+  })
+  assert.deepEqual(await resolveTurnSpeaker(withHistory, null), {
+    id: 'openid-alice', name: 'Alice', source: 'message-tag',
+  })
+})
+
+test('v2.65.0: pre-step prefs 反查 → 私聊未见过的人自动建档 + speaker-detected source=qqbot-prefs-c2c', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-qq-prefs-new-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  seed(dir)
+  appendCue(dir, 'sess-qq-prefs-new')
+  const prefsPath = join(dir, 'model-prefs.json')
+  writeFileSync(prefsPath, JSON.stringify({
+    sessionIds: { 'qqbot:1906852185:c2c:openid-prefs-new': 'sess-qq-prefs-new' },
+  }))
+  const prev = process.env.QQBOT_PREFS
+  process.env.QQBOT_PREFS = prefsPath
+  t.after(() => {
+    if (prev === undefined) delete process.env.QQBOT_PREFS
+    else process.env.QQBOT_PREFS = prev
+  })
+  const logPath = join(dir, 'events.ndjson')
+  const host = fakeHostCtx()
+  try {
+    apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+    const payload = makePreStepPayload('sess-qq-prefs-new', {
+      turnMetaText: '',
+      messages: [{ role: 'user', content: [{ type: 'text', text: CUE }], source: { kind: 'user' } }],
+    })
+    await runPreStep(host, payload)
+    runTurn(host.listeners, 'sess-qq-prefs-new', { turn: 1, text: CUE })
+    assert.equal(await waitFor(() => readPerson(dir, 'openid-prefs-new') !== null), true, 'unknown speaker from prefs must be auto-created')
+    const logLine = readLogLines(logPath).find((line) => line.kind === 'capture/speaker-detected')
+    assert.equal(logLine?.source, 'qqbot-prefs-c2c')
+    assert.equal(logLine?.outcome, 'new')
+    const trace = readTrace(dir, 'sess-qq-prefs-new', 1)
+    assert.deepEqual(trace?.speakerPerson, { outcome: 'new', source: 'qqbot-prefs-c2c' })
+  } finally { await disposeAll(host.effects) }
+})
+
+test('v2.65.0: prefs openid 命中 owner 卡的额外 ID（QQ 号仍在）→ outcome=owner', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-qq-prefs-owner-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  seed(dir)
+  appendCue(dir, 'sess-qq-prefs-owner')
+  const store = new LifeStore(join(dir, 'life.db'), { backup: false })
+  try {
+    upsertPerson(store.db, {
+      subjectId: 'default', externalId: '1000000001', externalIds: ['openid-owner-extra'],
+      displayName: '用户', isOwner: true,
+    })
+  } finally { store.close() }
+  const prefsPath = join(dir, 'model-prefs.json')
+  writeFileSync(prefsPath, JSON.stringify({
+    sessionIds: { 'qqbot:1906852185:c2c:openid-owner-extra': 'sess-qq-prefs-owner' },
+  }))
+  const prev = process.env.QQBOT_PREFS
+  process.env.QQBOT_PREFS = prefsPath
+  t.after(() => {
+    if (prev === undefined) delete process.env.QQBOT_PREFS
+    else process.env.QQBOT_PREFS = prev
+  })
+  const logPath = join(dir, 'events.ndjson')
+  const host = fakeHostCtx()
+  try {
+    apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+    const payload = makePreStepPayload('sess-qq-prefs-owner', {
+      turnMetaText: '',
+      messages: [{ role: 'user', content: [{ type: 'text', text: CUE }], source: { kind: 'user' } }],
+    })
+    await runPreStep(host, payload)
+    runTurn(host.listeners, 'sess-qq-prefs-owner', { turn: 1, text: CUE })
+    await sleep(120)
+    const logLine = readLogLines(logPath).find((line) => line.kind === 'capture/speaker-detected')
+    assert.equal(logLine?.source, 'qqbot-prefs-c2c')
+    assert.equal(logLine?.outcome, 'owner')
+    const ownerStore = new LifeStore(join(dir, 'life.db'), { backup: false })
+    let peopleCount = 0
+    try { peopleCount = Number(ownerStore.db.prepare('SELECT COUNT(*) AS n FROM people').get().n) } finally { ownerStore.close() }
+    assert.equal(peopleCount, 1, 'extra id must not create a second person')
+    assert.equal(readPerson(dir, '1000000001')?.isOwner, true)
+    const trace = readTrace(dir, 'sess-qq-prefs-owner', 1)
+    assert.deepEqual(trace?.speakerPerson, { outcome: 'owner', source: 'qqbot-prefs-c2c' })
   } finally { await disposeAll(host.effects) }
 })

@@ -91,6 +91,7 @@ import { normalizeRecallCooldownHours } from './recall-governance.mjs'
 import { parseSessionMemoryMode } from './session-modes.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
+import { recentQqbotC2cSpeaker } from './qqbot-prefs.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary, isSafeAvatarName } from './identity-summary.mjs'
@@ -7641,14 +7642,19 @@ async function loadDocProposals() {
         return json(res, 200, { ok: true, people })
       }
       if (req.method === 'GET' && url.pathname === '/api/people/recent-speaker') {
-        // v2.63.0: 最近一次 QQ 私聊发送者（capture/speaker-detected 事件）——主用户表单「认领 openid」用。
+        // v2.63.0 / v2.65.0: 最近一次 QQ 私聊发送者——主用户表单「认领 openid」用。
+        // 先看 capture/speaker-detected 事件；没有就回落到 qqbot model-prefs.json 的
+        // c2c session 映射（qqbot 0.5.6 的 turn-meta 恒空，事件可能要重启后才出现）。
         const eventsLog = process.env.LIFE_EVENTS_LOG || join(homedir(), '.dsh', 'life', 'logs', 'events.ndjson')
-        const latest = readRecentSpeakerFromEvents(eventsLog)
+        const fromEvents = readRecentSpeakerFromEvents(eventsLog)
+        const fromPrefs = recentQqbotC2cSpeaker()
+        const latest = fromEvents ?? fromPrefs
         return json(res, 200, {
           ok: true,
           externalId: latest?.externalId ?? null,
           displayName: latest?.displayName ?? null,
           at: latest?.at ?? null,
+          source: latest?.source ?? null,
         })
       }
       if (req.method === 'POST' && url.pathname === '/api/people') {

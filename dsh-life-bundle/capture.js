@@ -25,6 +25,7 @@ import { createRecallTool } from './recall-tool.js'
 import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
 import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
+import { resolveQqbotPrefsSpeaker } from '../life-core/qqbot-prefs.mjs'
 import {
   getSessionMemoryMode, setSessionMemoryMode, parseSessionMemoryMode, sessionMemoryModeLabel,
 } from '../life-core/session-modes.mjs'
@@ -949,6 +950,12 @@ export function speakerNameFromMessageMeta(meta) {
 const TURN_META_SENDER_RE = /发送者[:：]\s*([^\n（(]*?)\s*[（(]QQ\s+([^\s）)]+)[）)]/u
 const TURN_META_SENDER_ID_ONLY_RE = /发送者[:：]\s*QQ\s+([^\s）)]+)/u
 const GROUP_SENDER_TAG_RE = /^\s*(?:\[Quoted message begins\][\s\S]*?\[Current message\]\s*)?\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
+// v2.65.0: 群聊带历史时（inbound.js buildAgentBody）正文是
+//   [Chat history begins]…[Chat history ends]\n[Current message]\n[昵称 (openid)] 正文
+// 历史里每一行也带 `[昵称 (openid)]`，所以必须只看最后一个 `[Current message]`
+// 之后的那一块（引用段里也有一个 `[Current message]`），不能拿历史标签当本轮说话人。
+const CURRENT_MESSAGE_MARKER = '[Current message]'
+const GROUP_SENDER_TAG_AFTER_MARKER_RE = /^\s*\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
 
 /** Parse qqbot turn-meta text → { id, name } | null（`发送者：昵称（QQ openid）`）。 */
 export function parseTurnMetaSender(text) {
@@ -965,9 +972,25 @@ export function parseTurnMetaSender(text) {
   return null
 }
 
-/** Parse the group-chat message prefix `[昵称 (openid)] 正文` → { id, name } | null. */
+/**
+ * Parse the group-chat message prefix `[昵称 (openid)] 正文` → { id, name } | null.
+ * v2.65.0: when a `[Current message]` marker exists, only the text after the LAST
+ * marker is scanned (history/quote sections carry their own sender tags); with no
+ * marker the original anchored pattern is used (plain group message).
+ */
 export function parseGroupSenderTag(text) {
-  const tagged = String(text ?? '').match(GROUP_SENDER_TAG_RE)
+  const value = String(text ?? '')
+  if (!value) return null
+  const markerAt = value.lastIndexOf(CURRENT_MESSAGE_MARKER)
+  if (markerAt >= 0) {
+    const scoped = value.slice(markerAt + CURRENT_MESSAGE_MARKER.length)
+    const taggedNow = scoped.match(GROUP_SENDER_TAG_AFTER_MARKER_RE)
+    if (!taggedNow) return null
+    const id = String(taggedNow[2] ?? '').trim()
+    if (!id) return null
+    return { id, name: String(taggedNow[1] ?? '').trim() }
+  }
+  const tagged = value.match(GROUP_SENDER_TAG_RE)
   if (!tagged) return null
   const id = String(tagged[2] ?? '').trim()
   if (!id) return null
@@ -975,8 +998,13 @@ export function parseGroupSenderTag(text) {
 }
 
 /**
- * v2.61.0: resolve this turn's QQ speaker from (in order) message meta/source,
- * the group-chat message tag, then the `qqbot:turn-meta` systemPrompt context.
+ * v2.61.0 / v2.65.0: resolve this turn's QQ speaker from (in order) message
+ * meta/source, the group-chat message tag, the `qqbot:turn-meta` systemPrompt
+ * context, then the qqbot model-prefs.json session map.
+ *
+ * qqbot 0.5.6 never wires `turnContext`, so `qqbot:turn-meta` is always empty
+ * there; the model-prefs fallback is what identifies a private-chat sender
+ * (c2c peerId == sender openid). Group turns keep relying on the message tag.
  * Returns { id, name, source } | null; never throws.
  */
 export async function resolveTurnSpeaker(payload, hostCtx) {
@@ -1006,6 +1034,8 @@ export async function resolveTurnSpeaker(payload, hostCtx) {
       if (parsed) return { ...parsed, source: 'turn-meta' }
     } catch { /* fall through: no qq speaker */ }
   }
+  const prefsSpeaker = resolveQqbotPrefsSpeaker(payload?.agent?.session?.id)
+  if (prefsSpeaker) return prefsSpeaker
   return null
 }
 

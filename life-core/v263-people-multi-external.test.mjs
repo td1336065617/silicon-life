@@ -236,7 +236,15 @@ test('v2.63.0: /api/people/recent-speaker 从 capture 事件日志拿最近私�
   ].join('\n') + '\n')
   const prev = process.env.LIFE_EVENTS_LOG
   process.env.LIFE_EVENTS_LOG = logPath
-  t.after(() => { if (prev === undefined) delete process.env.LIFE_EVENTS_LOG; else process.env.LIFE_EVENTS_LOG = prev })
+  const prevPrefs = process.env.QQBOT_PREFS
+  const prevSessions = process.env.LIFE_DSH_SESSIONS
+  process.env.QQBOT_PREFS = join(dir, 'no-such-prefs.json')
+  process.env.LIFE_DSH_SESSIONS = join(dir, 'no-such-sessions')
+  t.after(() => {
+    if (prev === undefined) delete process.env.LIFE_EVENTS_LOG; else process.env.LIFE_EVENTS_LOG = prev
+    if (prevPrefs === undefined) delete process.env.QQBOT_PREFS; else process.env.QQBOT_PREFS = prevPrefs
+    if (prevSessions === undefined) delete process.env.LIFE_DSH_SESSIONS; else process.env.LIFE_DSH_SESSIONS = prevSessions
+  })
 
   await withServer(async ({ call }) => {
     const res = await call('/api/people/recent-speaker')
