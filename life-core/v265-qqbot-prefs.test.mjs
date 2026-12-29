@@ -179,3 +179,17 @@ test('v2.65.0: /api/people/recent-speaker 没事件时回落到 model-prefs（�
     assert.equal(fromEvents.json.at, 100)
   })
 })
+
+test('v2.65.0 审计 P1-2: 3210 页面认领按钮的 split 正则不会把 32 位 openid 切碎', async () => {
+  await withServer(async ({ call }) => {
+    const res = await call('/')
+    assert.equal(res.status, 200)
+    const m = /botOpenIds\.value\.split\((\/.*?\/)\)/.exec(res.text)
+    assert.ok(m, 'claim button split regex must be present in the served page')
+    assert.equal(m[1].includes('\\\\uFF0C'), false, 'served page must not contain double-escaped \\uFF0C (would split on letters)')
+    const re = new Function('return ' + m[1])()
+    const openid = '52966494F7651F3C8ACF1ECEE2AB5E01'
+    assert.deepEqual(openid.split(re), [openid])
+    assert.deepEqual('A, B，C；D;E\nF'.split(re).map((s) => s.trim()), ['A', 'B', 'C', 'D', 'E', 'F'])
+  })
+})

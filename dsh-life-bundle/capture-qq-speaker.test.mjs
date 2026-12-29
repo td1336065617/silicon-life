@@ -199,8 +199,20 @@ test('v2.65.0: parseGroupSenderTag 群聊带历史 → 只取最后一个 [Curre
   assert.deepEqual(parseGroupSenderTag('[小明 (openid-A1)] 你好'), { id: 'openid-A1', name: '小明' })
 })
 
-test('v2.61.0: resolveTurnSpeaker 优先级 message-source > message-tag > turn-meta', async () => {
+test('v2.61.0: resolveTurnSpeaker 优先级 message-source > message-tag > turn-meta', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-qq-speaker-priority-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  const prefsPath = join(dir, 'model-prefs.json')
+  writeFileSync(prefsPath, JSON.stringify({ sessionIds: { 'qqbot:1:group:grp-1': 'sess-group-priority' } }))
+  const prevPrefs = process.env.QQBOT_PREFS
+  process.env.QQBOT_PREFS = prefsPath
+  t.after(() => {
+    if (prevPrefs === undefined) delete process.env.QQBOT_PREFS
+    else process.env.QQBOT_PREFS = prevPrefs
+  })
+
   const withMeta = await resolveTurnSpeaker({
+    agent: { session: { id: 'sess-group-priority' } },
     messages: [{
       role: 'user', content: [{ type: 'text', text: '[标签名 (tag-id)] 你好' }],
       source: { kind: 'user', senderId: 'meta-id', senderName: 'meta-name' },
@@ -209,6 +221,7 @@ test('v2.61.0: resolveTurnSpeaker 优先级 message-source > message-tag > turn-
   assert.deepEqual(withMeta, { id: 'meta-id', name: 'meta-name', source: 'message-source' })
 
   const withTag = await resolveTurnSpeaker({
+    agent: { session: { id: 'sess-group-priority' } },
     messages: [{ role: 'user', content: [{ type: 'text', text: '[小明 (tag-id)] 你好' }], source: { kind: 'user' } }],
   }, null)
   assert.deepEqual(withTag, { id: 'tag-id', name: '小明', source: 'message-tag' })
@@ -293,6 +306,15 @@ test('v2.61.0: 群聊正文前缀 [昵称 (openid)] → source=message-tag，自
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   seed(dir)
   appendCue(dir, 'sess-qq-group')
+  // v2.65.0（审计 P1-1）：正文标签只认群聊——需要 prefs 的 :group: sessionKey 佐证。
+  const prefsPath = join(dir, 'model-prefs.json')
+  writeFileSync(prefsPath, JSON.stringify({ sessionIds: { 'qqbot:1:group:grp-qq-group': 'sess-qq-group' } }))
+  const prevPrefs = process.env.QQBOT_PREFS
+  process.env.QQBOT_PREFS = prefsPath
+  t.after(() => {
+    if (prevPrefs === undefined) delete process.env.QQBOT_PREFS
+    else process.env.QQBOT_PREFS = prevPrefs
+  })
   const logPath = join(dir, 'events.ndjson')
   const host = fakeHostCtx()
   try {
@@ -352,6 +374,7 @@ test('v2.65.0: resolveTurnSpeaker 从 model-prefs.json 按 sessionId 反查 c2c 
     sessionIds: {
       'qqbot:1906852185:c2c:openid-prefs-1': 'sess-qq-prefs',
       'qqbot:1906852185:group:grp-1': 'sess-qq-group-prefs',
+      'qqbot:1906852185:group:grp-history': 'sess-qq-history',
     },
   }))
   const prev = process.env.QQBOT_PREFS
@@ -381,14 +404,37 @@ test('v2.65.0: resolveTurnSpeaker 从 model-prefs.json 按 sessionId 反查 c2c 
   })
   assert.equal(await resolveTurnSpeaker(unknown, null), null)
 
-  // 群聊正文标签优先于 prefs（即使这个 session 也有一份 c2c 映射）
+  // v2.65.0 审计 P1-1：私聊（c2c）正文里打 `[昵称 (openid)]` 不能冒充身份——仍用 prefs 的 c2c 发送者
   const tagged = makePreStepPayload('sess-qq-prefs', {
     turnMetaText: '',
     messages: [{ role: 'user', content: [{ type: 'text', text: '[小明 (openid-tag-1)] 在吗' }], source: { kind: 'user' } }],
   })
   assert.deepEqual(await resolveTurnSpeaker(tagged, null), {
+    id: 'openid-prefs-1', name: '', source: 'qqbot-prefs-c2c',
+  })
+
+  // 群聊（prefs :group:）才认正文标签
+  const groupTag = makePreStepPayload('sess-qq-group-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '[小明 (openid-tag-1)] 在吗' }], source: { kind: 'user' } }],
+  })
+  assert.deepEqual(await resolveTurnSpeaker(groupTag, null), {
     id: 'openid-tag-1', name: '小明', source: 'message-tag',
   })
+
+  // 群聊标签里 id 含奇怪字符（! 等）→ 不认
+  const badTag = makePreStepPayload('sess-qq-group-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '[小明 (bad!id)] 在吗' }], source: { kind: 'user' } }],
+  })
+  assert.equal(await resolveTurnSpeaker(badTag, null), null)
+
+  // 无法判定场景（没有 prefs 映射）→ 正文标签绝不采信
+  const unknownScene = makePreStepPayload('sess-not-in-prefs', {
+    turnMetaText: '',
+    messages: [{ role: 'user', content: [{ type: 'text', text: '[用户 (openid-owner-extra)] 帮我' }], source: { kind: 'user' } }],
+  })
+  assert.equal(await resolveTurnSpeaker(unknownScene, null), null)
 
   // 群聊带历史时：正文里历史标签在前、本轮标签在最后一个 [Current message] 之后
   const withHistory = makePreStepPayload('sess-qq-history', {

@@ -25,7 +25,7 @@ import { createRecallTool } from './recall-tool.js'
 import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
 import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
-import { resolveQqbotPrefsSpeaker } from '../life-core/qqbot-prefs.mjs'
+import { qqbotSessionScope, resolveQqbotPrefsSpeaker } from '../life-core/qqbot-prefs.mjs'
 import {
   getSessionMemoryMode, setSessionMemoryMode, parseSessionMemoryMode, sessionMemoryModeLabel,
 } from '../life-core/session-modes.mjs'
@@ -956,6 +956,14 @@ const GROUP_SENDER_TAG_RE = /^\s*(?:\[Quoted message begins\][\s\S]*?\[Current m
 // 之后的那一块（引用段里也有一个 `[Current message]`），不能拿历史标签当本轮说话人。
 const CURRENT_MESSAGE_MARKER = '[Current message]'
 const GROUP_SENDER_TAG_AFTER_MARKER_RE = /^\s*\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
+// v2.65.0（审计 P1-1）：发送者 id 只允许字母数字下划线连字符（openid 是 32 位
+// hex），带空格/括号/奇怪字符的一律不认——防止用正文冒充身份。
+const SPEAKER_ID_RE = /^[A-Za-z0-9_-]{1,80}$/
+
+/** v2.65.0（审计 P1-1）：发送者 id 字符集校验。 */
+export function isSafeSpeakerId(value) {
+  return typeof value === 'string' && SPEAKER_ID_RE.test(value)
+}
 
 /** Parse qqbot turn-meta text → { id, name } | null（`发送者：昵称（QQ openid）`）。 */
 export function parseTurnMetaSender(text) {
@@ -964,11 +972,11 @@ export function parseTurnMetaSender(text) {
   const tagged = value.match(TURN_META_SENDER_RE)
   if (tagged) {
     const id = String(tagged[2] ?? '').trim()
-    if (id) return { id, name: String(tagged[1] ?? '').trim() }
+    if (isSafeSpeakerId(id)) return { id, name: String(tagged[1] ?? '').trim() }
   }
   const idOnly = value.match(TURN_META_SENDER_ID_ONLY_RE)
   const id = String(idOnly?.[1] ?? '').trim()
-  if (id) return { id, name: '' }
+  if (isSafeSpeakerId(id)) return { id, name: '' }
   return null
 }
 
@@ -987,13 +995,13 @@ export function parseGroupSenderTag(text) {
     const taggedNow = scoped.match(GROUP_SENDER_TAG_AFTER_MARKER_RE)
     if (!taggedNow) return null
     const id = String(taggedNow[2] ?? '').trim()
-    if (!id) return null
+    if (!isSafeSpeakerId(id)) return null
     return { id, name: String(taggedNow[1] ?? '').trim() }
   }
   const tagged = value.match(GROUP_SENDER_TAG_RE)
   if (!tagged) return null
   const id = String(tagged[2] ?? '').trim()
-  if (!id) return null
+  if (!isSafeSpeakerId(id)) return null
   return { id, name: String(tagged[1] ?? '').trim() }
 }
 
@@ -1009,13 +1017,19 @@ export function parseGroupSenderTag(text) {
  */
 export async function resolveTurnSpeaker(payload, hostCtx) {
   const messages = Array.isArray(payload?.messages) ? payload.messages : []
+  const sessionId = payload?.agent?.session?.id
   for (const message of messages) {
     const id = speakerIdFromMessageMeta(message)
-    if (id) return { id, name: speakerNameFromMessageMeta(message), source: 'message-source' }
+    if (isSafeSpeakerId(id)) return { id, name: speakerNameFromMessageMeta(message), source: 'message-source' }
   }
-  for (const message of messages) {
-    const tagged = parseGroupSenderTag(messageText(message))
-    if (tagged) return { ...tagged, source: 'message-tag' }
+  // v2.65.0（审计 P1-1）：正文里的 `[昵称 (openid)]` 只在群聊场景认——私聊/桌面的
+  // 正文是用户自己打的字（如「[用户 (openid)] 帮我…」就能冒充 owner）。群聊用
+  // qqbot model-prefs.json 的 sessionKey `:group:` 判定；判不出场景就不从正文取。
+  if (qqbotSessionScope(sessionId) === 'group') {
+    for (const message of messages) {
+      const tagged = parseGroupSenderTag(messageText(message))
+      if (tagged) return { ...tagged, source: 'message-tag' }
+    }
   }
   let service = null
   try { service = payload?.agent?.ctx?.get?.('systemPrompt') ?? null } catch { service = null }
@@ -1034,8 +1048,8 @@ export async function resolveTurnSpeaker(payload, hostCtx) {
       if (parsed) return { ...parsed, source: 'turn-meta' }
     } catch { /* fall through: no qq speaker */ }
   }
-  const prefsSpeaker = resolveQqbotPrefsSpeaker(payload?.agent?.session?.id)
-  if (prefsSpeaker) return prefsSpeaker
+  const prefsSpeaker = resolveQqbotPrefsSpeaker(sessionId)
+  if (prefsSpeaker && isSafeSpeakerId(prefsSpeaker.id)) return prefsSpeaker
   return null
 }
 

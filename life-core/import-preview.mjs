@@ -270,8 +270,18 @@ export function buildImportPlan({
   }
   for (const row of rowsOf('people')) {
     if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+    // v2.65.0 审计 P2-2：导入端按 external_ids_json 也跳过墓碑（index.mjs 的导入
+    // 循环已是这个口径）；坏值当 '[]'。
+    const extraIds = (() => {
+      if (typeof row.external_ids_json !== 'string') return []
+      try {
+        const parsed = JSON.parse(row.external_ids_json)
+        return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string' && item.trim()) : []
+      } catch { return [] }
+    })()
     if (subjectTombstoned || tombstoneSet.has(row.id)
-      || (typeof row.external_id === 'string' && tombstoneSet.has(row.external_id))) {
+      || (typeof row.external_id === 'string' && tombstoneSet.has(row.external_id))
+      || extraIds.some((id) => tombstoneSet.has(id))) {
       counts.people.skip_tombstoned += 1; continue
     }
     counts.people[rowExists(store, 'people', ['id'], [row.id]) ? 'update' : 'add'] += 1

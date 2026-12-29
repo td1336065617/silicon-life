@@ -4631,6 +4631,9 @@ function peopleOwnerForm(p) {
     try {
       const data = await getJson('/api/people/recent-speaker');
       if (!data || !data.ok || !data.externalId) { flash(T('ui.1259'), 'danger'); return; }
+      // v2.65.0 审计 P1-2 复核：本行在 ui.mjs 的模板字符串里，源码里的双反斜杠转义在页面里
+      // 会变成正常的 unicode / 换行正则转义（单反斜杠），32 位 openid 不会被切碎。
+      // 改成页面里看似“单反斜杠”的写法会把真换行塞进正则字面量，反而让整段脚本报错。
       const list = botOpenIds.value.split(/[\\uFF0C\\uFF1B,;\\n\\r]+/).map(function (s) { return s.trim(); }).filter(Boolean);
       if (!list.some(function (s) { return s.toLowerCase() === String(data.externalId).toLowerCase(); })) list.push(String(data.externalId));
       botOpenIds.value = list.join(', ');

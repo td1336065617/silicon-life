@@ -78,6 +78,23 @@ export function resolveQqbotPrefsSpeaker(sessionId, prefsPath = qqbotPrefsPath()
   return null
 }
 
+/**
+ * v2.65.0（审计 P1-1）：qqbot 场景 `'c2c' | 'group' | null`（不在映射里 → null）。
+ * 正文里的 `[昵称 (openid)]` 只在该 session 的 key 是 `:group:` 时才能当身份用。
+ */
+export function qqbotSessionScope(sessionId, prefsPath = qqbotPrefsPath()) {
+  const sid = String(sessionId ?? '').trim()
+  if (!sid) return null
+  const ids = readQqbotSessionIds(prefsPath)
+  if (!ids) return null
+  for (const key of Object.keys(ids)) {
+    if (String(ids[key] ?? '') !== sid) continue
+    const parsed = parseQqbotSessionKey(key)
+    return parsed ? parsed.scope : null
+  }
+  return null
+}
+
 /** Latest mtime (ms) of a session's files under the DSH sessions root; null when absent. */
 export function qqbotSessionActivityAt(sessionsRoot, sessionId) {
   try {

@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { LifeStore } from './index.mjs'
 import { GovernanceLedger } from './governance-ledger.mjs'
 import { createLifeUiServer } from './ui.mjs'
-import { IMPORT_PREVIEW_DIR, hashImportData, readImportPreview } from './import-preview.mjs'
+import { IMPORT_PREVIEW_DIR, buildImportPlan, hashImportData, readImportPreview } from './import-preview.mjs'
 
 const UI_TOKEN = 'ui-import-preview-test-token-2026'
 const HOUR = 3_600_000
@@ -348,4 +348,32 @@ test('preview file store: single use, expiry refused on commit', async (t) => {
     assert.equal(Number(c.store.db.prepare("SELECT COUNT(*) AS n FROM audit_log WHERE event = 'import_committed'").get().n), 0)
     assert.equal(existsSync(path), true, 'an expired preview is not consumed by a refused commit')
   } finally { await c.cleanup() }
+})
+
+test('v2.65.0 审计 P2-2: preview 的 people 墓碑检查也看 external_ids_json（与导入端一致）', async (t) => {
+  const store = new LifeStore(':memory:')
+  t.after(() => store.close())
+  store.addSubject('default', 'test')
+  store.ensureLifecycle('default')
+  const data = {
+    people: [{
+      id: 'person:1', subject_id: 'default', external_id: '1000000001',
+      external_ids_json: JSON.stringify(['openid-extra-1']), display_name: '用户',
+      created_at: 1, updated_at: 1,
+    }],
+  }
+  const tombstoned = buildImportPlan({ store, data, tombstones: ['openid-extra-1'], schemaFrom: 1, schemaTo: 17 })
+  assert.equal(tombstoned.counts.people.skip_tombstoned, 1, 'extra external id tombstone skips the person')
+  assert.equal(tombstoned.counts.people.add, 0)
+
+  const fresh = buildImportPlan({ store, data, tombstones: [], schemaFrom: 1, schemaTo: 17 })
+  assert.equal(fresh.counts.people.add, 1, 'without tombstone the person is a plain add')
+  assert.equal(fresh.counts.people.skip_tombstoned, 0)
+
+  const bad = buildImportPlan({
+    store,
+    data: { people: [{ ...data.people[0], external_ids_json: '{not-json' }] },
+    tombstones: ['openid-extra-1'], schemaFrom: 1, schemaTo: 17,
+  })
+  assert.equal(bad.counts.people.add, 1, 'bad external_ids_json is treated as []')
 })
