@@ -347,7 +347,11 @@ export function hybridRank({
       + weights.importance * importance
       + weights.trust * trust
     const rawVectorScore = finiteNumber(vecHit?.score, null)
-    const semanticScore = rawVectorScore === null ? 0 : clamp01(Math.max(0, rawVectorScore))
+    // v2.23.0: absence of a vector hit is NOT similarity 0 — null lets
+    // impressionFor take its FTS-only conservative branch
+    // (exact/lexicalScore/strength) instead of classifying every FTS-only
+    // hit as `uncertain` (which would filter all injection in a fresh DB).
+    const semanticScore = rawVectorScore === null ? null : clamp01(Math.max(0, rawVectorScore))
     const content = hitContent(ftsHit) || hitContent(vecHit)
     const lexicalScore = query
       ? lexicalOverlap(query, content)

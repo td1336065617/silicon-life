@@ -18,6 +18,10 @@ import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
 import { resolveRecallCooldownHours, injectedWithinWindow } from '../life-core/recall-governance.mjs'
 import {
+  resolveRecallQualitySettings, classifyCueNoise, relevanceFloorForCue,
+  filterUncertainCandidates, dedupeNearDuplicates,
+} from '../life-core/recall-quality-gate.mjs'
+import {
   RECALL_PROMPT_RULE, RECALL_ABSENCE_SAMPLE, RECALL_GATE_LIMITS,
   scanRecallText, filterReconstructItems, buildRecallShell,
 } from '../life-core/recall-reconstruct.mjs'
@@ -2397,6 +2401,8 @@ export function apply(ctx, config = {}) {
         && typeof core.setEmbedEnabled === 'function') {
         core.setEmbedEnabled(recallSettings.embed.enabled)
       }
+      // v2.23.0 注入质量：cue 噪声闸 / uncertain 档 / 短 cue 门槛 / 近义去重。
+      const recallQuality = resolveRecallQualitySettings(recallSettings?.recallQuality ?? null, process.env)
       const contextEnabled = resolveContextEnabled({ settings: recallSettings, env: process.env })
       const recallStartedAt = current ? clock() : null
       const recallMonoStart = steadyNow()
@@ -2410,7 +2416,36 @@ export function apply(ctx, config = {}) {
       let cooledSuppressed = []
       let hitPool = []
       let hits = []
-      if (current) {
+      // v2.23.0 注入质量：寒暄/纯确认/短指令/纯标点的 cue 不触发回忆（不调 recall、
+      // 不注入）；写一条 reason='cue_noise' 的空 trace，report 里注入率才不会虚高。
+      const cueNoise = current ? classifyCueNoise(current.content) : { noise: false, reason: null }
+      const cueSkip = Boolean(current && recallQuality.noiseGate && cueNoise.noise)
+      if (cueSkip) {
+        log('capture/recall-skipped', { sessionId, turn, reason: 'cue_noise', matched: cueNoise.reason })
+        try {
+          const skipTraceId = `recall:${sessionId}:${String(turn ?? '')}`
+          const skipAt = clock()
+          const skipped = await runLeased('capture.recall-trace', (lease) => {
+            return leasedCommit(lease, `recall-trace:${skipTraceId}`, () => recallTraceStore.save({
+              id: skipTraceId, subjectId, sessionId, turnId: String(turn ?? ''),
+              turnKey: `${sessionId}:${turn ?? ''}`, createdAt: skipAt, finishedAt: skipAt, latencyMs: 0,
+              cue: current.content, reason: 'cue_noise',
+              budget: {
+                maxItems: RECALL_GATE_LIMITS.maxItems, maxTokens: RECALL_GATE_LIMITS.maxTokens,
+                usedItems: 0, usedTokens: 0,
+              },
+            }))
+          }, { waitMs: preStepLeaseWaitMs })
+          if (!skipped.ok) {
+            log('capture/recall-trace-skipped', {
+              sessionId, turn, reason: skipped.reason ?? 'lease', code: skipped.code ?? null,
+            })
+          }
+        } catch (error) {
+          log('capture/recall-trace-error', { sessionId, turn, message: String(error).slice(0, 300) })
+        }
+      }
+      if (current && !cueSkip) {
         if (!contextEnabled) {
           // fastPath = !LIFE_CONTEXT_ENABLED: the 0.9.1 chain, byte-identical.
           hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3, subjectId }))
@@ -2588,6 +2623,29 @@ export function apply(ctx, config = {}) {
             sessionId, turn, cooled: cooledSuppressed.length, hours: cooldownHours,
           })
         }
+        // v2.23.0 注入质量：uncertain 档默认不注入（模糊可能记混），owner 开
+        // allowUncertain 才放行；同轮近义重复只留排名靠前的一条。
+        let qualitySuppressed = []
+        let qualityFiltered = safeCandidates
+        if (!recallQuality.allowUncertain) {
+          const tiered = filterUncertainCandidates(qualityFiltered, { allowUncertain: false })
+          qualitySuppressed.push(...tiered.suppressed)
+          qualityFiltered = tiered.kept
+        }
+        if (recallQuality.nearDuplicate) {
+          const deduped = dedupeNearDuplicates(qualityFiltered)
+          qualitySuppressed.push(...deduped.suppressed)
+          qualityFiltered = deduped.kept
+        }
+        if (qualitySuppressed.length > 0) {
+          log('capture/recall-quality-filtered', {
+            sessionId, turn,
+            uncertain: qualitySuppressed.filter((item) => item.reason === 'uncertain_tier').length,
+            nearDuplicate: qualitySuppressed.filter((item) => item.reason === 'near_duplicate').length,
+          })
+        }
+        // 短 cue 抬高 admission floor（默认 ≤8 字 → 0.62，否则 0.50）。
+        const cueFloor = relevanceFloorForCue(current.content, recallQuality)
         // The trace stores the C-10 envelope (hash/refs, never raw content) so
         // its injected/referenced stages can be re-validated; the gate already
         // enforced the same policy above.
@@ -2626,11 +2684,11 @@ export function apply(ctx, config = {}) {
           maxChars: RECALL_GATE_LIMITS.maxChars,
           maxTokens: RECALL_GATE_LIMITS.maxTokens,
           impressionTiers: true,
-          // §9.1: same admission floor as the four-arm benchmark.
-          minRelevance: RECALL_GATE_LIMITS.minRelevance,
+          // §9.1: same admission floor as the four-arm benchmark; v2.23.0 短 cue 抬高。
+          minRelevance: cueFloor,
           ...(contextEnabled ? { preserveOrder: true } : {}),
         }
-        let gated = gateCandidates(safeCandidates, gateOptions)
+        let gated = gateCandidates(qualityFiltered, gateOptions)
         // FR-35: pre-injection forbidden-claim filter on the selected items
         // (fail closed: if anything is suppressed or the body still scans
         // dirty, the whole impression is skipped rather than injected).
@@ -2733,6 +2791,12 @@ export function apply(ctx, config = {}) {
           for (const item of cooledSuppressed) {
             if (item && item.id !== null && item.id !== undefined && !suppressedMap.has(String(item.id))) {
               suppressedMap.set(String(item.id), { id: String(item.id), reason: 'cooldown' })
+            }
+          }
+          // v2.23.0 注入质量：uncertain 档 / 同轮近义重复被挡的只记 {id, reason}。
+          for (const item of qualitySuppressed) {
+            if (item && item.id !== null && item.id !== undefined && !suppressedMap.has(String(item.id))) {
+              suppressedMap.set(String(item.id), { id: String(item.id), reason: String(item.reason || 'quality') })
             }
           }
           const traced = await runLeased('capture.recall-trace', (lease) => {

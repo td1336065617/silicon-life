@@ -1155,6 +1155,12 @@ export const MESSAGES = Object.freeze({
     "ui.1061": "重复注入 top3",
     "ui.1062": "暂无数据",
     "ui.1063": "它：身份、自提议和主动想说的话都在这里。",
+    "ui.1064": "回忆前的几道闸",
+    "ui.1065": "寒暄、确认、纯标点这类话不触发回忆；太短的问题要更相关才会被提起；拿不准的印象默认不进提示。都可以在这儿改。",
+    "ui.1066": "寒暄、确认、短指令不触发回忆",
+    "ui.1067": "拿不准的印象也注入（默认关）",
+    "ui.1068": "短问题的门槛（0.50–0.99，越高越严）",
+    "ui.1069": "短问题算多短（字数，≤ 这个值按上面的门槛）",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2275,6 +2281,12 @@ export const MESSAGES = Object.freeze({
     "ui.1061": "Most-injected top 3",
     "ui.1062": "No data yet",
     "ui.1063": "It: identity, its own proposals and what it wants to say live here.",
+    "ui.1064": "Gates before recall",
+    "ui.1065": "Greetings, acknowledgements and punctuation alone don't trigger recall; very short questions need a better match; uncertain impressions stay out by default. All adjustable here.",
+    "ui.1066": "Greetings, acks and short commands don't trigger recall",
+    "ui.1067": "Also inject uncertain impressions (off by default)",
+    "ui.1068": "Short-question threshold (0.50–0.99, higher is stricter)",
+    "ui.1069": "Short means at most this many characters",
   }),
 })
 

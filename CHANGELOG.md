@@ -1,5 +1,21 @@
 # 硅基生命 CHANGELOG
 
+## [2.23.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1362/1362；bundle 162/162）
+
+### 新增（注入质量）
+- **cue 噪声闸**：`recall-quality-gate.mjs` `classifyCueNoise` —— 空/纯标点/寒暄确认短指令（好/好的/嗯/继续/ok/go on/谢谢…，归一化精确匹配，疑问词与实词不在表里）→ 该轮**不调 recall、不注入**，写 `reason=cue_noise` 的空 trace + `capture/recall-skipped` 日志；「你是谁」「护手霜」照常召回。
+- **uncertain 档默认不注入**：`filterUncertainCandidates` 用 `impressionFor` 同一口径；被挡项进 trace `suppressed`（`reason=uncertain_tier`）；`recallQuality.allowUncertain`（默认 false）放行；`capture/recall-quality-filtered` 日志。
+- **短 cue 抬高门槛**：`relevanceFloorForCue` —— 归一化 ≤8 字 cue 的 admission floor 0.50 → **0.62**（`shortCueChars`/`shortCueFloor` 可配，env 可覆盖）。
+- **同轮近义去重**：`dedupeNearDuplicates` —— tokenize + 数字串的 Jaccard ≥ 0.7 只留排名靠前一条（`reason=near_duplicate`）；不依赖 24h 同 id 冷却。
+- **设置/3210**：`ui-settings.json` 新 `recallQuality` 段（normalize/merge/publicSettings 生效视图）；设置页 `card-recall-quality` 卡 + `POST /api/settings/recall-quality`（audit `recall_quality_settings`）；i18n ui.1064–1069。
+- **根因修复**：`hybrid-retrieval.mjs` 无向量命中时 `semanticScore` 0 → **null**，`impressionFor` 走它既有的 FTS-only 保守分支（否则新库/未回填时所有命中 tier=uncertain，过滤后注入归零）。
+- 测试：`recall-quality-gate.test.mjs`（+5）、`injection-quality.test.mjs`（+4，真实 pre-step）；全量 life-core **1362/1362**、bundle **162/162**；反向验证 4 处（关噪声闸 / 关 uncertain 过滤 / 去短 cue 门槛 / 关近义去重 → 各自红 → 恢复绿）。
+- 旧测同步：capture-context CUE 4→6 字全词面、observability 默认对象加 recallQuality、recall-hybrid 无向量语义分改断言 null。
+- 生效：**需重启 DSH**（capture 启动时加载模块）；live 前后对照（recall-quality-report --days 7 --json）改前基线已记入设计 v2.23 §6，改后待重启再跑。
+- 设计《硅基生命-设计-v2.23.md》。
+
 ## [2.22.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1357/1357；bundle 158/158）

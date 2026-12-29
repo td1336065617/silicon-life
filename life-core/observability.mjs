@@ -15,6 +15,7 @@ import { embeddingStatus, resolveEmbedConfig } from './embeddings.mjs'
 import { DEFAULT_SLEEP_POLICY, readSleepNoticeSeen, readSleepState, sanitizeSleepReceipt } from './sleep.mjs'
 import { estimateTokens, sanitizeContent } from './trust-gate.mjs'
 import { normalizeRecallCooldownHours, RECALL_COOLDOWN } from './recall-governance.mjs'
+import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
 import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches, processEnabled } from './process-runner.mjs'
 import { PROCESSES, registryEntry } from './process-registry.mjs'
@@ -104,6 +105,9 @@ function normalizeSettings(raw) {
   // v2.19.0: same-id recall cooldown window (hours; 0 = off, default 24).
   const cooldown = isPlain(input.recallCooldown) ? input.recallCooldown : {}
   out.recallCooldown = { hours: normalizeRecallCooldownHours(cooldown.hours) }
+  // v2.23.0: recall-quality gates (cue noise / uncertain tier / short-cue floor / near-dup).
+  const recallQuality = isPlain(input.recallQuality) ? input.recallQuality : {}
+  out.recallQuality = normalizeRecallQualitySettings(recallQuality)
   if (Number.isFinite(Number(input.updatedAt))) out.updatedAt = Number(input.updatedAt)
   return out
 }
@@ -130,6 +134,7 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     processModel: { ...current.processModel, ...(isPlain(patch.processModel) ? patch.processModel : {}) },
     candidateAutoReview: { ...current.candidateAutoReview, ...(isPlain(patch.candidateAutoReview) ? patch.candidateAutoReview : {}) },
     recallCooldown: { ...current.recallCooldown, ...(isPlain(patch.recallCooldown) ? patch.recallCooldown : {}) },
+    recallQuality: { ...current.recallQuality, ...(isPlain(patch.recallQuality) ? patch.recallQuality : {}) },
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined
@@ -959,5 +964,7 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
     candidateAutoReview: { level: settings.candidateAutoReview?.level ?? 'off' },
     // v2.19.0: same-id recall cooldown window (hours; 0 = off).
     recallCooldown: { hours: settings.recallCooldown?.hours ?? RECALL_COOLDOWN.defaultHours },
+    // v2.23.0: recall-quality gates (effective view; env override wins).
+    recallQuality: resolveRecallQualitySettings(settings.recallQuality ?? null, env),
   }
 }

@@ -88,6 +88,7 @@ import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry, pinMemoryEntry } from './memory-entries.mjs'
 import { classifyCandidate, normalizeCandidateAutoReviewLevel } from './candidate-auto-review.mjs'
 import { normalizeRecallCooldownHours } from './recall-governance.mjs'
+import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
@@ -2604,6 +2605,18 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         </select>
       </div>
     </div>
+    <div class="card" id="card-recall-quality">
+      <div class="card-head"><h2>${tr('ui.1064')}</h2></div>
+      <p class="hint">${tr('ui.1065')}</p>
+      <label class="check"><input type="checkbox" id="recallNoiseGate" onchange="saveRecallQuality()"> ${tr('ui.1066')}</label>
+      <label class="check"><input type="checkbox" id="recallAllowUncertain" onchange="saveRecallQuality()"> ${tr('ui.1067')}</label>
+      <div class="field-row">
+        <label class="field-label" for="recallShortCueFloor">${tr('ui.1068')}</label>
+        <input type="number" id="recallShortCueFloor" min="0.5" max="0.99" step="0.01" value="0.62" class="w-xs" onchange="saveRecallQuality()">
+        <label class="field-label" for="recallShortCueChars">${tr('ui.1069')}</label>
+        <input type="number" id="recallShortCueChars" min="1" max="40" step="1" value="8" class="w-xs" onchange="saveRecallQuality()">
+      </div>
+    </div>
     </div>
     <div class="settings-group" id="group-advanced">
     <h3 class="settings-group-title">${tr('ui.1032')}</h3>
@@ -4318,6 +4331,14 @@ async function refreshSettings() {
       if (carEl) carEl.value = (data.candidateAutoReview && data.candidateAutoReview.level) || 'off';
       const rcEl = document.getElementById('recallCooldownHours');
       if (rcEl) rcEl.value = String((data.recallCooldown && data.recallCooldown.hours != null) ? data.recallCooldown.hours : 24);
+      const rqNg = document.getElementById('recallNoiseGate');
+      if (rqNg) rqNg.checked = !data.recallQuality || data.recallQuality.noiseGate !== false;
+      const rqAu = document.getElementById('recallAllowUncertain');
+      if (rqAu) rqAu.checked = !!data.recallQuality && data.recallQuality.allowUncertain === true;
+      const rqF = document.getElementById('recallShortCueFloor');
+      if (rqF) rqF.value = String((data.recallQuality && data.recallQuality.shortCueFloor != null) ? data.recallQuality.shortCueFloor : 0.62);
+      const rqC = document.getElementById('recallShortCueChars');
+      if (rqC) rqC.value = String((data.recallQuality && data.recallQuality.shortCueChars != null) ? data.recallQuality.shortCueChars : 8);
       const hEl = document.getElementById('habitsEnabled');
       if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
@@ -4397,6 +4418,19 @@ async function saveCandidateAutoReview() {
 async function saveRecallCooldown() {
   const el = document.getElementById('recallCooldownHours');
   await call('/api/settings/recall-cooldown', 'POST', { hours: el ? Number(el.value) : 24 });
+  refreshSettings();
+}
+async function saveRecallQuality() {
+  const ng = document.getElementById('recallNoiseGate');
+  const au = document.getElementById('recallAllowUncertain');
+  const sf = document.getElementById('recallShortCueFloor');
+  const sc = document.getElementById('recallShortCueChars');
+  await call('/api/settings/recall-quality', 'POST', {
+    noiseGate: ng ? ng.checked : true,
+    allowUncertain: au ? au.checked : false,
+    shortCueFloor: sf ? Number(sf.value) : 0.62,
+    shortCueChars: sc ? Number(sc.value) : 8,
+  });
   refreshSettings();
 }
 async function saveEmbedEnabled(enabled) {
@@ -7286,6 +7320,20 @@ async function loadDocProposals() {
         } catch { /* audit is best effort */ }
         const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         return json(res, 200, { ok: true, recallCooldown: view.recallCooldown })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/recall-quality') {
+        // v2.23.0: recall-quality gates (noise gate / uncertain tier / short-cue
+        // floor / near-dup). Stored in ui settings; capture reads the same file.
+        const payload = await body(req)
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const before = resolveRecallQualitySettings(readUiSettings(sleepStateRoot).recallQuality ?? null, process.env)
+        const next = normalizeRecallQualitySettings({ ...before, ...(payload && typeof payload === 'object' ? payload : {}) })
+        writeUiSettings(sleepStateRoot, { recallQuality: next })
+        try {
+          store.recordAudit(DEFAULT_SUBJECT, 'recall_quality_settings', { from: before, to: next })
+        } catch { /* audit is best effort */ }
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
+        return json(res, 200, { ok: true, recallQuality: view.recallQuality })
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/workspace') {
         // v2.1 §4.4 (FR-62 kill switch): workspace.enabled only. Non-boolean

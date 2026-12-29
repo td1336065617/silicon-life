@@ -20,7 +20,7 @@ import { writeUiSettings } from '../life-core/observability.mjs'
 import { markAutotagNoticeSeen } from '../life-core/context.mjs'
 import { apply, recallEnvelopeAttrs } from './capture.js'
 
-const CUE = '部署 进度'
+const CUE = '部署 事项 记录' // v2.23: short-cue floor (<=8 chars) needs every cue token to match the fixture
 
 function fakeHostCtx() {
   const listeners = new Map()

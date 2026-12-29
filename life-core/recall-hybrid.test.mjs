@@ -79,7 +79,9 @@ test('exact-token query: FTS hit keeps relNorm=1.0 and exact=true even when the 
     assert.equal(hits[0].id, 'e-exact')
     assert.equal(hits[0].exact, true)
     assert.equal(hits[0].relNorm, 1, 'exact token floor forces relNorm=1.0')
-    assert.equal(hits[0].semanticScore, 0, 'no vector hit -> semanticScore 0')
+    // v2.23.0: no vector hit is `null` (not 0) so impressionFor takes the
+    // FTS-only conservative tier branch instead of calling everything uncertain.
+    assert.equal(hits[0].semanticScore, null, 'no vector hit -> semanticScore null')
     assert.equal(hits[0].degrade, 'no_index')
     assert.equal(hits[0].routes.fts, true)
     assert.equal(hits[0].routes.vector, false)
