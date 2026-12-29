@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.35.0**（2026-12-29：关系系统 v2——`people` 人物档案表（schema v9：称呼/关系/分量 0–100/备注/owner 标记/external_id）+ `/api/people` CRUD + 3210「人物（谁在跟它说话）」卡片；owner 同 subject 唯一；给 QQ 插件预留 `resolvePersonBySpeaker`；life-core 1394/1394；bundle 168/168）
+> 版本 **2.36.0**（2026-12-29：召回冷却改成按「同一条对话」——`injectedWithinWindow` 加 `sessionId`，同 session 才算冷却、换窗口重算（不给 sessionId 保持旧全 subject 行为）；capture 调用传 sessionId；ui.1045 文案同步；life-core 1396/1396；bundle 169/169）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,10 +38,10 @@
 ## 测试
 
 ```bash
-# 1394 条；life-core 零第三方依赖，不需要 npm install
+# 1396 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 168 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 169 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 
