@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.49.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1477/1477；bundle 179/179）
+
+### 新增（「此刻的她」状态面板 + 图谱手写 SVG + 空态，task-110）
+- 用户「关系图谱有点太简陋了…再弄一个展示你状态的面板（心情之类的）…还有什么你自己认为应该加的东西也加一下」→ 调研《硅基生命-UI与状态面板调研.md》。
+- **状态面板「此刻的她」**：概览 tab 顶部 `card-now`（`loadNow()`/`renderNow()`）：名字+自称+关系档位；「她今天」一行 badge（心情名、最近日记有无）；心情条（`effective.kinds` ≤3，不显示裸数字，空 → 平静；「近来 N 条 · 此刻 N 条」）；owner 人物卡+最近关系事件；self-state 最多两层；最近日记/反思；待确认主动消息数；按钮跳「我的关系 / 人物档案 / 日记时间线」。
+- **新只读 API `GET /api/mood`**（`mood.mjs moodPanelView`）：`effective`（无 session → core 层）+ `core/scene` 各 ≤12 条（字段白名单，无 evidence/原文/session_id）+ `counts/updatedAt/thresholds`；过期行不进；token 门 401。
+- **图谱手写 SVG**（无外部依赖，CSP 只放行 inline）：世界图 `graphLayout`（7 类扇区初始 + 60 步斥力/弹簧/向心，k=96）、节点大小按度数、7 类配色、hover 高亮邻居/邻边、click/Enter 详情（复用 `renderGraphEntityCard`）、待确认边虚线；「我的关系」中心径向（中心我 → 人物按档位由内到外 → 外圈物品）；类型 chips 过滤 + 搜索 + 清空筛选 + 图谱/列表切换（列表=原 v2.48 分组卡片）。
+- **空态**：图谱 0 实体 → 列表视图 + `ui.1194` 引导 + 「从最近经历抽取」按钮（走原 `/api/graph/extract` 关卡）；筛选无匹配 `ui.1193`；无人物/物品 `ui.1197`。
+- i18n zh/en `ui.1165–1199`（1165–1169、1189、1191、1196、1201 服务端/属性；客户端 27 个新键进 `CLIENT_I18N_KEYS`）。
+- 测试：新增 `v249-ui-now.test.mjs` 4 条；life-core 1477/1477（+`test.mjs` 2 = 1479）；bundle 179/179；反向验证 5 处先红后绿（/api/mood、renderGraphSvg、空态 1194、renderSelfRadial、moodPanelView effective）。
+- 只 UI + 只读 API：schema 仍 v14、live 契约 v15、owner people 行不动；**不需 DSH 重启**（life-ui restart 即可）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.49.md》；白名单加 v2.49；README 2.49.0；两包 package.json 2.49.0。
+
 ## [2.48.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1475/1475；bundle 179/179）

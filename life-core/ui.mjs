@@ -99,6 +99,7 @@ import { listInitiatives, createInitiative, decideInitiative, generateInitiative
 import { listPeople, upsertPerson, setPersonOwner, deletePerson } from './people.mjs'
 import { listRelationshipEvents, recordRelationshipEvent } from './relationship-events.mjs'
 import { buildSelfRelations } from './self-relations.mjs'
+import { moodPanelView } from './mood.mjs'
 import { reconcileMemories } from './memory-reconcile.mjs'
 import { latestReconcileReportView } from './reconcile-report.mjs'
 import { buildRecallQualityReport } from './recall-quality-report.mjs'
@@ -868,7 +869,10 @@ const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
 const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.1108", "ui.1109", "ui.1110", "ui.1113", "ui.1117", "ui.1118", "ui.1120", "ui.1121", "ui.1122", "ui.1123", "ui.1124", "ui.1125", "ui.1136", "ui.1137", "ui.1138", "ui.1139", "ui.1140", "ui.1141", "ui.1142", "ui.1143", "ui.1144", "ui.1145", "ui.1146", "ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963", "ui.1051", "ui.1052", "ui.1055", "ui.1056", "ui.1057", "ui.1058", "ui.1059", "ui.1060", "ui.1061", "ui.1062", "ui.982", "ui.1013",
   /* v2.4.0 identity card */ 'ui.978', 'ui.979', 'ui.980', 'ui.981', 'ui.982', 'ui.983', 'ui.987', 'ui.988', 'ui.992', 'ui.993', 'ui.994', 'ui.995', 'ui.996', 'ui.997', 'ui.1006', 'ui.1007', 'ui.1009', 'ui.1010', 'ui.1011', 'ui.1013', 'ui.1016', 'ui.1017', 'ui.1018', 'ui.1019', 'ui.1020', 'ui.1021', 'ui.1022', 'ui.1023', 'ui.1024', 'ui.1026'
-, "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1089", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1095", "ui.1096", "ui.1097", "ui.1098", "ui.1099", "ui.1100", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1158", "ui.1159", "ui.1160", "ui.1161", "ui.1162", "ui.1163"])
+, "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1089", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1095", "ui.1096", "ui.1097", "ui.1098", "ui.1099", "ui.1100", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1158", "ui.1159", "ui.1160", "ui.1161", "ui.1162", "ui.1163",
+  "ui.1170", "ui.1171", "ui.1172", "ui.1173", "ui.1174", "ui.1175", "ui.1176", "ui.1177", "ui.1178",
+  "ui.1179", "ui.1180", "ui.1181", "ui.1182", "ui.1183", "ui.1184", "ui.1185", "ui.1186",
+  "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -1774,6 +1778,15 @@ export function createLifeUiServer({
       <div class="hint" id="graphStatus">${translate(locale, 'ui.029')}</div>
       <h3>${translate(locale, 'ui.030')}</h3>
       <p class="hint">${translate(locale, 'ui.1164')}</p>
+      <div class="field-row graph-toolbar">
+        <input id="graphSearch" type="search" placeholder="${translate(locale, 'ui.1189')}" aria-label="${translate(locale, 'ui.1189')}" oninput="onGraphSearch(this.value)">
+        <button class="btn btn-sm" type="button" id="graphViewToggle" onclick="toggleGraphView()">${translate(locale, 'ui.1188')}</button>
+        <button class="btn btn-sm" type="button" onclick="resetGraphFilter()">${translate(locale, 'ui.1196')}</button>
+      </div>
+      <div id="graphTypeChips" class="chips graph-chips" aria-label="${translate(locale, 'ui.1201')}"></div>
+      <div id="graphSvgWrap" class="graph-wrap"></div>
+      <div id="graphDetail" class="graph-detail" hidden></div>
+      <p class="hint" id="graphHint">${translate(locale, 'ui.1191')}</p>
       <div id="graphEntities" class="hint">${translate(locale, 'ui.029')}</div>
       <h3>${translate(locale, 'ui.031')}</h3>
       <div id="graphRelations" class="hint">${translate(locale, 'ui.029')}</div>
@@ -1796,6 +1809,7 @@ export function createLifeUiServer({
       <div class="card-head"><h2>${translate(locale, 'ui.1131')}</h2><button class="btn btn-sm" type="button" onclick="loadSelfRelations()">${translate(locale, 'ui.1135')}</button></div>
       <p class="hint">${translate(locale, 'ui.1132')}</p>
       <p class="hint">${translate(locale, 'ui.1133')}</p>
+      <div id="selfRelationsSvg" class="graph-wrap" aria-label="${translate(locale, 'ui.1198')}"></div>
       <div id="selfRelationsBody" class="hint">${translate(locale, 'ui.029')}</div>
     </div>
   </section>
@@ -2025,6 +2039,41 @@ pre.out{margin:0;min-height:48px}
    (.notice{display:block} / .form-grid{display:grid} / .badge{display:inline-block}):
    without this, acknowledged notices never collapse. */
 [hidden]{display:none !important}
+/* v2.49.0: card-now (status panel) + hand-written SVG graph */
+.now-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px}
+.now-head b{font-size:18px}
+.now-badges{margin-bottom:6px}
+.now-block{margin-top:10px}
+.now-section-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:8px 0 4px}
+.mood-row{display:flex;align-items:center;gap:8px;margin:4px 0}
+.mood-name{min-width:64px;font-size:13px}
+.mood-bar{flex:1;height:8px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
+.mood-bar>i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--info))}
+.graph-wrap{position:relative;margin-top:8px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);overflow:hidden}
+.graph-svg{display:block;width:100%;height:auto;max-height:560px}
+.graph-svg text{font-size:12px;fill:var(--text);pointer-events:none}
+.graph-svg .gedge{stroke:var(--border-strong);stroke-width:1.2;opacity:.45}
+.graph-svg .gedge.proposed{stroke-dasharray:4 3}
+.graph-svg .gedge.hl{opacity:.95;stroke:var(--accent)}
+.graph-svg .gedge.dim{opacity:.08}
+.graph-svg .gnode circle{stroke:var(--surface);stroke-width:2;cursor:pointer}
+.graph-svg .gnode{transition:opacity .15s}
+.graph-svg .gnode.dim{opacity:.15}
+.graph-svg .gnode.hl circle{stroke:var(--text);stroke-width:2.5}
+.graph-svg .g-person{fill:var(--accent)}
+.graph-svg .g-thing{fill:#d97706}
+.graph-svg .g-place{fill:#059669}
+.graph-svg .g-event{fill:#7c3aed}
+.graph-svg .g-project{fill:#0ea5e9}
+.graph-svg .g-topic{fill:#64748b}
+.graph-svg .g-org{fill:#db2777}
+.graph-svg .g-center{fill:var(--text)}
+.graph-chips{margin-top:4px}
+.chip-btn{border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:4px 9px;font-size:12px;cursor:pointer}
+.chip-btn.active{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-2)}
+.graph-detail{margin-top:8px}
+.graph-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin:6px 0}
+.graph-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 </style></head><body>
 <header class="topbar">
   <div class="topbar-inner">
@@ -2057,6 +2106,22 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
 <main class="wrap">
   <section class="tab-panel" id="panel-overview" data-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
     <p class="lead">${tr('ui.049')}</p>
+    <div class="card" id="card-now">
+      <div class="card-head"><h2>${tr('ui.1165')}</h2><button class="btn btn-sm" type="button" onclick="loadNow()">${tr('ui.051')}</button></div>
+      <div id="nowHead" class="now-head"><span class="muted small">${tr('ui.055')}</span></div>
+      <div id="nowBadges" class="chips now-badges"></div>
+      <div id="nowMood" class="now-block"></div>
+      <div id="nowOwner" class="now-block"></div>
+      <div id="nowSelfState" class="now-block"></div>
+      <div id="nowTimeline" class="now-block"></div>
+      <div id="nowInitiatives" class="hint"></div>
+      <div class="btn-row">
+        <button class="btn btn-sm" type="button" onclick="showTab('graph')">${tr('ui.1166')}</button>
+        <button class="btn btn-sm" type="button" onclick="showTab('it')">${tr('ui.1167')}</button>
+        <button class="btn btn-sm" type="button" onclick="showTab('timeline')">${tr('ui.1168')}</button>
+      </div>
+      <p class="hint">${tr('ui.1169')}</p>
+    </div>
     <div class="card" id="card-overview">
       <div class="card-head"><h2>${tr('ui.050')}</h2><button class="btn btn-sm" type="button" onclick="status()">${tr('ui.051')}</button></div>
       <div class="summary-grid">
@@ -4999,6 +5064,7 @@ function renderSelfRelations(data) {
   const box = document.getElementById('selfRelationsBody');
   if (!box) return;
   clearNode(box);
+  renderSelfRadial(data);
   const self = (data && data.self) || {};
   const selfRow = el('div', 'item');
   selfRow.appendChild(badge(T('ui.1136'), 'info'));
@@ -5058,11 +5124,508 @@ function renderSelfRelations(data) {
     box.appendChild(el('div', 'item', String(ev.day || '') + ' ' + selfEventKindLabel(ev.kind) + ' ' + sign + String(ev.delta)));
   }
 }
+/* ---- v2.49.0: 图谱手写 SVG（无外部依赖；CSP 只放行 inline） ---- */
+const SVG_NS = 'http' + '://www.w3.org/2000/svg';
+let graphViewMode = 'graph';
+let graphData = null;
+let graphFilterType = null;
+let graphSearchText = '';
+
+function svgEl(tag, attrs, text) {
+  const node = document.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    for (const key in attrs) {
+      if (Object.prototype.hasOwnProperty.call(attrs, key) && attrs[key] !== undefined && attrs[key] !== null) {
+        node.setAttribute(key, String(attrs[key]));
+      }
+    }
+  }
+  if (text !== undefined && text !== null) node.textContent = String(text);
+  return node;
+}
+function graphNodeRadius(degree) { return 6 + Math.min(8, Math.sqrt(Math.max(0, Number(degree) || 0)) * 3); }
+function graphLayout(nodes, links, width, height) {
+  const n = nodes.length;
+  const pos = [];
+  for (let i = 0; i < n; i++) {
+    let type = String(nodes[i].type || 'topic');
+    if (GRAPH_TYPE_ORDER.indexOf(type) === -1) type = 'topic';
+    const ti = GRAPH_TYPE_ORDER.indexOf(type);
+    const angle = (Math.PI * 2 * ti / GRAPH_TYPE_ORDER.length) + (i % 4) * 0.18;
+    const rad = Math.min(width, height) * 0.24 + (i % 5) * 9;
+    pos.push({ x: width / 2 + Math.cos(angle) * rad, y: height / 2 + Math.sin(angle) * rad });
+  }
+  const k = 96;
+  for (let step = 0; step < 60; step++) {
+    const fx = new Array(n).fill(0);
+    const fy = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        let dx = pos[i].x - pos[j].x;
+        let dy = pos[i].y - pos[j].y;
+        let d2 = dx * dx + dy * dy;
+        if (d2 < 1) { dx = (i - j) + 0.5; dy = (j - i) + 0.5; d2 = dx * dx + dy * dy; }
+        const force = (k * k) / d2 * 0.5;
+        fx[i] += dx * force; fy[i] += dy * force;
+        fx[j] -= dx * force; fy[j] -= dy * force;
+      }
+      fx[i] += (width / 2 - pos[i].x) * 0.02;
+      fy[i] += (height / 2 - pos[i].y) * 0.02;
+    }
+    for (let li = 0; li < links.length; li++) {
+      const a = links[li].a; const b = links[li].b;
+      const dx = pos[b].x - pos[a].x; const dy = pos[b].y - pos[a].y;
+      const d = Math.max(1, Math.sqrt(dx * dx + dy * dy));
+      const f = (d - k) * 0.02;
+      fx[a] += (dx / d) * f; fy[a] += (dy / d) * f;
+      fx[b] -= (dx / d) * f; fy[b] -= (dy / d) * f;
+    }
+    for (let i = 0; i < n; i++) {
+      pos[i].x += Math.max(-24, Math.min(24, fx[i]));
+      pos[i].y += Math.max(-24, Math.min(24, fy[i]));
+      pos[i].x = Math.max(40, Math.min(width - 40, pos[i].x));
+      pos[i].y = Math.max(30, Math.min(height - 30, pos[i].y));
+    }
+  }
+  return pos;
+}
+function graphFilteredData(data) {
+  const entities = (data && Array.isArray(data.entities)) ? data.entities : [];
+  const relations = (data && Array.isArray(data.relations)) ? data.relations : [];
+  const q = String(graphSearchText || '').trim().toLowerCase();
+  const keep = {};
+  const list = [];
+  for (let i = 0; i < entities.length; i++) {
+    const e = entities[i];
+    if (!e || !e.id) continue;
+    const type = String(e.type || 'topic');
+    if (graphFilterType && type !== graphFilterType) continue;
+    if (q) {
+      const hay = (String(e.canonicalName || '') + ' ' + (Array.isArray(e.aliases) ? e.aliases.join(' ') : '')).toLowerCase();
+      if (hay.indexOf(q) === -1) continue;
+    }
+    keep[e.id] = true;
+    list.push(e);
+  }
+  const rels = [];
+  for (let i = 0; i < relations.length; i++) {
+    const r = relations[i];
+    if (r && keep[r.fromEntityId] && keep[r.toEntityId]) rels.push(r);
+  }
+  return { entities: list, relations: rels };
+}
+function graphHighlight(index, nbr, edgeEls, nodeEls, edgeList) {
+  for (let i = 0; i < nodeEls.length; i++) {
+    const on = index < 0 || i === index || (nbr[index] && nbr[index][i]);
+    nodeEls[i].classList.toggle('dim', index >= 0 && !on);
+    nodeEls[i].classList.toggle('hl', index >= 0 && on && i !== index);
+  }
+  for (let i = 0; i < edgeEls.length; i++) {
+    const e = edgeList[i];
+    const on = index >= 0 && (e.a === index || e.b === index);
+    edgeEls[i].classList.toggle('dim', index >= 0 && !on);
+    edgeEls[i].classList.toggle('hl', on);
+  }
+}
+function selectGraphNode(entityId) {
+  const box = document.getElementById('graphDetail');
+  if (!box) return;
+  clearNode(box);
+  const data = graphData || {};
+  const entities = Array.isArray(data.entities) ? data.entities : [];
+  const relations = Array.isArray(data.relations) ? data.relations : [];
+  let entity = null;
+  for (let i = 0; i < entities.length; i++) if (entities[i] && entities[i].id === entityId) { entity = entities[i]; break; }
+  if (!entity) { box.hidden = true; return; }
+  const map = {};
+  for (let i = 0; i < entities.length; i++) map[entities[i].id] = entities[i];
+  const rels = [];
+  for (let i = 0; i < relations.length; i++) {
+    const r = relations[i];
+    if (r && (r.fromEntityId === entityId || r.toEntityId === entityId)) rels.push(r);
+  }
+  const people = Array.isArray(data.people) ? data.people : [];
+  box.hidden = false;
+  const card = renderGraphEntityCard(entity, rels, people, map);
+  try { card.open = true; } catch (ignored) { /* details.open is best effort */ }
+  box.appendChild(card);
+}
+function renderGraphSvg() {
+  const wrap = document.getElementById('graphSvgWrap');
+  if (!wrap) return;
+  clearNode(wrap);
+  const data = graphData || {};
+  const all = Array.isArray(data.entities) ? data.entities : [];
+  if (all.length === 0) {
+    const empty = el('div', 'empty', T('ui.1194'));
+    const row = el('div', 'btn-row');
+    const btn = el('button', 'btn btn-sm btn-primary', T('ui.1195'));
+    btn.type = 'button';
+    btn.onclick = function () { runGraphExtractNow(); };
+    row.appendChild(btn);
+    empty.appendChild(row);
+    wrap.appendChild(empty);
+    return;
+  }
+  const filtered = graphFilteredData(data);
+  if (filtered.entities.length === 0) { wrap.appendChild(el('div', 'empty', T('ui.1193'))); return; }
+  const W = 1200; const H = 720;
+  const svg = svgEl('svg', {
+    viewBox: '0 0 ' + W + ' ' + H, class: 'graph-svg', role: 'img',
+    'aria-label': T('ui.1192', { nodes: filtered.entities.length, relations: filtered.relations.length }),
+  });
+  const idx = {};
+  const deg = {};
+  for (let i = 0; i < filtered.entities.length; i++) {
+    idx[filtered.entities[i].id] = i;
+    deg[filtered.entities[i].id] = 0;
+  }
+  const edgeList = [];
+  for (let i = 0; i < filtered.relations.length; i++) {
+    const r = filtered.relations[i];
+    const a = idx[r.fromEntityId]; const b = idx[r.toEntityId];
+    if (a === undefined || b === undefined || a === b) continue;
+    edgeList.push({ a: a, b: b, rel: r });
+    deg[r.fromEntityId] += 1; deg[r.toEntityId] += 1;
+  }
+  const pos = graphLayout(filtered.entities, edgeList, W, H);
+  const nbr = [];
+  for (let i = 0; i < filtered.entities.length; i++) nbr.push({});
+  const edgeLayer = svgEl('g', { class: 'graph-edges' });
+  const edgeEls = [];
+  for (let i = 0; i < edgeList.length; i++) {
+    const e = edgeList[i];
+    const line = svgEl('line', {
+      x1: pos[e.a].x.toFixed(1), y1: pos[e.a].y.toFixed(1),
+      x2: pos[e.b].x.toFixed(1), y2: pos[e.b].y.toFixed(1),
+      class: 'gedge' + (e.rel.status === 'proposed' ? ' proposed' : ''),
+    });
+    line.appendChild(svgEl('title', null,
+      String(filtered.entities[e.a].canonicalName || '') + ' — ' + graphRelationKindLabel(e.rel.kind)
+      + ' → ' + String(filtered.entities[e.b].canonicalName || '')));
+    edgeLayer.appendChild(line);
+    edgeEls.push(line);
+    nbr[e.a][e.b] = true; nbr[e.b][e.a] = true;
+  }
+  svg.appendChild(edgeLayer);
+  const nodeLayer = svgEl('g', { class: 'graph-nodes' });
+  const nodeEls = [];
+  for (let i = 0; i < filtered.entities.length; i++) {
+    const e = filtered.entities[i];
+    let type = String(e.type || 'topic');
+    if (GRAPH_TYPE_ORDER.indexOf(type) === -1) type = 'topic';
+    const r = graphNodeRadius(deg[e.id]);
+    const gnode = svgEl('g', {
+      class: 'gnode g-' + type,
+      transform: 'translate(' + pos[i].x.toFixed(1) + ',' + pos[i].y.toFixed(1) + ')',
+      tabindex: '0', role: 'button', 'aria-label': String(e.canonicalName || ''),
+    });
+    gnode.appendChild(svgEl('circle', { r: r }));
+    const label = String(e.canonicalName || '');
+    gnode.appendChild(svgEl('text', { y: r + 14, 'text-anchor': 'middle' }, label.length > 10 ? label.slice(0, 10) + '…' : label));
+    gnode.appendChild(svgEl('title', null, label + (e.status === 'confirmed' ? '' : ' (' + T('ui.1157') + ')')));
+    gnode.addEventListener('mouseenter', function () { graphHighlight(i, nbr, edgeEls, nodeEls, edgeList); });
+    gnode.addEventListener('mouseleave', function () { graphHighlight(-1, nbr, edgeEls, nodeEls, edgeList); });
+    gnode.addEventListener('click', function () { selectGraphNode(e.id); });
+    gnode.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectGraphNode(e.id); }
+    });
+    nodeLayer.appendChild(gnode);
+    nodeEls.push(gnode);
+  }
+  svg.appendChild(nodeLayer);
+  wrap.appendChild(svg);
+}
+function renderGraphTypeChips() {
+  const box = document.getElementById('graphTypeChips');
+  if (!box) return;
+  clearNode(box);
+  const entities = (graphData && Array.isArray(graphData.entities)) ? graphData.entities : [];
+  const counts = {};
+  for (let i = 0; i < entities.length; i++) {
+    let t = String(entities[i].type || 'topic');
+    if (GRAPH_TYPE_ORDER.indexOf(t) === -1) t = 'topic';
+    counts[t] = (counts[t] || 0) + 1;
+  }
+  const all = el('button', 'chip-btn' + (graphFilterType ? '' : ' active'), T('ui.1190'));
+  all.type = 'button';
+  all.onclick = function () { graphFilterType = null; renderGraphView(); };
+  box.appendChild(all);
+  for (let i = 0; i < GRAPH_TYPE_ORDER.length; i++) {
+    const type = GRAPH_TYPE_ORDER[i];
+    if (!counts[type]) continue;
+    const btn = el('button', 'chip-btn' + (graphFilterType === type ? ' active' : ''), graphEntityTypeLabel(type) + ' ' + counts[type]);
+    btn.type = 'button';
+    btn.onclick = function () { graphFilterType = (graphFilterType === type ? null : type); renderGraphView(); };
+    box.appendChild(btn);
+  }
+}
+function renderGraphView() {
+  if (graphData) renderGraphSvg();
+  renderGraphTypeChips();
+}
+function onGraphSearch(value) {
+  graphSearchText = String(value || '');
+  renderGraphView();
+}
+function resetGraphFilter() {
+  graphFilterType = null;
+  graphSearchText = '';
+  const input = document.getElementById('graphSearch');
+  if (input) input.value = '';
+  renderGraphView();
+}
+function setGraphViewMode(mode) {
+  graphViewMode = mode === 'list' ? 'list' : 'graph';
+  const isList = graphViewMode === 'list';
+  const wrap = document.getElementById('graphSvgWrap');
+  const list = document.getElementById('graphEntities');
+  const detail = document.getElementById('graphDetail');
+  const hint = document.getElementById('graphHint');
+  const chips = document.getElementById('graphTypeChips');
+  const search = document.getElementById('graphSearch');
+  const btn = document.getElementById('graphViewToggle');
+  if (wrap) wrap.hidden = isList;
+  if (chips) chips.hidden = isList;
+  if (list) list.hidden = !isList;
+  if (detail && isList) detail.hidden = true;
+  if (hint) hint.hidden = isList;
+  if (search) search.hidden = isList;
+  if (btn) btn.textContent = isList ? T('ui.1187') : T('ui.1188');
+}
+function toggleGraphView() { setGraphViewMode(graphViewMode === 'list' ? 'graph' : 'list'); }
+function renderSelfRadial(data) {
+  const wrap = document.getElementById('selfRelationsSvg');
+  if (!wrap) return;
+  clearNode(wrap);
+  const self = (data && data.self) || {};
+  const people = (data && Array.isArray(data.people)) ? data.people : [];
+  const prefs = (data && Array.isArray(data.preferences)) ? data.preferences : [];
+  let things = (data && Array.isArray(data.things)) ? data.things.slice() : [];
+  if (things.length === 0) {
+    for (let i = 0; i < prefs.length; i++) {
+      const t = prefs[i] && prefs[i].thing;
+      if (t && t.name && !things.some(function (x) { return x && x.id === t.id; })) things.push({ id: t.id, name: t.name });
+    }
+  }
+  if (people.length === 0 && things.length === 0) { wrap.appendChild(el('div', 'empty', T('ui.1197'))); return; }
+  const W = 660; const H = 560; const cx = W / 2; const cy = H / 2;
+  const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'graph-svg', role: 'img', 'aria-label': T('ui.1198') });
+  const order = ['unforgettable', 'important', 'close', 'familiar', 'known', 'passing'];
+  const ring = { unforgettable: 96, important: 118, close: 140, familiar: 162, known: 184, passing: 206 };
+  const sorted = people.slice().sort(function (a, b) {
+    const ia = order.indexOf(a && a.band); const ib = order.indexOf(b && b.band);
+    return (ia === -1 ? 9 : ia) - (ib === -1 ? 9 : ib);
+  });
+  const edgeLayer = svgEl('g', { class: 'graph-edges' });
+  const nodeLayer = svgEl('g', { class: 'graph-nodes' });
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i] || {};
+    const rad = ring[p.band] || 150;
+    const angle = -Math.PI / 2 + (i / Math.max(1, sorted.length)) * Math.PI * 2;
+    const x = cx + Math.cos(angle) * rad;
+    const y = cy + Math.sin(angle) * rad;
+    edgeLayer.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gedge' }));
+    const node = svgEl('g', { class: 'gnode g-person', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')' });
+    node.appendChild(svgEl('circle', { r: 10 }));
+    const name = String(p.displayName || p.alias || T('ui.1130'));
+    node.appendChild(svgEl('text', { y: 25, 'text-anchor': 'middle' }, name.length > 8 ? name.slice(0, 8) + '…' : name));
+    const tip = name + (p.band ? ' · ' + selfBandLabel(p.band) : '') + (p.relation ? ' · ' + String(p.relation) : '');
+    node.appendChild(svgEl('title', null, tip));
+    nodeLayer.appendChild(node);
+  }
+  for (let i = 0; i < things.length; i++) {
+    const t = things[i] || {};
+    const angle = -Math.PI / 2 + ((i + 0.5) / Math.max(1, things.length)) * Math.PI * 2;
+    const rad = 232;
+    const x = cx + Math.cos(angle) * rad;
+    const y = cy + Math.sin(angle) * rad;
+    edgeLayer.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gedge' }));
+    const node = svgEl('g', { class: 'gnode g-thing', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')' });
+    node.appendChild(svgEl('circle', { r: 8 }));
+    const tn = String(t.name || '');
+    node.appendChild(svgEl('text', { y: 22, 'text-anchor': 'middle' }, tn.length > 8 ? tn.slice(0, 8) + '…' : tn));
+    node.appendChild(svgEl('title', null, tn));
+    nodeLayer.appendChild(node);
+  }
+  const center = svgEl('g', { class: 'gnode g-center', transform: 'translate(' + cx + ',' + cy + ')' });
+  center.appendChild(svgEl('circle', { r: 28 }));
+  center.appendChild(svgEl('text', { y: 46, 'text-anchor': 'middle' }, String(self.selfName || T('ui.1199'))));
+  center.appendChild(svgEl('title', null, String(self.name || T('ui.1199'))));
+  svg.appendChild(edgeLayer);
+  svg.appendChild(nodeLayer);
+  svg.appendChild(center);
+  wrap.appendChild(svg);
+}
+/* ---- v2.49.0: 此刻的她（概览顶部状态面板，只读） ---- */
+let nowBundle = null;
+function nowClip(text, max) {
+  const s = String(text === undefined || text === null ? '' : text).replace(/\\s+/g, ' ').trim();
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+async function loadNow() {
+  const box = document.getElementById('card-now');
+  if (!box) return;
+  const results = await Promise.all([
+    getJson('/api/identity').catch(function () { return null; }),
+    getJson('/api/self-relations').catch(function () { return null; }),
+    getJson('/api/mood').catch(function () { return null; }),
+    getJson('/api/self-state').catch(function () { return null; }),
+    getJson('/api/timeline?limit=8').catch(function () { return null; }),
+    getJson('/api/initiatives').catch(function () { return null; }),
+  ]);
+  nowBundle = { identity: results[0], relations: results[1], mood: results[2], selfState: results[3], timeline: results[4], initiatives: results[5] };
+  renderNow();
+}
+function renderNow() {
+  const box = document.getElementById('card-now');
+  if (!box || !nowBundle) return;
+  const identity = (nowBundle.identity && nowBundle.identity.identity) || {};
+  const voice = identity.voiceAndName || {};
+  const relations = nowBundle.relations || {};
+  const self = relations.self || {};
+  const people = Array.isArray(relations.people) ? relations.people : [];
+  let owner = null;
+  for (let i = 0; i < people.length; i++) { if (people[i] && people[i].isOwner) { owner = people[i]; break; } }
+  const mood = nowBundle.mood || {};
+  const eff = mood.effective || {};
+  const kinds = Array.isArray(eff.kinds) ? eff.kinds : [];
+  const moodLabel = kinds.length > 0
+    ? kinds.map(function (k) { return affectKindLabel(k && k.kind); }).join(T('punct.listSep'))
+    : T('ui.1170');
+  const tl = (nowBundle.timeline && Array.isArray(nowBundle.timeline.items)) ? nowBundle.timeline.items : [];
+  let diary = null; let refl = null;
+  for (let i = 0; i < tl.length; i++) {
+    if (!diary && tl[i] && tl[i].type === 'diary') diary = tl[i];
+    if (!refl && tl[i] && tl[i].type === 'reflection') refl = tl[i];
+  }
+  const head = document.getElementById('nowHead');
+  if (head) {
+    clearNode(head);
+    const nameLine = el('div', 'now-name');
+    nameLine.appendChild(el('b', null, String(voice.name || self.name || T('ui.1130'))));
+    const selfName = String(voice.selfName || self.selfName || '');
+    if (selfName) nameLine.appendChild(document.createTextNode(T('punct.parenOpen') + selfName + T('punct.parenClose')));
+    head.appendChild(nameLine);
+    if (owner && owner.band) head.appendChild(badge(T('ui.1185', { band: selfBandLabel(owner.band) }), 'info'));
+  }
+  const badges = document.getElementById('nowBadges');
+  if (badges) {
+    clearNode(badges);
+    badges.appendChild(badge(T('ui.1183'), 'muted'));
+    badges.appendChild(badge(T('ui.1184', { mood: moodLabel }), 'info'));
+    badges.appendChild(badge(diary ? T('ui.1181') : T('ui.1182'), diary ? 'ok' : 'muted'));
+  }
+  const moodBox = document.getElementById('nowMood');
+  if (moodBox) {
+    clearNode(moodBox);
+    moodBox.appendChild(el('div', 'now-section-title', T('ui.1171')));
+    if (kinds.length === 0) moodBox.appendChild(el('div', 'empty', T('ui.1170')));
+    else {
+      for (let i = 0; i < kinds.length; i++) {
+        const k = kinds[i] || {};
+        const row = el('div', 'mood-row');
+        row.appendChild(el('span', 'mood-name', affectKindLabel(k.kind)));
+        const bar = el('div', 'mood-bar');
+        const fill = el('i');
+        fill.style.width = Math.max(4, Math.min(100, Math.round((Number(k.intensity) || 0) * 100))) + '%';
+        bar.appendChild(fill);
+        row.appendChild(bar);
+        moodBox.appendChild(row);
+      }
+    }
+    const counts = mood.counts || {};
+    moodBox.appendChild(el('div', 'hint', T('ui.1172', { core: Number(counts.core) || 0, scene: Number(counts.scene) || 0 })));
+  }
+  const relBox = document.getElementById('nowOwner');
+  if (relBox) {
+    clearNode(relBox);
+    relBox.appendChild(el('div', 'now-section-title', T('ui.1173')));
+    if (!owner) relBox.appendChild(el('div', 'empty', T('ui.1176')));
+    else {
+      const row = el('div', 'item');
+      const meta = el('div', 'item-meta');
+      meta.appendChild(el('b', null, String(owner.displayName || owner.alias || T('ui.1130'))));
+      if (owner.band) meta.appendChild(badge(selfBandLabel(owner.band), 'info'));
+      if (owner.relation) meta.appendChild(el('span', 'hint', String(owner.relation)));
+      row.appendChild(meta);
+      const evs = Array.isArray(owner.recentEvents) ? owner.recentEvents : [];
+      if (evs.length > 0 && evs[0]) {
+        const ev = evs[0];
+        const when = String(ev.day || '').trim();
+        row.appendChild(el('div', 'hint', T('ui.1174', { event: (when ? when + ' ' : '') + selfEventKindLabel(ev.kind) })));
+      } else {
+        row.appendChild(el('div', 'hint', T('ui.1175')));
+      }
+      relBox.appendChild(row);
+    }
+  }
+  const stateBox = document.getElementById('nowSelfState');
+  if (stateBox) {
+    clearNode(stateBox);
+    stateBox.appendChild(el('div', 'now-section-title', T('ui.1177')));
+    const layers = (nowBundle.selfState && Array.isArray(nowBundle.selfState.layers)) ? nowBundle.selfState.layers : [];
+    const present = layers.filter(function (l) { return l && l.present && l.text; });
+    if (present.length === 0) stateBox.appendChild(el('div', 'empty', T('ui.1178')));
+    else {
+      const take = present.slice(0, 2);
+      for (let i = 0; i < take.length; i++) {
+        const layer = take[i];
+        const row = el('div', 'item');
+        const meta = el('div', 'item-meta');
+        meta.appendChild(badge(String(layer.label || layer.layer), 'info'));
+        row.appendChild(meta);
+        row.appendChild(el('div', 'item-content', nowClip(layer.text, 180)));
+        stateBox.appendChild(row);
+      }
+    }
+  }
+  const tlBox = document.getElementById('nowTimeline');
+  if (tlBox) {
+    clearNode(tlBox);
+    tlBox.appendChild(el('div', 'now-section-title', T('ui.1179')));
+    if (!diary) tlBox.appendChild(el('div', 'empty', T('ui.1182')));
+    else {
+      const row = el('div', 'item');
+      const meta = el('div', 'item-meta');
+      if (diary.day) meta.appendChild(badge(String(diary.day), 'muted'));
+      row.appendChild(meta);
+      row.appendChild(el('div', 'item-content', nowClip(diary.text, 160)));
+      tlBox.appendChild(row);
+    }
+    if (refl) {
+      const row2 = el('div', 'item');
+      row2.appendChild(el('div', 'now-section-title', T('ui.1180')));
+      row2.appendChild(el('div', 'item-content', nowClip(refl.text, 160)));
+      tlBox.appendChild(row2);
+    }
+  }
+  const initBox = document.getElementById('nowInitiatives');
+  if (initBox) {
+    clearNode(initBox);
+    const list = (nowBundle.initiatives && Array.isArray(nowBundle.initiatives.initiatives)) ? nowBundle.initiatives.initiatives : [];
+    let pending = 0;
+    for (let i = 0; i < list.length; i++) if (list[i] && list[i].status === 'proposed') pending += 1;
+    if (pending > 0) initBox.appendChild(el('div', 'hint', T('ui.1186', { n: pending })));
+    initBox.hidden = pending === 0;
+  }
+}
+
+function applyGraphData(data) {
+  graphData = data || { entities: [], relations: [], candidates: [], people: [] };
+  renderGraph(graphData);
+  renderGraphCard(graphData);
+  renderGraphTypeChips();
+  const entities = Array.isArray(graphData.entities) ? graphData.entities : [];
+  if (entities.length === 0) setGraphViewMode('list');
+  renderGraphSvg();
+  const detail = document.getElementById('graphDetail');
+  if (detail) detail.hidden = true;
+}
 async function loadGraph() {
   try {
     const data = await getJson('/api/graph');
-    renderGraph(data);
-    renderGraphCard(data);
+    applyGraphData(data);
   } catch (error) { flash(T('ui.609') + errorText(error), 'danger'); }
 }
 function renderGraph(data) {
@@ -5082,6 +5645,13 @@ function renderGraph(data) {
     clearNode(entBox);
     if (entities.length === 0) {
       entBox.appendChild(el('div', 'empty', T('ui.614')));
+      entBox.appendChild(el('p', 'hint', T('ui.1194')));
+      const extRow = el('div', 'btn-row');
+      const extBtn = el('button', 'btn btn-sm btn-primary', T('ui.1195'));
+      extBtn.type = 'button';
+      extBtn.onclick = function () { runGraphExtractNow(); };
+      extRow.appendChild(extBtn);
+      entBox.appendChild(extRow);
     } else {
       // v2.48.0：按类型分组卡片（人物卡/物品卡/地点卡/事件卡/项目卡/组织卡/话题卡）；空类型不显示。
       const people = (data && Array.isArray(data.people)) ? data.people : [];
@@ -5246,8 +5816,7 @@ function renderGraphCard(data) {
 async function refreshGraphCard() {
   try {
     const data = await getJson('/api/graph');
-    renderGraphCard(data);
-    renderGraph(data);
+    applyGraphData(data);
   } catch (error) { flash(T('ui.637') + errorText(error), 'danger'); }
 }
 async function saveGraphExtractionSwitch(checked) {
@@ -5371,7 +5940,7 @@ function showTab(name) {
   for (let i = 0; i < panels.length; i++) {
     panels[i].hidden = panels[i].getAttribute('data-panel') !== name;
   }
-  if (name === 'overview') { status(); loadReconcile(); loadRecallQuality(); }
+  if (name === 'overview') { status(); loadNow(); loadReconcile(); loadRecallQuality(); }
   else if (name === 'memories') { loadMemories(); loadEntries(); loadGroups(); loadRelationships(); loadSelfLayers(); }
   else if (name === 'timeline') loadTimeline();
   else if (name === 'governance') { status(); loadExpressions(); }
@@ -6072,6 +6641,7 @@ function deleteMemory(id, card, button) {
   }).catch(function () { button.disabled = false; });
 }
 status()
+loadNow()
 loadReconcile()
 /* ---- v1.0 batch 3: 3210「资料」tab (FR-47; C-23) — owner only, no recall ---- */
 let docEditId = null;
@@ -9902,6 +10472,19 @@ async function loadDocProposals() {
         let view = null
         try { view = buildSelfRelations(store, { subjectId, now: Date.now() }) } catch { view = null }
         if (!view) view = { self: { name: '', selfName: '', tone: '' }, people: [], preferences: [], relationshipSummaries: [], recentEvents: [], counts: { people: 0, preferences: 0, relationshipSummaries: 0, events: 0 } }
+        return json(res, 200, { ok: true, subject: subjectId, ...view })
+      }
+      if (req.method === 'GET' && url.pathname === '/api/mood') {
+        // v2.49.0：「此刻的她」状态面板用的只读心情视图（token 门同全局；无原文、无 evidence）。
+        const subjectId = readSubjectParam(url)
+        let view = null
+        try { view = moodPanelView(store.db, { subjectId, now: Date.now() }) } catch { view = null }
+        if (!view) {
+          view = {
+            effective: { intensity: 0, kind: null, kinds: [], layers: { core: 0, scene: 0 } },
+            core: [], scene: [], counts: { core: 0, scene: 0 }, updatedAt: null, thresholds: null,
+          }
+        }
         return json(res, 200, { ok: true, subject: subjectId, ...view })
       }
       if (req.method === 'GET' && url.pathname === '/api/graph') {

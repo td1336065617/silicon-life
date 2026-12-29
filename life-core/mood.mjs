@@ -178,3 +178,53 @@ export function pruneExpiredMoodStates(db, { subjectId = 'default', now = Date.n
     return { pruned: Number(result.changes) || 0 }
   } catch { return { pruned: 0 } }
 }
+
+/**
+ * v2.49.0: 「此刻的她」状态面板用的只读心情视图（GET /api/mood）。
+ * - effective 走 effectiveMood（没有 sessionId 时只算跨会话的 core 层；
+ *   scene 层是会话内的，不混进全局的 effective）。
+ * - core / scene 只是最近的非过期行（≤12 条/层），字段白名单：
+ *   不含 evidence_refs_json、不含任何原文。
+ */
+export function moodPanelView(db, { subjectId = 'default', now = Date.now() } = {}) {
+  const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  const effective = effectiveMood(db, { subjectId, now: nowMs })
+  const core = []
+  const scene = []
+  try {
+    if (db && typeof db.prepare === 'function') {
+      const rows = db.prepare(`SELECT id, layer, kind, intensity, half_life_min, session_id, created_at, expires_at
+        FROM mood_states WHERE subject_id = ? AND (expires_at IS NULL OR expires_at > ?)
+        ORDER BY created_at DESC LIMIT 80`).all(subjectId, nowMs)
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (!row || !row.kind) continue
+        const live = Math.round(decayedMoodIntensity(row, nowMs) * 1000) / 1000
+        if (live < 0.05) continue
+        const item = {
+          id: String(row.id ?? ''),
+          layer: row.layer === 'scene' ? 'scene' : 'core',
+          kind: String(row.kind),
+          intensity: Math.round(clamp01(row.intensity) * 1000) / 1000,
+          live,
+          halfLifeMin: Number(row.half_life_min) || halfLifeMinFor(row.layer),
+          createdAt: Number(row.created_at) || null,
+          expiresAt: Number(row.expires_at) || null,
+        }
+        if (item.layer === 'core' && core.length < 12) core.push(item)
+        else if (item.layer === 'scene' && scene.length < 12) scene.push(item)
+      }
+    }
+  } catch { /* mood_states missing: empty lists, never invent rows */ }
+  let updatedAt = null
+  for (const item of core.concat(scene)) {
+    if (item.createdAt && (updatedAt === null || item.createdAt > updatedAt)) updatedAt = item.createdAt
+  }
+  return {
+    effective,
+    core,
+    scene,
+    counts: { core: core.length, scene: scene.length },
+    updatedAt,
+    thresholds: { named: MOOD.namedMinIntensity, tone: MOOD.minIntensity },
+  }
+}
