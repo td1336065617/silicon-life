@@ -867,12 +867,14 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.1108", "ui.1109", "ui.1110", "ui.1113", "ui.1117", "ui.1118", "ui.1120", "ui.1121", "ui.1122", "ui.1123", "ui.1124", "ui.1125", "ui.1136", "ui.1137", "ui.1138", "ui.1139", "ui.1140", "ui.1141", "ui.1142", "ui.1143", "ui.1144", "ui.1145", "ui.1146", "ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963", "ui.1051", "ui.1052", "ui.1055", "ui.1056", "ui.1057", "ui.1058", "ui.1059", "ui.1060", "ui.1061", "ui.1062", "ui.982", "ui.1013",
+const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.1108", "ui.1109", "ui.1110", "ui.1113", "ui.1117", "ui.1118", "ui.1120", "ui.1121", "ui.1122", "ui.1123", "ui.1124", "ui.1125", "ui.1136", "ui.1137", "ui.1138", "ui.1139", "ui.1140", "ui.1141", "ui.1142", "ui.1143", "ui.1144", "ui.1145", "ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963", "ui.1051", "ui.1052", "ui.1055", "ui.1056", "ui.1057", "ui.1058", "ui.1059", "ui.1060", "ui.1061", "ui.1062", "ui.982", "ui.1013",
   /* v2.4.0 identity card */ 'ui.978', 'ui.979', 'ui.980', 'ui.981', 'ui.982', 'ui.983', 'ui.987', 'ui.988', 'ui.992', 'ui.993', 'ui.994', 'ui.995', 'ui.996', 'ui.997', 'ui.1006', 'ui.1007', 'ui.1009', 'ui.1010', 'ui.1011', 'ui.1013', 'ui.1016', 'ui.1017', 'ui.1018', 'ui.1019', 'ui.1020', 'ui.1021', 'ui.1022', 'ui.1023', 'ui.1024', 'ui.1026'
-, "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1089", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1095", "ui.1096", "ui.1097", "ui.1098", "ui.1099", "ui.1100", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1159", "ui.1160", "ui.1161", "ui.1162", "ui.1163",
-  "ui.1170", "ui.1171", "ui.1172", "ui.1173", "ui.1174", "ui.1175", "ui.1176", "ui.1177", "ui.1178",
+, "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1089", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1095", "ui.1096", "ui.1097", "ui.1098", "ui.1099", "ui.1100", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1159", "ui.1162", "ui.1163",
+  "ui.1170", "ui.1171", "ui.1172", "ui.1173", "ui.1175", "ui.1176", "ui.1177", "ui.1178",
   "ui.1179", "ui.1180", "ui.1181", "ui.1182", "ui.1183", "ui.1184", "ui.1185", "ui.1186",
-  "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199"])
+  "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199",
+  "ui.1202", "ui.1203", "ui.1204", "ui.1205", "ui.1206", "ui.1207", "ui.1208", "ui.1209", "ui.1210",
+  "ui.1211", "ui.1212", "ui.1213", "ui.1214", "ui.1215", "ui.1216", "ui.1217", "ui.1218", "ui.1219", "ui.1220"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -1810,6 +1812,8 @@ export function createLifeUiServer({
       <p class="hint">${translate(locale, 'ui.1132')}</p>
       <p class="hint">${translate(locale, 'ui.1133')}</p>
       <div id="selfRelationsSvg" class="graph-wrap" aria-label="${translate(locale, 'ui.1198')}"></div>
+      <div id="selfRelationsDetail" class="graph-detail" hidden></div>
+      <p class="hint">${translate(locale, 'ui.1221')}</p>
       <div id="selfRelationsBody" class="hint">${translate(locale, 'ui.029')}</div>
     </div>
   </section>
@@ -2074,6 +2078,26 @@ pre.out{margin:0;min-height:48px}
 .graph-detail{margin-top:8px}
 .graph-legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--muted);margin:6px 0}
 .graph-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+/* v2.54.0: shared table style (with header) + graph node/edge labels */
+.table-wrap{overflow-x:auto;margin:6px 0 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.life-table{width:100%;border-collapse:collapse;font-size:13px;min-width:460px}
+.life-table th{text-align:left;font-size:11px;letter-spacing:.04em;color:var(--muted);font-weight:700;padding:8px 10px;border-bottom:1px solid var(--border);background:var(--surface);white-space:nowrap}
+.life-table td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top;word-break:break-word}
+.life-table tbody tr:nth-child(even){background:rgba(127,127,127,.06)}
+.life-table tbody tr:hover{background:var(--accent-soft)}
+.life-table tr:last-child td{border-bottom:0}
+.life-table .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.graph-svg .gnode circle.hit{fill:transparent;stroke:none;cursor:pointer}
+.graph-svg .gnode:hover circle:not(.hit){stroke:var(--text);stroke-width:2.5}
+.graph-svg .gnode-label{font-size:12px;fill:var(--text);paint-order:stroke;stroke:var(--surface);stroke-width:3;stroke-linejoin:round}
+.graph-svg .gedge-label{font-size:11px;fill:var(--muted);paint-order:stroke;stroke:var(--surface);stroke-width:3;stroke-linejoin:round;pointer-events:none}
+.graph-svg .gedge-label.hl{fill:var(--text)}
+.graph-svg.dense .gedge-label{opacity:0}
+.graph-svg.dense .gedge-label.hl{opacity:1}
+.person-detail{margin-top:8px;border:1px solid var(--border);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.person-detail .kv{display:flex;gap:8px;margin:3px 0;font-size:13px}
+.person-detail .kv b{min-width:64px;color:var(--muted);font-weight:600}
+.person-detail .kv span{word-break:break-word}
 </style></head><body>
 <header class="topbar">
   <div class="topbar-inner">
@@ -4508,21 +4532,26 @@ async function loadRelationshipEvents() {
     const events = data && Array.isArray(data.events) ? data.events : [];
     const people = data && Array.isArray(data.people) ? data.people : [];
     clearNode(box);
-    if (events.length === 0) { box.appendChild(el('div', 'empty', T('ui.1113'))); }
     const nameById = {};
     for (const p of people) nameById[p.id] = p.displayName || p.id;
-    for (const ev of events) {
-      const row = el('div', 'item');
-      const meta = el('div', 'item-meta');
+    // v2.54.0：关系轨迹改成带表头的表（日期 | 人物 | 类型 | 加减分 | 来源）
+    const evRows = events.map(function (ev) {
       const label = ev.kind === 'thanks' ? T('ui.1120') : ev.kind === 'apology' ? T('ui.1121')
         : ev.kind === 'share_self' ? T('ui.1122') : ev.kind === 'return_next_day' ? T('ui.1123')
         : ev.kind === 'insult_joke' ? T('ui.1124') : ev.kind === 'insult_real' ? T('ui.1125') : String(ev.kind);
       const sign = Number(ev.delta) > 0 ? '+' : '';
-      meta.appendChild(el('b', null, String(nameById[ev.personId] || ev.personId) + ' · ' + label + ' ' + sign + String(ev.delta)));
-      meta.appendChild(el('span', 'hint', String(ev.day || '') + (ev.source === 'ui' ? ' ' + T('ui.1117') : '')));
-      row.appendChild(meta);
-      box.appendChild(row);
-    }
+      return [
+        String(ev.day || (ev.createdAt ? fmtTime(ev.createdAt) : '')),
+        String(nameById[ev.personId] || ev.personId || T('ui.1130')),
+        label,
+        sign + String(Number(ev.delta) || 0),
+        ev.source === 'ui' ? T('ui.1117') : String(ev.source || ''),
+      ];
+    });
+    box.appendChild(lifeTable([
+      { label: T('ui.1211') }, { label: T('ui.1126') }, { label: T('ui.1212') },
+      { label: T('ui.1213'), className: 'num' }, { label: T('ui.1214') },
+    ], evRows, T('ui.1113')));
     if (personSel) {
       const cur = personSel.value;
       clearNode(personSel);
@@ -4960,17 +4989,8 @@ function renderGraphEntityCard(e, rels, people, map) {
   card.appendChild(el('div', 'hint', T('ui.1159', { relations: rels.length, evidence: evidenceCount })));
   if ((e.type || '') === 'person') {
     const p = graphPersonForEntity(e, people);
-    if (p) {
-      const row = el('div', 'field-row');
-      const parts = [];
-      if (p.relation) parts.push(T('ui.1160', { relation: String(p.relation) }));
-      if (p.band) parts.push(T('ui.1161', { band: selfBandLabel(p.band) }));
-      if (parts.length) row.appendChild(el('span', 'hint', parts.join(' · ')));
-      const btn = el('button', 'btn btn-sm', T('ui.1162')); btn.type = 'button';
-      btn.onclick = function () { focusPersonCard(p.id); };
-      row.appendChild(btn);
-      card.appendChild(row);
-    }
+    // v2.54.0：点开节点直接展开人物卡（称呼/关系/档位/备注/稳定·近期/最近见到）
+    if (p) card.appendChild(personDetailCard(p));
   }
   for (let i = 0; i < rels.length; i++) {
     const r = rels[i];
@@ -5062,69 +5082,203 @@ async function loadSelfRelations() {
     renderSelfRelations(data);
   } catch (error) { flash(T('ui.1145') + errorText(error), 'danger'); }
 }
+/* ---- v2.54.0: 统一的带表头表格 —— 关系区所有表都用它（thead/th scope=col） ---- */
+function fillLifeCell(td, value) {
+  if (value === undefined || value === null || value === '') { td.textContent = T('ui.1130'); return; }
+  if (value instanceof Node) { td.appendChild(value); return; }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) fillLifeCell(td, value[i]);
+    return;
+  }
+  td.appendChild(document.createTextNode(String(value)));
+}
+function lifeTable(columns, rows, emptyText) {
+  const wrap = el('div', 'table-wrap');
+  if (!Array.isArray(rows) || rows.length === 0) {
+    if (emptyText !== undefined && emptyText !== null) wrap.appendChild(el('div', 'empty', String(emptyText)));
+    return wrap;
+  }
+  const table = el('table', 'life-table');
+  const thead = el('thead');
+  const htr = el('tr');
+  for (let i = 0; i < columns.length; i++) {
+    const th = el('th');
+    th.scope = 'col';
+    if (columns[i].className) th.className = columns[i].className;
+    th.textContent = columns[i].label === undefined || columns[i].label === null ? '' : String(columns[i].label);
+    htr.appendChild(th);
+  }
+  thead.appendChild(htr);
+  table.appendChild(thead);
+  const tbody = el('tbody');
+  for (let r = 0; r < rows.length; r++) {
+    const tr = el('tr');
+    const row = rows[r] || {};
+    for (let c = 0; c < columns.length; c++) {
+      const td = el('td');
+      if (columns[c].className) td.className = columns[c].className;
+      fillLifeCell(td, Array.isArray(row) ? row[c] : row[columns[c].key]);
+      tr.appendChild(td);
+    }
+    tbody.appendChild(tr);
+  }
+  table.appendChild(tbody);
+  wrap.appendChild(table);
+  return wrap;
+}
+function personKvRow(label, value) {
+  const row = el('div', 'kv');
+  row.appendChild(el('b', null, String(label)));
+  row.appendChild(el('span', null, String(value === undefined || value === null || value === '' ? T('ui.1130') : value)));
+  return row;
+}
+/* 人物卡展开（点关系网节点 / 详情里用）：称呼、关系、档位、备注、稳定/近期、最近见到、事件 */
+function personDetailCard(p, opts) {
+  const o = opts || {};
+  const card = el('div', 'person-detail');
+  const head = el('div', 'item-meta');
+  head.appendChild(el('b', null, String(p.displayName || p.alias || T('ui.1130'))));
+  if (p.isOwner) head.appendChild(badge(T('ui.1098'), 'info'));
+  if (p.band) head.appendChild(badge(selfBandLabel(p.band), 'info'));
+  card.appendChild(head);
+  card.appendChild(personKvRow(T('ui.1202'), p.alias));
+  card.appendChild(personKvRow(T('ui.1091'), p.relation));
+  if (p.band) card.appendChild(personKvRow(T('ui.1203'), selfBandLabel(p.band)));
+  if (p.note) card.appendChild(personKvRow(T('ui.1094'), p.note));
+  if (p.staticNote) card.appendChild(personKvRow(T('ui.1103'), p.staticNote));
+  if (p.dynamicNote) card.appendChild(personKvRow(T('ui.1104'), p.dynamicNote));
+  if (p.lastSeenAt) card.appendChild(personKvRow(T('ui.1219'), fmtTime(p.lastSeenAt)));
+  if (typeof p.eventCount === 'number') card.appendChild(personKvRow(T('ui.1205'), String(p.eventCount)));
+  const evs = Array.isArray(p.recentEvents) ? p.recentEvents : [];
+  if (evs.length > 0) {
+    const parts = [];
+    for (let i = 0; i < evs.length; i++) {
+      const ev = evs[i] || {};
+      const sign = Number(ev.delta) > 0 ? '+' : '';
+      parts.push(((ev.day ? String(ev.day) + ' ' : '') + selfEventKindLabel(ev.kind) + ' ' + sign + String(Number(ev.delta) || 0)).trim());
+    }
+    card.appendChild(personKvRow(T('ui.1220'), parts.join(T('punct.semicolon'))));
+  }
+  const btn = el('button', 'btn btn-sm', T('ui.1162'));
+  btn.type = 'button';
+  btn.onclick = function () { focusPersonCard(p.id); };
+  card.appendChild(btn);
+  if (o.note) card.appendChild(el('div', 'hint', String(o.note)));
+  return card;
+}
 function renderSelfRelations(data) {
   const box = document.getElementById('selfRelationsBody');
   if (!box) return;
   clearNode(box);
   renderSelfRadial(data);
   const self = (data && data.self) || {};
+  const people = (data && Array.isArray(data.people)) ? data.people : [];
+  const prefs = (data && Array.isArray(data.preferences)) ? data.preferences : [];
+  const sums = (data && Array.isArray(data.relationshipSummaries)) ? data.relationshipSummaries : [];
+  const events = (data && Array.isArray(data.recentEvents)) ? data.recentEvents : [];
+  const nameById = {};
+  for (let i = 0; i < people.length; i++) nameById[people[i].id] = people[i].displayName || people[i].alias || people[i].id;
+
   const selfRow = el('div', 'item');
-  selfRow.appendChild(badge(T('ui.1136'), 'info'));
-  selfRow.appendChild(document.createTextNode(' ' + (self.name || T('ui.1130')) + (self.selfName ? T('punct.parenOpen') + self.selfName + T('punct.parenClose') : '')));
+  const selfMeta = el('div', 'item-meta');
+  selfMeta.appendChild(badge(T('ui.1136'), 'info'));
+  selfMeta.appendChild(el('b', null, String(self.name || T('ui.1130'))));
+  if (self.selfName) selfMeta.appendChild(el('span', 'hint', T('punct.parenOpen') + self.selfName + T('punct.parenClose')));
+  selfRow.appendChild(selfMeta);
+  if (self.tone) selfRow.appendChild(el('div', 'hint', String(self.tone)));
   box.appendChild(selfRow);
 
-  box.appendChild(el('h3', null, T('ui.1137')));
-  const people = (data && data.people) || [];
-  if (people.length === 0) box.appendChild(el('div', 'empty', T('ui.1141')));
-  else {
-    for (const p of people) {
-      const row = el('div', 'item');
-      const meta = el('div', 'item-meta');
-      meta.appendChild(el('b', null, String(p.displayName || p.alias || T('ui.1130'))));
-      if (p.isOwner) meta.appendChild(badge(T('ui.1098'), 'info'));
-      if (p.band) meta.appendChild(badge(selfBandLabel(p.band), 'info'));
-      if (p.relation) meta.appendChild(el('span', 'hint', String(p.relation)));
-      row.appendChild(meta);
-      const bits = [];
-      if (p.alias) bits.push(String(p.alias));
-      if (p.staticNote) bits.push(String(p.staticNote));
-      if (p.dynamicNote) bits.push(String(p.dynamicNote));
-      if (bits.length > 0) row.appendChild(el('div', 'hint', bits.join(' · ')));
-      if (p.eventCount) {
-        const kinds = (p.recentEvents || []).map((ev) => selfEventKindLabel(ev.kind)).filter(Boolean);
-        row.appendChild(el('div', 'hint', T('ui.1146', { n: p.eventCount }) + (kinds.length ? ' — ' + kinds.join(' / ') : '')));
-      }
-      box.appendChild(row);
-    }
-  }
+  // 人物表：人物 | 称呼 | 关系 | 档位 | 备注（稳定 · 近期）| 事件数 | 操作
+  const peopleTitle = el('h3', null, T('ui.1137') + ' ');
+  peopleTitle.appendChild(badge(String(people.length), 'muted'));
+  box.appendChild(peopleTitle);
+  const peopleCols = [
+    { label: T('ui.1126') }, { label: T('ui.1202') }, { label: T('ui.1091') },
+    { label: T('ui.1203') }, { label: T('ui.1204') }, { label: T('ui.1205'), className: 'num' },
+    { label: T('ui.1206') },
+  ];
+  const peopleRows = people.map(function (p) {
+    const nameCell = el('span');
+    nameCell.appendChild(el('b', null, String(p.displayName || p.alias || T('ui.1130'))));
+    if (p.isOwner) { nameCell.appendChild(document.createTextNode(' ')); nameCell.appendChild(badge(T('ui.1098'), 'info')); }
+    const noteBits = [];
+    if (p.staticNote) noteBits.push(T('ui.1217') + p.staticNote);
+    if (p.dynamicNote) noteBits.push(T('ui.1218') + p.dynamicNote);
+    const noteCell = el('span', null, noteBits.length ? noteBits.join(' · ') : T('ui.1130'));
+    const actCell = el('span');
+    const btn = el('button', 'btn btn-sm', T('ui.1162'));
+    btn.type = 'button';
+    btn.onclick = function () { focusPersonCard(p.id); };
+    actCell.appendChild(btn);
+    return [
+      nameCell,
+      p.alias ? String(p.alias) : T('ui.1130'),
+      p.relation ? String(p.relation) : T('ui.1130'),
+      p.band ? selfBandLabel(p.band) : T('ui.1130'),
+      noteCell,
+      String(Number(p.eventCount) || 0),
+      actCell,
+    ];
+  });
+  box.appendChild(lifeTable(peopleCols, peopleRows, T('ui.1141')));
 
-  box.appendChild(el('h3', null, T('ui.1138')));
-  const prefs = (data && data.preferences) || [];
-  if (prefs.length === 0) box.appendChild(el('div', 'empty', T('ui.1142')));
-  else for (const pr of prefs) {
-    const row = el('div', 'item', String(pr.content));
+  // 喜好表：喜好 | 置信度 | 相关物品卡
+  const prefsTitle = el('h3', null, T('ui.1138') + ' ');
+  prefsTitle.appendChild(badge(String(prefs.length), 'muted'));
+  box.appendChild(prefsTitle);
+  const prefCols = [{ label: T('ui.1138') }, { label: T('ui.1215'), className: 'num' }, { label: T('ui.1216') }];
+  const prefRows = prefs.map(function (pr) {
+    const conf = pr.confidence === null || pr.confidence === undefined || !Number.isFinite(Number(pr.confidence))
+      ? T('ui.1130') : Math.round(Number(pr.confidence) * 100) + '%';
+    let thingCell = el('span', 'hint', '—');
     if (pr.thing && pr.thing.name) {
+      thingCell = el('span');
       const link = el('button', 'btn btn-sm', T('ui.1163', { name: String(pr.thing.name) }));
       link.type = 'button';
       link.onclick = function () { focusEntityCard(pr.thing.id); };
-      row.appendChild(document.createTextNode(' '));
-      row.appendChild(link);
+      thingCell.appendChild(link);
     }
-    box.appendChild(row);
-  }
+    return [String(pr.content || ''), conf, thingCell];
+  });
+  box.appendChild(lifeTable(prefCols, prefRows, T('ui.1142')));
 
-  box.appendChild(el('h3', null, T('ui.1139')));
-  const sums = (data && data.relationshipSummaries) || [];
-  if (sums.length === 0) box.appendChild(el('div', 'empty', T('ui.1143')));
-  else for (const s of sums) box.appendChild(el('div', 'item', String(s.target || '') + T('punct.colon') + String(s.summary || '')));
+  // 关系印象表：对象 | 摘要 | 依据数 | 需复核
+  const sumsTitle = el('h3', null, T('ui.1139') + ' ');
+  sumsTitle.appendChild(badge(String(sums.length), 'muted'));
+  box.appendChild(sumsTitle);
+  const sumCols = [{ label: T('ui.1207') }, { label: T('ui.1208') }, { label: T('ui.1209'), className: 'num' }, { label: T('ui.1210') }];
+  const sumRows = sums.map(function (s) {
+    let reviewCell = el('span', 'hint', '—');
+    if (s.reviewNeeded) {
+      reviewCell = el('span');
+      reviewCell.appendChild(badge(T('ui.1210'), 'warn'));
+      if (s.reviewNote) reviewCell.appendChild(document.createTextNode(' ' + String(s.reviewNote)));
+    }
+    return [
+      String(s.target || T('ui.1130')),
+      String(s.summary || ''),
+      String(Number(s.evidenceCount) || 0),
+      reviewCell,
+    ];
+  });
+  box.appendChild(lifeTable(sumCols, sumRows, T('ui.1143')));
 
-  box.appendChild(el('h3', null, T('ui.1140')));
-  const events = (data && data.recentEvents) || [];
-  if (events.length === 0) box.appendChild(el('div', 'empty', T('ui.1144')));
-  else for (const ev of events) {
+  // 关系事件表：日期 | 人物 | 类型 | 加减分 | 来源
+  const evTitle = el('h3', null, T('ui.1140') + ' ');
+  evTitle.appendChild(badge(String(events.length), 'muted'));
+  box.appendChild(evTitle);
+  const evCols = [{ label: T('ui.1211') }, { label: T('ui.1126') }, { label: T('ui.1212') }, { label: T('ui.1213'), className: 'num' }, { label: T('ui.1214') }];
+  const evRows = events.map(function (ev) {
     const sign = Number(ev.delta) > 0 ? '+' : '';
-    box.appendChild(el('div', 'item', String(ev.day || '') + ' ' + selfEventKindLabel(ev.kind) + ' ' + sign + String(ev.delta)));
-  }
+    return [
+      String(ev.day || (ev.createdAt ? fmtTime(ev.createdAt) : '')),
+      String(nameById[ev.personId] || ev.personId || T('ui.1130')),
+      selfEventKindLabel(ev.kind),
+      sign + String(Number(ev.delta) || 0),
+      ev.source === 'ui' ? T('ui.1117') : String(ev.source || ''),
+    ];
+  });
+  box.appendChild(lifeTable(evCols, evRows, T('ui.1144')));
 }
 /* ---- v2.49.0: 图谱手写 SVG（无外部依赖；CSP 只放行 inline） ---- */
 const SVG_NS = 'http' + '://www.w3.org/2000/svg';
@@ -5216,7 +5370,7 @@ function graphFilteredData(data) {
   }
   return { entities: list, relations: rels };
 }
-function graphHighlight(index, nbr, edgeEls, nodeEls, edgeList) {
+function graphHighlight(index, nbr, edgeEls, nodeEls, edgeList, edgeLabels) {
   for (let i = 0; i < nodeEls.length; i++) {
     const on = index < 0 || i === index || (nbr[index] && nbr[index][i]);
     nodeEls[i].classList.toggle('dim', index >= 0 && !on);
@@ -5227,6 +5381,7 @@ function graphHighlight(index, nbr, edgeEls, nodeEls, edgeList) {
     const on = index >= 0 && (e.a === index || e.b === index);
     edgeEls[i].classList.toggle('dim', index >= 0 && !on);
     edgeEls[i].classList.toggle('hl', on);
+    if (edgeLabels && edgeLabels[i]) edgeLabels[i].classList.toggle('hl', on);
   }
 }
 function selectGraphNode(entityId) {
@@ -5295,6 +5450,8 @@ function renderGraphSvg() {
   for (let i = 0; i < filtered.entities.length; i++) nbr.push({});
   const edgeLayer = svgEl('g', { class: 'graph-edges' });
   const edgeEls = [];
+  const edgeLabels = [];
+  const edgeLabelLayer = svgEl('g', { class: 'graph-edge-labels' });
   for (let i = 0; i < edgeList.length; i++) {
     const e = edgeList[i];
     const line = svgEl('line', {
@@ -5307,9 +5464,20 @@ function renderGraphSvg() {
       + ' → ' + String(filtered.entities[e.b].canonicalName || '')));
     edgeLayer.appendChild(line);
     edgeEls.push(line);
+    // v2.54.0: 连线上写关系描述（kind 的短标签）；边多时只 hover 才亮出来。
+    const kindText = graphRelationKindLabel(e.rel.kind);
+    if (kindText) {
+      const mx = (pos[e.a].x + pos[e.b].x) / 2;
+      const my = (pos[e.a].y + pos[e.b].y) / 2;
+      const el2 = svgEl('text', { x: mx.toFixed(1), y: (my - 4).toFixed(1), 'text-anchor': 'middle', class: 'gedge-label' }, kindText);
+      edgeLabelLayer.appendChild(el2);
+      edgeLabels.push(el2);
+    }
     nbr[e.a][e.b] = true; nbr[e.b][e.a] = true;
   }
   svg.appendChild(edgeLayer);
+  svg.appendChild(edgeLabelLayer);
+  if (edgeList.length > 30) svg.setAttribute('class', 'graph-svg dense');
   const nodeLayer = svgEl('g', { class: 'graph-nodes' });
   const nodeEls = [];
   for (let i = 0; i < filtered.entities.length; i++) {
@@ -5322,12 +5490,13 @@ function renderGraphSvg() {
       transform: 'translate(' + pos[i].x.toFixed(1) + ',' + pos[i].y.toFixed(1) + ')',
       tabindex: '0', role: 'button', 'aria-label': String(e.canonicalName || ''),
     });
+    gnode.appendChild(svgEl('circle', { r: r + 12, class: 'hit' }));
     gnode.appendChild(svgEl('circle', { r: r }));
     const label = String(e.canonicalName || '');
-    gnode.appendChild(svgEl('text', { y: r + 14, 'text-anchor': 'middle' }, label.length > 10 ? label.slice(0, 10) + '…' : label));
+    gnode.appendChild(svgEl('text', { y: r + 14, 'text-anchor': 'middle', class: 'gnode-label' }, label.length > 10 ? label.slice(0, 10) + '…' : label));
     gnode.appendChild(svgEl('title', null, label + (e.status === 'confirmed' ? '' : ' (' + T('ui.1157') + ')')));
-    gnode.addEventListener('mouseenter', function () { graphHighlight(i, nbr, edgeEls, nodeEls, edgeList); });
-    gnode.addEventListener('mouseleave', function () { graphHighlight(-1, nbr, edgeEls, nodeEls, edgeList); });
+    gnode.addEventListener('mouseenter', function () { graphHighlight(i, nbr, edgeEls, nodeEls, edgeList, edgeLabels); });
+    gnode.addEventListener('mouseleave', function () { graphHighlight(-1, nbr, edgeEls, nodeEls, edgeList, edgeLabels); });
     gnode.addEventListener('click', function () { selectGraphNode(e.id); });
     gnode.addEventListener('keydown', function (ev) {
       if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selectGraphNode(e.id); }
@@ -5396,10 +5565,36 @@ function setGraphViewMode(mode) {
   if (btn) btn.textContent = isList ? T('ui.1187') : T('ui.1188');
 }
 function toggleGraphView() { setGraphViewMode(graphViewMode === 'list' ? 'graph' : 'list'); }
+/* v2.54.0: 径向图节点展开 —— 点人物看完整人物卡，点物品看物品卡 */
+function selfRelationShowPerson(p) {
+  const box = document.getElementById('selfRelationsDetail');
+  if (!box) return;
+  clearNode(box);
+  box.hidden = false;
+  box.appendChild(personDetailCard(p));
+}
+function selfRelationShowThing(t) {
+  const box = document.getElementById('selfRelationsDetail');
+  if (!box) return;
+  clearNode(box);
+  box.hidden = false;
+  const card = el('div', 'person-detail');
+  card.appendChild(el('b', null, String(t.name || T('ui.1130'))));
+  if (Array.isArray(t.aliases) && t.aliases.length) {
+    card.appendChild(el('div', 'hint', T('ui.615') + t.aliases.join(T('punct.listSep')) + T('punct.parenClose')));
+  }
+  const btn = el('button', 'btn btn-sm', T('ui.1163', { name: String(t.name || '') }));
+  btn.type = 'button';
+  btn.onclick = function () { focusEntityCard(t.id); };
+  card.appendChild(btn);
+  box.appendChild(card);
+}
 function renderSelfRadial(data) {
   const wrap = document.getElementById('selfRelationsSvg');
   if (!wrap) return;
   clearNode(wrap);
+  const detail = document.getElementById('selfRelationsDetail');
+  if (detail) { detail.hidden = true; clearNode(detail); }
   const self = (data && data.self) || {};
   const people = (data && Array.isArray(data.people)) ? data.people : [];
   const prefs = (data && Array.isArray(data.preferences)) ? data.preferences : [];
@@ -5420,6 +5615,7 @@ function renderSelfRadial(data) {
     return (ia === -1 ? 9 : ia) - (ib === -1 ? 9 : ib);
   });
   const edgeLayer = svgEl('g', { class: 'graph-edges' });
+  const edgeLabelLayer = svgEl('g', { class: 'graph-edge-labels' });
   const nodeLayer = svgEl('g', { class: 'graph-nodes' });
   for (let i = 0; i < sorted.length; i++) {
     const p = sorted[i] || {};
@@ -5428,12 +5624,28 @@ function renderSelfRadial(data) {
     const x = cx + Math.cos(angle) * rad;
     const y = cy + Math.sin(angle) * rad;
     edgeLayer.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gedge' }));
-    const node = svgEl('g', { class: 'gnode g-person', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')' });
-    node.appendChild(svgEl('circle', { r: 10 }));
+    // v2.54.0：连线上写关系（没有关系名就写档位名）
+    const relText = p.relation ? String(p.relation) : (p.band ? selfBandLabel(p.band) : '');
+    if (relText) {
+      edgeLabelLayer.appendChild(svgEl('text', {
+        x: ((cx + x) / 2).toFixed(1), y: ((cy + y) / 2 - 4).toFixed(1),
+        'text-anchor': 'middle', class: 'gedge-label',
+      }, relText));
+    }
     const name = String(p.displayName || p.alias || T('ui.1130'));
-    node.appendChild(svgEl('text', { y: 25, 'text-anchor': 'middle' }, name.length > 8 ? name.slice(0, 8) + '…' : name));
+    const node = svgEl('g', {
+      class: 'gnode g-person', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')',
+      tabindex: '0', role: 'button', 'aria-label': name,
+    });
+    node.appendChild(svgEl('circle', { r: 18, class: 'hit' }));
+    node.appendChild(svgEl('circle', { r: 10 }));
+    node.appendChild(svgEl('text', { y: 25, 'text-anchor': 'middle', class: 'gnode-label' }, name.length > 8 ? name.slice(0, 8) + '…' : name));
     const tip = name + (p.band ? ' · ' + selfBandLabel(p.band) : '') + (p.relation ? ' · ' + String(p.relation) : '');
     node.appendChild(svgEl('title', null, tip));
+    node.addEventListener('click', function () { selfRelationShowPerson(p); });
+    node.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selfRelationShowPerson(p); }
+    });
     nodeLayer.appendChild(node);
   }
   for (let i = 0; i < things.length; i++) {
@@ -5443,18 +5655,31 @@ function renderSelfRadial(data) {
     const x = cx + Math.cos(angle) * rad;
     const y = cy + Math.sin(angle) * rad;
     edgeLayer.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gedge' }));
-    const node = svgEl('g', { class: 'gnode g-thing', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')' });
-    node.appendChild(svgEl('circle', { r: 8 }));
+    edgeLabelLayer.appendChild(svgEl('text', {
+      x: ((cx + x) / 2).toFixed(1), y: ((cy + y) / 2 - 4).toFixed(1),
+      'text-anchor': 'middle', class: 'gedge-label',
+    }, T('ui.1147')));
     const tn = String(t.name || '');
-    node.appendChild(svgEl('text', { y: 22, 'text-anchor': 'middle' }, tn.length > 8 ? tn.slice(0, 8) + '…' : tn));
+    const node = svgEl('g', {
+      class: 'gnode g-thing', transform: 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')',
+      tabindex: '0', role: 'button', 'aria-label': tn,
+    });
+    node.appendChild(svgEl('circle', { r: 16, class: 'hit' }));
+    node.appendChild(svgEl('circle', { r: 8 }));
+    node.appendChild(svgEl('text', { y: 22, 'text-anchor': 'middle', class: 'gnode-label' }, tn.length > 8 ? tn.slice(0, 8) + '…' : tn));
     node.appendChild(svgEl('title', null, tn));
+    node.addEventListener('click', function () { selfRelationShowThing(t); });
+    node.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); selfRelationShowThing(t); }
+    });
     nodeLayer.appendChild(node);
   }
   const center = svgEl('g', { class: 'gnode g-center', transform: 'translate(' + cx + ',' + cy + ')' });
   center.appendChild(svgEl('circle', { r: 28 }));
-  center.appendChild(svgEl('text', { y: 46, 'text-anchor': 'middle' }, String(self.selfName || T('ui.1199'))));
+  center.appendChild(svgEl('text', { y: 46, 'text-anchor': 'middle', class: 'gnode-label' }, String(self.selfName || T('ui.1199'))));
   center.appendChild(svgEl('title', null, String(self.name || T('ui.1199'))));
   svg.appendChild(edgeLayer);
+  svg.appendChild(edgeLabelLayer);
   svg.appendChild(nodeLayer);
   svg.appendChild(center);
   wrap.appendChild(svg);
@@ -5545,21 +5770,21 @@ function renderNow() {
     relBox.appendChild(el('div', 'now-section-title', T('ui.1173')));
     if (!owner) relBox.appendChild(el('div', 'empty', T('ui.1176')));
     else {
-      const row = el('div', 'item');
-      const meta = el('div', 'item-meta');
-      meta.appendChild(el('b', null, String(owner.displayName || owner.alias || T('ui.1130'))));
-      if (owner.band) meta.appendChild(badge(selfBandLabel(owner.band), 'info'));
-      if (owner.relation) meta.appendChild(el('span', 'hint', String(owner.relation)));
-      row.appendChild(meta);
+      // v2.54.0：关系块改成带表头的表（人物 | 档位 | 关系 | 最近事件）
       const evs = Array.isArray(owner.recentEvents) ? owner.recentEvents : [];
+      let latest = T('ui.1175');
       if (evs.length > 0 && evs[0]) {
         const ev = evs[0];
         const when = String(ev.day || '').trim();
-        row.appendChild(el('div', 'hint', T('ui.1174', { event: (when ? when + ' ' : '') + selfEventKindLabel(ev.kind) })));
-      } else {
-        row.appendChild(el('div', 'hint', T('ui.1175')));
+        latest = (when ? when + ' ' : '') + selfEventKindLabel(ev.kind);
       }
-      relBox.appendChild(row);
+      const nameCell = el('span');
+      nameCell.appendChild(el('b', null, String(owner.displayName || owner.alias || T('ui.1130'))));
+      if (owner.isOwner) { nameCell.appendChild(document.createTextNode(' ')); nameCell.appendChild(badge(T('ui.1098'), 'info')); }
+      relBox.appendChild(lifeTable(
+        [{ label: T('ui.1126') }, { label: T('ui.1203') }, { label: T('ui.1091') }, { label: T('ui.1220') }],
+        [[nameCell, owner.band ? selfBandLabel(owner.band) : T('ui.1130'), owner.relation ? String(owner.relation) : T('ui.1130'), latest]],
+      ));
     }
   }
   const stateBox = document.getElementById('nowSelfState');

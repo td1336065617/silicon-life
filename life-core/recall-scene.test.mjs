@@ -63,7 +63,7 @@ test('v2.53.0 recall-scene: 抬头 = 〔何时 · 在哪 · 在做什么〕，�
 })
 
 test('v2.53.0 recall-scene: 工具函数 + trace meta 只记标签不记正文', () => {
-  assert.equal(sceneNameFromCwd('/home/fsptd/桌面/硅基生命记忆插件/'), '硅基生命记忆插件')
+  assert.equal(sceneNameFromCwd('/home/alice/桌面/硅基生命记忆插件/'), '硅基生命记忆插件')
   assert.equal(sceneNameFromCwd('C:\\work\\项目A'), '项目A')
   assert.equal(sceneNameFromCwd(''), '')
   const long = recallSceneSnippet('帮我看看这个问题'.repeat(10))

@@ -144,7 +144,7 @@ test('v2.53 capture: 无场景标签时回退工作目录 basename；recallScene
   const dir = mkdtempSync(join(tmpdir(), 'life-recall-scene-cwd-'))
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   seed(dir)
-  const text = await runCue(dir, 'sess-scene', '部署 复盘 当时 这次 上线 太 赶 了', { cwd: '/home/fsptd/桌面/硅基生命记忆插件' })
+  const text = await runCue(dir, 'sess-scene', '部署 复盘 当时 这次 上线 太 赶 了', { cwd: '/home/alice/桌面/硅基生命记忆插件' })
   // 当前会话的 cwd 只作用于「同一 session」的命中：这里的 ep-s1 是旧 session，所以
   // 回退是「会话 首条用户消息摘要」。另验一条：同 session 的命中用工作目录。
   assert.ok(text.includes('场景 发布现场'), `tag scene still wins: ${text}`)
@@ -199,7 +199,7 @@ test('v2.53 capture: 无标签时同会话命中用工作目录 basename 作场�
     })
   } finally { store.close() }
   writeUiSettings(dir, { recallQuality: { allowUncertain: true } })
-  const text = await runCue(dir, 'sess-cwd', '部署 复盘 当时 这次 上线 太 赶 了', { cwd: '/home/fsptd/桌面/硅基生命记忆插件' })
+  const text = await runCue(dir, 'sess-cwd', '部署 复盘 当时 这次 上线 太 赶 了', { cwd: '/home/alice/桌面/硅基生命记忆插件' })
   assert.ok(text.includes('工作目录 硅基生命记忆插件'), `cwd basename scene should be in header: ${text}`)
   const trace = readTrace(dir, 'sess-cwd', 1)
   const injected = (trace?.injected ?? []).find((item) => item.id === 'ep-c1')
