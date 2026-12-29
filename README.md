@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.37.0**（2026-12-28 起累加：人设进 DSH 系统提示词——注册 `life:persona` 系统提示词段（order 10150，读最新契约摘要 + 口吻指令 + 5 条安全条，参考原版人设卡 system_prompt 改写、不照搬）；pre-step 有系统段时不再重复 `<life-identity>`，cue 命中保留最小带图消息；`<life-identity-image>` 进噪音过滤；life-core 1396/1396；bundle 173/173）
+> 版本 **2.38.0**（2026-12-28 起累加：从 iMMIQ/fatfish 抽三件事——置顶块 `life:pinned`（order 10160：owner 钉住条目 + owner 人物卡 → 稳定系统提示词段）；候选自动升级要 ≥2 个不同 episode 佐证（单 episode 只 `corroboration_pending`，手动确认不受限）；召回 MMR 多样性 + 别的对话窗口最近注入 ×0.7 软衰减（`recallQuality.mmr/recentDecay`，3210 ui.1101/1102）；life-core 1406/1406；bundle 176/176）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,10 +38,10 @@
 ## 测试
 
 ```bash
-# 1396 条；life-core 零第三方依赖，不需要 npm install
+# 1406 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 173 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 
