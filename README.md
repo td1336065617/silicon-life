@@ -38,10 +38,10 @@
 ## 测试
 
 ```bash
-# 1373 条；life-core 零第三方依赖，不需要 npm install
+# 1375 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 163 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 166 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 

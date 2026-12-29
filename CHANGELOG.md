@@ -2,7 +2,7 @@
 
 ## [2.26.0] - 2026-12-29
 
-> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1373/1373；bundle 163/163）
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1375/1375；bundle 166/166）
 
 ### 修复（3210 形象图）
 - **根因**：CSP `img-src 'self' data:` 不含 `blob:`，`URL.createObjectURL` 的 blob 图被拦 → 浏览器里 `naturalWidth=0`（破图）；服务端本身 200。修：CSP 加 `blob:`；`.identity-avatar[hidden]{display:none}`（原先被 `display:block` 盖掉）；`loadIdentityAvatar` 去掉无意义的 `content-type: image/*` 头。
@@ -12,7 +12,7 @@
 - **上传换图**：3210 身份卡 file input（PNG / JPEG / WebP，≤2MB）→ `POST /api/identity/avatar`（data URL + magic 校验 → 写 `identity-avatar.<ext>` → 契约 avatar 文件名走新版本 + audit `identity_avatar_updated`）→ 页面刷新显示。
 - **上传后自动识别**：`life-core/identity-vision.mjs` 调千问 token-plan 的 `deepseek-v4.1-flash-1214`（provider 声明 input: [text, image]，实测能看图；它先花 reasoning tokens，max_tokens 需 2000）生成外观文字 → 填进「外观」textarea（可手动改再保存）；不可用/失败降级提示手填，上传本身不失败。
 - **按需视觉注入**：`life-core/identity-image.mjs`（cue 判定：只认「你长什么样 / 长相 / 外貌 / 形象图 / 头像 / 照片…」，排除「这样子」）+ `capture.js` 在 cue 命中时经 `ctx.get('attachments').saveImages()` 换成 DSH ImageBlock，附在同一条 `<life-identity>` extra 消息里；**普通轮不带图**；读不到图 / 无 attachments store → 静默降级纯文字。
-- 测试：life-core **1373/1373**（+10：identity-vision 4 / identity-image 3 / identity-ui v2.26 3）、bundle **163/163**（+2：capture-identity-image）；反向验证 4 处（去 CSP blob: → 1 红；去上传路由 → 2 红；去 cue → 1 红；去视觉返回 → 1 红；恢复全绿）。
+- 测试：life-core **1375/1375**（+10：identity-vision 4 / identity-image 3 / identity-ui v2.26 3）、bundle **166/166**（+2：capture-identity-image）；反向验证 4 处（去 CSP blob: → 1 红；去上传路由 → 2 红；去 cue → 1 红；去视觉返回 → 1 红；恢复全绿）。
 - 设计《硅基生命-设计-v2.26.md》。
 
 ## [2.25.0] - 2026-12-29
