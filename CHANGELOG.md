@@ -2,7 +2,7 @@
 
 ## [2.32.0] - 2026-12-29
 
-> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1380/1380；bundle 168/168）
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1382/1382；bundle 168/168）
 
 ### 改动（turnTail 回合条按 mnemon 风重做）
 - 用户：「插入记忆的 查看按钮 有点违和 可以参考一下 之前的记忆插件的UI设计」。对齐 dsh-mnemon 的 `MnemonTurnTail`：整条是一个按钮 `<button aria-expanded>` = 14px mark 图标 + label「本回合记忆」+ 指标 span（带入了 N 条旧记忆 / 写入 N / 挡下 N，0 省略）+ 12px chevron（展开 rotate 180°）；删掉单独的「查看」按钮。
