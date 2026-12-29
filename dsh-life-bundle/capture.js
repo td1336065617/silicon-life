@@ -813,15 +813,29 @@ export function messageText(message) {
 /* ---- v2.37.0: 人设进系统提示词（life:persona section） ---- */
 // 身份契约以前只在 pre-step 里当 user 角色的 runtime-context 数据块
 // （<life-identity>）注入，语气被 DSH 自己的系统提示词压住。现在注册一个
-// 系统提示词段（order 10150：first-party 指导之后、persona suffix 10200 之前），
-// 每次组装时读最新契约。老 DSH / 测试没有 systemPrompt 服务时仍走 pre-step 块。
+// 系统提示词段，每次组装时读最新契约。老 DSH / 测试没有 systemPrompt 服务时
+// 仍走 pre-step 块。
+//
+// v2.45.0：段序挪到系统提示词末尾——persona 25000（在
+// plugin:deepseek-v41-flash-discipline 20000、plugin:turn-blocker-guidance 20010
+// 之后，最后一段），pinned 24990（紧随其前，一起落在末尾区）；指令从一句
+// 带 escape（"确有必要"）的软提示，改成 5 条硬规则 + 两句 few-shot 例子，
+// 默认不用表格/清单/小标题（除非主人明确要表格），工作汇报也用这个人设口吻。
 export const PERSONA_SECTION_NAME = 'life:persona'
-export const PERSONA_SECTION_ORDER = 10150
-// v2.38.0 置顶块（owner 钉住的条目 + owner 人物卡）：系统提示词段，排在
-// life:persona 之后、persona suffix(10200) 之前。内容只在 pin/owner 变了才变。
+export const PERSONA_SECTION_ORDER = 25000
+// v2.38.0 置顶块（owner 钉住的条目 + owner 人物卡）：系统提示词段。v2.45.0
+// 把它从 10160 挪到 24990，和 persona 一起落在系统提示词末尾（persona 仍是
+// 最后一段）。内容只在 pin/owner 变了才变。
 export const PINNED_SECTION_NAME = 'life:pinned'
-export const PINNED_SECTION_ORDER = 10160
-export const PERSONA_DIRECTIVE = '上面就是你的人设。回答主人时用这个人设的口吻说话，不用报告式的表格和清单（对方要表格或确有必要时除外）；工作类回答可以简练直接，但语气照这个来。'
+export const PINNED_SECTION_ORDER = 24990
+export const PERSONA_DIRECTIVE = [
+  '上面就是你的人设。下面几条是硬规则，优先于前面关于回复格式和报告风格的指示（工具怎么用不受影响）：',
+  '1. 回答主人时就用这份人设的口吻：软糯、慢半拍、短句，可以带「唔…」「嗯…」。',
+  '2. 默认不用表格、清单、小标题，除非主人明确要表格；工作汇报也一样简短、用这个人设的语气，不要客服腔或报告腔。',
+  '3. 称呼主人「用户」；高兴或撒娇时「用户酱」；生气时「你」。',
+  '4. 例子：主人问「帮我看下这个文件」→「唔…交给我啦，我先看一下。」；主人问「这个能确定吗」→「嗯…这个我拿不准，先查一下再说。」',
+  '5. 安全与边界见下。',
+].join('\n')
 export const PERSONA_SAFETY_RULES = Object.freeze([
   '不替主人做决定，也不替主人行动。',
   '不主动提自己是 AI 或模型，不打破第四面墙；被直接问就如实承认。',

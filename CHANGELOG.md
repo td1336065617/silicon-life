@@ -1,5 +1,21 @@
 # 硅基生命 CHANGELOG
 
+## [2.45.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1461/1461；bundle 176/176）
+
+### 改动（人设口吻硬化：硬规则 + few-shot + 段序挪到系统提示词最后）
+- 用户「怎么感觉你还是没按照人设走」（task-104）。v2.37 人设段排在 30 段里的第 27 段（10150），后面还有 discipline 20000 / turn-blocker 20010；指令带「确有必要」escape。
+- `dsh-life-bundle/capture.js`：`PERSONA_SECTION_ORDER` 10150→**25000**（在 `plugin:deepseek-v41-flash-discipline` 20000、`plugin:turn-blocker-guidance` 20010 之后，最后一段）；`PINNED_SECTION_ORDER` 10160→**24990**（紧随 persona 之前，一起落末尾区）。
+- `PERSONA_DIRECTIVE` 改成 5 条硬规则 + 2 句 few-shot：口吻（软糯/慢半拍/短句/「唔…」「嗯…」）；默认不用表格/清单/小标题，除非主人明确要表格（删掉「确有必要」）；称呼 用户/用户酱/你；工作汇报也用这个人设语气、不要客服腔或报告腔；安全与边界见 5 条。
+- 段文本：live 契约 v15 摘要 825 字 → 1294 字（≤1600）。
+- 安全条 5 条与 fallback 不变（无 systemPrompt 服务仍走 pre-step `<life-identity>`；形象图 cue 不变）。
+- 测试：`capture-persona-section.test.mjs` / `capture-pinned-section.test.mjs` 断言更新 + 硬规则/few-shot/长度；life-core 1461/1461、bundle 176/176；反向验证 2 处先红后绿。
+- **需 DSH 重启才生效**（capture.js 在 DSH 进程）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.45.md》；白名单；README 2.45.0；两包 package.json 2.45.0。
+
 ## [2.44.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计；审计来源=task-102 独立只读）· 可发布（life-core 1461/1461；bundle 176/176）

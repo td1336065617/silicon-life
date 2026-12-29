@@ -80,7 +80,7 @@ function setup(t, { pinned = false, owner = false } = {}) {
   return dir
 }
 
-test('v2.38: life:pinned 段注册（order 10160，在 persona 之后）；内容 = 钉住条目 + owner 人物卡', async (t) => {
+test('v2.38: life:pinned 段注册（v2.45 order 24990，紧跟 persona 25000 之前）；内容 = 钉住条目 + owner 人物卡', async (t) => {
   const dir = setup(t, { pinned: true, owner: true })
   const sections = []
   const host = fakeHostCtx({ withSystemPrompt: true, sections })
@@ -91,7 +91,8 @@ test('v2.38: life:pinned 段注册（order 10160，在 persona 之后）；内�
   const pinned = sections.find((s) => s.name === PINNED_SECTION_NAME)
   assert.ok(persona && pinned, 'both sections registered')
   assert.equal(pinned.order, PINNED_SECTION_ORDER)
-  assert.ok(pinned.order > persona.order)
+  assert.ok(pinned.order < persona.order, 'v2.45: pinned sits just before the persona section at the end')
+  assert.ok(pinned.order > 20010, 'v2.45: after discipline 20000 / turn-blocker 20010')
 
   const text = pinned.text()
   assert.ok(text.startsWith('<life-pinned>') && text.endsWith('</life-pinned>'))
