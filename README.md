@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.44.0**（2026-12-29 新模块审计修复：实体信号读 hybrid 行 content；now=null 不再当 0；导出/导入/恢复补 relationship_events + affect_markers.target；people 过 subjectTombstoned；D5 因子改为 1+0.45×强度 放大保留期；P2×7）
+> 版本 **2.45.0**（2026-12-29 人设口吻硬化：persona 段 10150→25000、pinned 10160→24990 挪到系统提示词末尾；指令改 5 条硬规则 + few-shot，默认不用表格/清单除非主人要，称呼 用户/用户酱/你；安全条保留）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
