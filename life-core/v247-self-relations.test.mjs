@@ -73,7 +73,7 @@ test('v2.47.0 我的关系：空库降级为空列表，不抛', (t) => {
   assert.deepEqual(view.preferences, [])
   assert.deepEqual(view.relationshipSummaries, [])
   assert.deepEqual(view.recentEvents, [])
-  assert.deepEqual(view.counts, { people: 0, preferences: 0, relationshipSummaries: 0, events: 0 })
+  assert.deepEqual(view.counts, { people: 0, preferences: 0, relationshipSummaries: 0, events: 0, things: 0 })
 })
 
 test('v2.47.0 世界图排除自己：我/她/契约名 不进实体，也不抽指向自己的关系', (t) => {

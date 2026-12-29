@@ -23,6 +23,7 @@ export const SELF_RELATIONS_LIMITS = Object.freeze({
   maxRecentEvents: 20,
   maxSummaries: 20,
   maxRecentPerPerson: 3,
+  maxThings: 40,
 })
 
 function cleanText(value, max = 240) {
@@ -160,17 +161,40 @@ export function buildSelfRelations(store, { subjectId = 'default', now = Date.no
     }
   } catch { /* partial schema */ }
 
+  // 6) v2.48.0：物品卡（type='thing' 的已确认实体）——偏好里命中名字/别名的显示为物品卡链接；
+  //    对不上不硬连（thing 只有名字/别名，不写新表）。
+  let things = []
+  try {
+    if (db) {
+      const rows = db.prepare(
+        "SELECT id, canonical_name FROM entities WHERE subject_id = ? AND type = 'thing' AND status = 'confirmed' ORDER BY canonical_name, id LIMIT ?",
+      ).all(subjectId, lim.maxThings)
+      const aliasStmt = db.prepare('SELECT alias FROM entity_aliases WHERE subject_id = ? AND entity_id = ? ORDER BY alias')
+      things = (Array.isArray(rows) ? rows : []).map((r) => ({
+        id: String(r.id ?? ''),
+        name: cleanText(r.canonical_name, 120),
+        aliases: aliasStmt.all(subjectId, r.id).map((a) => cleanText(a.alias, 120)).filter(Boolean),
+      }))
+    }
+  } catch { things = [] }
+  for (const pref of preferences) {
+    const hit = things.find((t) => [t.name, ...(t.aliases || [])].some((n) => n && pref.content.includes(n)))
+    if (hit) pref.thing = { id: hit.id, name: hit.name }
+  }
+
   return {
     self,
     people,
     preferences,
     relationshipSummaries,
     recentEvents,
+    things,
     counts: {
       people: people.length,
       preferences: preferences.length,
       relationshipSummaries: relationshipSummaries.length,
       events: recentEvents.length,
+      things: things.length,
     },
     generatedAt: now,
   }

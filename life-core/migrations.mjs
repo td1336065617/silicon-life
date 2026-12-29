@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 13
+export const CURRENT_SCHEMA_VERSION = 14
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -647,7 +647,7 @@ CREATE INDEX IF NOT EXISTS idx_document_proposals_doc_status ON document_proposa
 
 CREATE TABLE IF NOT EXISTS entities (
   id TEXT PRIMARY KEY, subject_id TEXT NOT NULL,
-  type TEXT NOT NULL CHECK(type IN ('person','project','topic','org')),
+  type TEXT NOT NULL CHECK(type IN ('person','thing','place','event','project','topic','org')),
   canonical_name TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'proposed' CHECK(status IN ('proposed','confirmed','merged','archived')),
   merged_into TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
@@ -921,6 +921,33 @@ export function ensureV12Ddl(db) {
 export function ensureV13Ddl(db) {
   const have = columnsOf(db, 'people')
   if (!have.has('last_seen_at')) db.exec('ALTER TABLE people ADD COLUMN last_seen_at INTEGER')
+}
+
+/* -------------------------------------------------------------------------- */
+/* v14 (v2.48.0): entities.type 扩到 7 类（thing/place/event 新增）            */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.48.0：entities.type 的 CHECK 约束扩到 7 类。SQLite 不能改 CHECK，只能
+ * 重建表（新建→拷贝→删旧→改名→重建索引）。关系表按 id 引用、没有外键约束。
+ */
+export function ensureV14Ddl(db) {
+  const sql = tableSql(db, 'entities')
+  if (!sql || sql.includes("'thing'")) return
+  db.exec(`
+    CREATE TABLE entities_v14 (
+      id TEXT PRIMARY KEY, subject_id TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('person','thing','place','event','project','topic','org')),
+      canonical_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'proposed' CHECK(status IN ('proposed','confirmed','merged','archived')),
+      merged_into TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+    );
+    INSERT INTO entities_v14 (id, subject_id, type, canonical_name, status, merged_into, created_at, updated_at)
+      SELECT id, subject_id, type, canonical_name, status, merged_into, created_at, updated_at FROM entities;
+    DROP TABLE entities;
+    ALTER TABLE entities_v14 RENAME TO entities;
+    CREATE INDEX IF NOT EXISTS idx_entities_subject_status ON entities(subject_id, status);
+  `)
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1326,6 +1353,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v13-people-last-seen',
     apply(db) {
       ensureV13Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 14,
+    name: 'v14-entity-types',
+    apply(db) {
+      ensureV14Ddl(db)
     },
   }),
 ])

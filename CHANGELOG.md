@@ -1,5 +1,24 @@
 # 硅基生命 CHANGELOG
 
+## [2.48.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1475/1475；bundle 179/179）
+
+### 改动（实体类型细分 + 卡片化 / 人物卡连人物档案，task-107）
+- 用户「被关联的对象其实是不是还可以分成人物卡和物品卡之类的」→「可以」。
+- `ENTITY_TYPES` 扩到 7 类：`person / thing / place / event / project / topic / org`；**schema v14**（`v14-entity-types`：entities.type CHECK 扩 7 类，SQLite 只能重建表；`ensureV14Ddl` 幂等）；CURRENT 14、KNOWN/STARTABLE 加 14；迁移/版本断言测试同步。
+- graph-extraction prompt：类型枚举 + 例子（白米饭/海鲜/台灯/蓝鲸抱枕→thing；城市/地方→place；生日/考试/旅行→event；拿不准→topic）；关系 kind 仍自由字符串（举例 喜欢/怕/拥有/常去/在做）；v2.47 自指过滤保留；validate 未知类型仍回落 topic。
+- 3210 关联图谱 tab：按类型分组卡片（人物卡/物品卡/地点卡/事件卡/项目卡/组织卡/话题卡，空类型不显示；`data-entity-group`，`<details>` 点开看关系+证据，显示关系数/证据数）；`GRAPH_TYPE_ORDER`、`renderGraphEntityCard`、`graphTypeCardLabel`。
+- **人物卡连 people**：`graphPersonForEntity` 名字/别名对上 people.displayName/alias → 显示档案关系/档位 + 「查看人物档案」按钮 → `focusPersonCard` 跳人设设定 tab 并高亮人物卡（`data-person-id`）；对不上就普通人物卡。
+- 「我的关系」偏好连物品卡：`self-relations.mjs` 返回 `things`（confirmed thing 实体 + 别名）；偏好 content 命中 → `pref.thing`；UI 按钮「物品卡：name」→ `focusEntityCard` 跳转展开。
+- i18n zh/en `ui.1147..1164`；`CLIENT_I18N_KEYS` 对齐（1147..1163）。
+- 测试：新增 `v248-entity-cards.test.mjs`（6）；life-core 1475/1475；bundle 179/179；反向验证 3 处先红后绿（去 thing 枚举 3 红 / 分组去 event 1 红 / 人物卡不连 people 1 红）。
+- **需 DSH 重启才生效**（graph-extraction 在 DSH 进程）；3210 与 API 在 life-ui，restart 即可。schema 升到 v14，life-ui 启动 guard 会验证。
+- 契约仍 v15；owner people 行不动。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.48.md》；白名单加 v2.48；README 2.48.0；两包 package.json 2.48.0。
+
 ## [2.47.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1467/1467；bundle 176/176）

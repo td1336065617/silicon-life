@@ -54,8 +54,8 @@ function addMemoryEvidence(store, personId) {
 
 test('v2.46.0 schema v13: people.last_seen_at 列', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 13)
-  assert.equal(getSchemaVersion(store.db), 13)
+  assert.equal(CURRENT_SCHEMA_VERSION, 14)
+  assert.equal(getSchemaVersion(store.db), 14)
   const cols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
   assert.ok(cols.includes('last_seen_at'), 'people 必须有 last_seen_at')
 })

@@ -39,7 +39,8 @@ export const GRAPH_LIMITS = Object.freeze({
   runsTtlDays: 90,
 })
 
-export const ENTITY_TYPES = Object.freeze(['person', 'project', 'topic', 'org'])
+// v2.48.0：实体类型细分——人物 / 物品 / 地点 / 事件 / 项目 / 话题 / 组织（卡片化展示）。
+export const ENTITY_TYPES = Object.freeze(['person', 'thing', 'place', 'event', 'project', 'topic', 'org'])
 export const ENTITY_STATUSES = Object.freeze(['proposed', 'confirmed', 'merged', 'archived'])
 export const RELATION_STATUSES = Object.freeze(['proposed', 'confirmed', 'rejected', 'invalidated'])
 export const CANDIDATE_KINDS = Object.freeze(['entity', 'relation', 'merge'])
