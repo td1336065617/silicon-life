@@ -89,6 +89,7 @@ import { listEntries, entryChange, promoteCandidateToEntry, pinMemoryEntry } fro
 import { classifyCandidate, normalizeCandidateAutoReviewLevel } from './candidate-auto-review.mjs'
 import { normalizeRecallCooldownHours } from './recall-governance.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
+import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary, isSafeAvatarName } from './identity-summary.mjs'
@@ -2662,6 +2663,8 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <label class="check"><input type="checkbox" id="recallAllowUncertain" onchange="saveRecallQuality()"> ${tr('ui.1067')}</label>
       <label class="check"><input type="checkbox" id="recallMmr" onchange="saveRecallQuality()"> ${tr('ui.1101')}</label>
       <label class="check"><input type="checkbox" id="recallRecentDecay" onchange="saveRecallQuality()"> ${tr('ui.1102')}</label>
+      <label class="check"><input type="checkbox" id="emotionMemoryBoost" onchange="saveEmotionMemoryBoost()"> ${tr('ui.1128')}</label>
+      <p class="hint">${tr('ui.1129')}</p>
       <div class="field-row">
         <label class="field-label" for="recallShortCueFloor">${tr('ui.1068')}</label>
         <input type="number" id="recallShortCueFloor" min="0.5" max="0.99" step="0.01" value="0.62" class="w-xs" onchange="saveRecallQuality()">
@@ -4607,6 +4610,8 @@ async function refreshSettings() {
       if (rqMmr) rqMmr.checked = !data.recallQuality || data.recallQuality.mmr !== false;
       const rqRd = document.getElementById('recallRecentDecay');
       if (rqRd) rqRd.checked = !data.recallQuality || data.recallQuality.recentDecay !== false;
+      const embEl = document.getElementById('emotionMemoryBoost');
+      if (embEl) embEl.checked = data.emotionMemoryBoost === true;
       const hEl = document.getElementById('habitsEnabled');
       if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
@@ -4703,6 +4708,11 @@ async function saveRecallQuality() {
     mmr: mm ? mm.checked : true,
     recentDecay: rd ? rd.checked : true,
   });
+  refreshSettings();
+}
+async function saveEmotionMemoryBoost() {
+  const el = document.getElementById('emotionMemoryBoost');
+  await call('/api/settings/emotion-memory-boost', 'POST', { enabled: el ? el.checked : false });
   refreshSettings();
 }
 async function saveEmbedEnabled(enabled) {
@@ -7815,6 +7825,22 @@ async function loadDocProposals() {
         } catch { /* audit is best effort */ }
         const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         return json(res, 200, { ok: true, recallQuality: view.recallQuality })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/emotion-memory-boost') {
+        // v2.43.0: D5 情绪→记忆权重开关。只影响 episode-decay 的保留期；默认关。
+        const payload = await body(req)
+        const ctx = writeContext(req, payload, 'ui.settings.emotion_memory_boost')
+        void ctx
+        if (typeof payload.enabled !== 'boolean') throw badRequest('enabled must be a boolean')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const before = resolveEmotionMemoryBoost(readUiSettings(sleepStateRoot), process.env)
+        writeUiSettings(sleepStateRoot, { emotionMemoryBoost: payload.enabled })
+        const after = resolveEmotionMemoryBoost(readUiSettings(sleepStateRoot), process.env)
+        try {
+          store.recordAudit(DEFAULT_SUBJECT, 'emotion_memory_boost_settings', { from: before, to: after })
+        } catch { /* audit is best effort */ }
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
+        return json(res, 200, { ok: true, emotionMemoryBoost: view.emotionMemoryBoost })
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/workspace') {
         // v2.1 §4.4 (FR-62 kill switch): workspace.enabled only. Non-boolean

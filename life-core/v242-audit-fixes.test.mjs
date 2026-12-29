@@ -47,7 +47,7 @@ function dueEntry(id, extra = {}) {
 test('v2.42.0 P1-1: export→import 带 people（owner 卡/weight/static/dynamic）与 mood_states', (t) => {
   const a = freshStore(t)
   upsertPerson(a.db, {
-    subjectId: 'default', displayName: '用户', externalId: '1336065617', alias: '用户', relation: '主人',
+    subjectId: 'default', displayName: '用户', externalId: '1000000001', alias: '用户', relation: '主人',
     isOwner: true, staticNote: '喜欢猫', dynamicNote: '在忙搬家', weight: 66, now: NOW - DAY,
   })
   recordMoodState(a.db, { subjectId: 'default', layer: 'core', kind: 'warmth', intensity: 0.6, now: NOW - 60_000 })
@@ -63,7 +63,7 @@ test('v2.42.0 P1-1: export→import 带 people（owner 卡/weight/static/dynamic
   assert.equal(result.moodStates, 1)
   const p = getOwner(b.db, { subjectId: 'default' })
   assert.equal(p.displayName, '用户')
-  assert.equal(p.externalId, '1336065617')
+  assert.equal(p.externalId, '1000000001')
   assert.equal(p.alias, '用户')
   assert.equal(p.relation, '主人')
   assert.equal(p.isOwner, true)

@@ -11,6 +11,8 @@
  *
  * 只在 episode-decay（保留期）生效，不改内容、不改事实、不改身份。
  */
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 export const EMOTION_MEMORY = Object.freeze({
   base: 0.55,
@@ -65,4 +67,24 @@ export function emotionMemoryFactor(intensity) {
   if (!Number.isFinite(n)) return 1
   const c = Math.max(0, Math.min(1, n))
   return Math.round((EMOTION_MEMORY.base + EMOTION_MEMORY.span * c) * 1000) / 1000
+}
+
+export const EMOTION_MEMORY_SETTINGS_ENV = 'LIFE_UI_SETTINGS'
+
+/**
+ * v2.43.0：CLI 读 ui-settings.json（默认 `<db 同目录>/ui-settings.json`，或
+ * env LIFE_UI_SETTINGS）。读不到 / 坏 JSON → null（不抛；调用方按「关」处理）。
+ * 只读这一个布尔开关，不把整份 settings 交给调用方。
+ */
+export function readEmotionMemorySettings(dbPath, { env = process.env } = {}) {
+  const override = env?.[EMOTION_MEMORY_SETTINGS_ENV]
+  const file = override && String(override).trim() !== ''
+    ? String(override)
+    : (dbPath ? join(dirname(String(dbPath)), 'ui-settings.json') : null)
+  if (!file || !existsSync(file)) return null
+  try {
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null
+    return typeof parsed.emotionMemoryBoost === 'boolean' ? { emotionMemoryBoost: parsed.emotionMemoryBoost } : null
+  } catch { return null }
 }

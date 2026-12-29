@@ -16,6 +16,7 @@ import { DEFAULT_SLEEP_POLICY, readSleepNoticeSeen, readSleepState, sanitizeSlee
 import { estimateTokens, sanitizeContent } from './trust-gate.mjs'
 import { normalizeRecallCooldownHours, RECALL_COOLDOWN } from './recall-governance.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
+import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
 import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches, processEnabled } from './process-runner.mjs'
 import { PROCESSES, registryEntry } from './process-registry.mjs'
@@ -108,6 +109,8 @@ function normalizeSettings(raw) {
   // v2.23.0: recall-quality gates (cue noise / uncertain tier / short-cue floor / near-dup).
   const recallQuality = isPlain(input.recallQuality) ? input.recallQuality : {}
   out.recallQuality = normalizeRecallQualitySettings(recallQuality)
+  // v2.43.0: D5 emotion → memory boost (default off; only affects episode-decay).
+  if (typeof input.emotionMemoryBoost === 'boolean') out.emotionMemoryBoost = input.emotionMemoryBoost
   if (Number.isFinite(Number(input.updatedAt))) out.updatedAt = Number(input.updatedAt)
   return out
 }
@@ -135,6 +138,8 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     candidateAutoReview: { ...current.candidateAutoReview, ...(isPlain(patch.candidateAutoReview) ? patch.candidateAutoReview : {}) },
     recallCooldown: { ...current.recallCooldown, ...(isPlain(patch.recallCooldown) ? patch.recallCooldown : {}) },
     recallQuality: { ...current.recallQuality, ...(isPlain(patch.recallQuality) ? patch.recallQuality : {}) },
+    // v2.43.0: D5 情绪→记忆权重开关（布尔；只在 episode-decay 生效）.
+    ...(patch.emotionMemoryBoost !== undefined ? { emotionMemoryBoost: patch.emotionMemoryBoost } : {}),
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined
@@ -966,5 +971,7 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
     recallCooldown: { hours: settings.recallCooldown?.hours ?? RECALL_COOLDOWN.defaultHours },
     // v2.23.0: recall-quality gates (effective view; env override wins).
     recallQuality: resolveRecallQualitySettings(settings.recallQuality ?? null, env),
+    // v2.43.0: D5 emotion → memory boost (effective view; env override wins).
+    emotionMemoryBoost: resolveEmotionMemoryBoost(settings, env),
   }
 }

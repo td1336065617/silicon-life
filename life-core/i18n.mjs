@@ -1218,6 +1218,8 @@ export const MESSAGES = Object.freeze({
     "ui.1125": "真骂",
     "ui.1126": "人物",
     "ui.1127": "心情状态",
+    "ui.1128": "情绪增强记忆（情绪强的经历保留更久）",
+    "ui.1129": "只影响 episode 的保留期（手动跑 episode-decay 时生效）；默认关。",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2401,6 +2403,8 @@ export const MESSAGES = Object.freeze({
     "ui.1125": "A real insult",
     "ui.1126": "People",
     "ui.1127": "Mood states",
+    "ui.1128": "Emotion-boosted memory (strong feelings keep episodes longer)",
+    "ui.1129": "Only affects episode retention (takes effect when episode-decay is run manually). Off by default.",
   }),
 })
 

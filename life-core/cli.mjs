@@ -17,7 +17,7 @@ import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
 import { planEpisodeDecay, applyEpisodeDecay } from './episode-decay.mjs'
-import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
+import { resolveEmotionMemoryBoost, readEmotionMemorySettings } from './emotion-memory.mjs'
 import {
   planCandidateAutoReview, runCandidateAutoReview, undoCandidateAutoPromotion,
   normalizeCandidateAutoReviewLevel,
@@ -97,7 +97,7 @@ const usage = `usage:
   node cli.mjs agent-noise <life.db> --dry-run | --apply [--subject <id>]
   node cli.mjs diary-backfill <life.db> --dry-run | --drain [--max n] [--prune-refs] [--model-url URL] [--model-key KEY] [--model-name NAME]
   node cli.mjs candidate-auto-review <life.db> --level off|A|AB [--apply] [--undo <candidateId>] [--subject id] [--now ms]
-  node cli.mjs episode-decay <life.db> --dry-run | --apply [--days n] [--subject <id>] [--now ms]
+  node cli.mjs episode-decay <life.db> --dry-run | --apply [--days n] [--subject <id>] [--now ms] [--emotion-boost | --no-emotion-boost]
       v2.17.0: today-first plan + backlog drain; --drain needs a diary model (or LIFE_DIARY_MODEL_URL/KEY/NAME).
       clean subagent-session capture noise: sessions whose first episode starts with
       "Agent lead sent a message" or is a tool message get their episodes soft-deleted
@@ -251,6 +251,8 @@ const OPTION_SPECS = {
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
     '--backup-dir': { key: 'backupDir', kind: 'single' },
+    '--emotion-boost': { key: 'emotionBoost', kind: 'flag' },
+    '--no-emotion-boost': { key: 'noEmotionBoost', kind: 'flag' },
   },
   restore: {
     '--disaster-recovery': { key: 'disasterRecovery', kind: 'flag' },
@@ -1357,8 +1359,15 @@ async function handleEpisodeDecay(args) {
   const subjectId = options.subjectId ?? 'default'
   const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
   const days = Number.isFinite(Number(options.days)) && Number(options.days) > 0 ? Number(options.days) : undefined
-  // v2.41.0 D5：情绪 → 记忆权重（默认关；--emotion-boost 或 env LIFE_EMOTION_MEMORY_BOOST 开）。
-  const emotionBoost = options.emotionBoost === true || resolveEmotionMemoryBoost(null, process.env)
+  // v2.41.0 D5：情绪 → 记忆权重（默认关）。
+  // v2.43.0：--emotion-boost / --no-emotion-boost 显式覆盖；否则读 ui-settings.json 的
+  // emotionMemoryBoost（默认 `<db 同目录>/ui-settings.json` 或 LIFE_UI_SETTINGS），
+  // env LIFE_EMOTION_MEMORY_BOOST 仍优先（resolveEmotionMemoryBoost 内部）。
+  const emotionBoost = options.emotionBoost === true
+    ? true
+    : options.noEmotionBoost === true
+      ? false
+      : resolveEmotionMemoryBoost(readEmotionMemorySettings(dbPath), process.env)
   if (options.dryRun === true) {
     const db = new DatabaseSync(dbPath, { readOnly: true })
     try {

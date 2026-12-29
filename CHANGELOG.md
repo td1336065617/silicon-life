@@ -1,5 +1,20 @@
 # 硅基生命 CHANGELOG
 
+## [2.43.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1453/1453；bundle 176/176）
+
+### 改动（打开 D5：情绪→记忆权重，emotionMemoryBoost 开关接线）
+- 用户「打开吧」；依据《硅基生命-设计-v2.43.md》/ task-101。v2.41 的 D5 开关只认 `--emotion-boost`/env，settings 路径没接、3210 没有开关 → 这次接上。
+- **CLI episode-decay**（`cli.mjs`）：`--emotion-boost` / `--no-emotion-boost` 显式覆盖（选项表 + usage 补）；否则 `resolveEmotionMemoryBoost(readEmotionMemorySettings(dbPath), process.env)` —— 读 `<db 同目录>/ui-settings.json`（或 `LIFE_UI_SETTINGS`），env `LIFE_EMOTION_MEMORY_BOOST` 仍优先。
+- **`emotion-memory.mjs`**：新 `readEmotionMemorySettings()`（只读 `emotionMemoryBoost` 布尔；读不到/坏 JSON → null）。
+- **3210**：召回质量卡加复选框「情绪增强记忆（情绪强的经历保留更久）」+ 说明「只影响 episode 的保留期（手动跑 episode-decay 时生效）；默认关。」（i18n `ui.1128`/`ui.1129` zh+en）；`POST /api/settings/emotion-memory-boost`（非布尔 400；写 ui-settings；audit `emotion_memory_boost_settings`）；`GET /api/settings` 返回 `emotionMemoryBoost`（effective）；`writeUiSettings` 透传该布尔；`refreshSettings` 回填。
+- **live**：经 API 把 `emotionMemoryBoost=true` 写入 `~/.dsh/life/ui-settings.json`，`GET /api/settings` 核实 true（life-ui restart 后）。
+- **限制（如实）**：`episode-decay` 无定时器 → D5 只在手动运行 episode-decay 时生效（文档/说明都写了；不新做定时器）。
+- 测试：life-core **1453/1453**（+3 `v243-emotion-memory-settings.test.mjs`）、bundle **176/176**；反向验证 2 处先红后绿（CLI 不读 settings → 1 红；去掉 UI 复选框 → 1 红）。
+- 不动 schema（仍 v12）/ live 契约 v15 / people owner 行；不需 DSH 重启（cli + life-ui 生效）。
+
+
 ## [2.42.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1450/1450；bundle 176/176）
