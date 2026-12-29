@@ -2445,15 +2445,24 @@ export class LifeStore {
     // v2.42.0 审计 P1-1: people（人物卡：owner/称呼/关系/分量/两段备注）与 mood_states（心情分层）。
     for (const row of data?.people ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
-      if (subjectTombstoned || tombstones.has(row.id) || (typeof row.external_id === 'string' && tombstones.has(row.external_id))) {
+      // v2.63.0：额外外部 ID（QQ 号 + openid 并存）也接受墓碑过滤；坏值当 '[]'。
+      const extraIds = (() => {
+        if (typeof row.external_ids_json !== 'string') return []
+        try {
+          const parsed = JSON.parse(row.external_ids_json)
+          return Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string' && item.trim()) : []
+        } catch { return [] }
+      })()
+      if (subjectTombstoned || tombstones.has(row.id) || (typeof row.external_id === 'string' && tombstones.has(row.external_id))
+        || extraIds.some((id) => tombstones.has(id))) {
         skippedV11.people += 1
         continue
       }
       const result = this.db.prepare(`INSERT OR IGNORE INTO people
-        (id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at,
+        (id, subject_id, external_id, external_ids_json, display_name, alias, relation, weight, note, is_owner, created_at, updated_at,
          static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at, last_seen_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-        row.id, subjectId, row.external_id ?? null, row.display_name ?? '', row.alias ?? null, row.relation ?? null,
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        row.id, subjectId, row.external_id ?? null, JSON.stringify(extraIds), row.display_name ?? '', row.alias ?? null, row.relation ?? null,
         row.weight === null || row.weight === undefined ? null : Number(row.weight), row.note ?? null,
         Number(row.is_owner) || 0, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now(),
         row.static_note ?? null, row.dynamic_note ?? null, row.weight_source ?? null,

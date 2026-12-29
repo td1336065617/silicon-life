@@ -23,6 +23,7 @@ import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 export const PEOPLE_LIMITS = Object.freeze({
   displayNameChars: 40,
   externalIdChars: 64,
+  maxExternalIds: 8,
   aliasChars: 40,
   relationChars: 40,
   noteChars: 200,
@@ -38,6 +39,7 @@ export const PEOPLE_CODES = Object.freeze({
   PERSON_NAME_TOO_LONG: 'PERSON_NAME_TOO_LONG',
   PERSON_EXTERNAL_REQUIRED: 'PERSON_EXTERNAL_REQUIRED',
   PERSON_EXTERNAL_TOO_LONG: 'PERSON_EXTERNAL_TOO_LONG',
+  PERSON_EXTERNAL_LIMIT: 'PERSON_EXTERNAL_LIMIT',
   PERSON_ALIAS_TOO_LONG: 'PERSON_ALIAS_TOO_LONG',
   PERSON_RELATION_TOO_LONG: 'PERSON_RELATION_TOO_LONG',
   PERSON_NOTE_TOO_LONG: 'PERSON_NOTE_TOO_LONG',
@@ -53,12 +55,63 @@ export function cleanPersonText(value) {
   return String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim()
 }
 
+/** v2.63.0 外部 ID 比较键：去空白后大小写不敏感（QQ 号纯数字、openid 十六进制串）。 */
+function externalIdKey(value) {
+  return cleanPersonText(value).toLowerCase()
+}
+
+/** v2.63.0：people 表有没有 external_ids_json 列（老 schema / 测试里 targetVersion<17 时没有）。 */
+function hasExternalIdsColumn(db) {
+  try {
+    const cols = db.prepare('PRAGMA table_info(people)').all()
+    return Array.isArray(cols) && cols.some((col) => col && col.name === 'external_ids_json')
+  } catch { return false }
+}
+
+/** v2.63.0 读 people 行的额外外部 ID（external_ids_json：JSON 字符串数组；坏值当空）。 */
+export function readPersonExternalIds(row) {
+  const raw = row && typeof row === 'object' ? row.external_ids_json : row
+  if (typeof raw !== 'string' || raw.length === 0) return []
+  try {
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parsed.map((item) => cleanPersonText(item)).filter((item) => item.length > 0)
+  } catch { return [] }
+}
+
+/**
+ * v2.63.0 解析表单/调用方给的额外外部 ID：数组或逗号/分号/换行分隔的字符串。
+ * 清洗、去空、按大小写不敏感去重；每个 ≤64 字，最多 maxExternalIds 个。
+ * @returns {{ok:true, ids:string[]}|{ok:false, code:string}}
+ */
+export function normalizeExternalIdsInput(input) {
+  let rawList = []
+  if (Array.isArray(input)) rawList = input
+  else if (typeof input === 'string') rawList = input.split(/[,，;；\n\r]+/)
+  else if (input === null || input === undefined) rawList = []
+  const ids = []
+  const seen = new Set()
+  for (const raw of rawList) {
+    const id = cleanPersonText(raw)
+    if (!id) continue
+    if (id.length > PEOPLE_LIMITS.externalIdChars) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_TOO_LONG }
+    const key = externalIdKey(id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    ids.push(id)
+  }
+  if (ids.length > PEOPLE_LIMITS.maxExternalIds) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_LIMIT }
+  return { ok: true, ids }
+}
+
 function view(row) {
   if (!row) return null
   return {
     id: row.id,
     subjectId: row.subject_id,
     externalId: row.external_id ?? null,
+    // v2.63.0（schema v17）：主 external_id 之外的额外外部 ID（QQ 号 + openid 并存）。
+    externalIds: readPersonExternalIds(row),
     displayName: row.display_name ?? '',
     alias: row.alias ?? null,
     relation: row.relation ?? null,
@@ -96,8 +149,17 @@ export function getPerson(db, { id, subjectId = 'default' } = {}) {
 export function findPersonByExternal(db, { subjectId = 'default', externalId } = {}) {
   const ext = cleanPersonText(externalId)
   if (!ext) return null
-  const row = db.prepare('SELECT * FROM people WHERE subject_id = ? AND external_id = ?').get(subjectId, ext)
-  return view(row)
+  // v2.63.0：先按主 ID 精确查（有索引），没命中再按「额外 ID + 大小写规整」扫。
+  const direct = db.prepare('SELECT * FROM people WHERE subject_id = ? AND external_id = ?').get(subjectId, ext)
+  if (direct) return view(direct)
+  const key = externalIdKey(ext)
+  let rows = []
+  try { rows = db.prepare('SELECT * FROM people WHERE subject_id = ?').all(subjectId) } catch { return null }
+  for (const row of rows) {
+    const ids = [row.external_id].concat(readPersonExternalIds(row)).filter(Boolean)
+    if (ids.some((id) => externalIdKey(id) === key)) return view(row)
+  }
+  return null
 }
 
 export function getOwner(db, { subjectId = 'default' } = {}) {
@@ -233,7 +295,7 @@ function tooLong(text, max, code) {
  * @returns {{ok:true, person:object, created:boolean}|{ok:false, code:string}}
  */
 export function upsertPerson(db, {
-  id = null, subjectId = 'default', externalId, displayName, alias, relation, weight, note,
+  id = null, subjectId = 'default', externalId, externalIds, displayName, alias, relation, weight, note,
   staticNote, dynamicNote, isOwner, now = Date.now(),
 } = {}) {
   const sid = String(subjectId || 'default')
@@ -253,10 +315,39 @@ export function upsertPerson(db, {
   else {
     ext = cleanPersonText(externalId) || null
     if (ext && ext.length > PEOPLE_LIMITS.externalIdChars) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_TOO_LONG }
-    if (ext) {
-      const clash = db.prepare('SELECT id FROM people WHERE subject_id = ? AND external_id = ? AND id <> ?')
-        .get(sid, ext, current ? current.id : '')
-      if (clash) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_CONFLICT }
+  }
+
+  // v2.63.0：额外外部 ID（external_ids_json）。undefined 保持原值；字符串按逗号/换行拆分。
+  let extras = current ? (current.externalIds ?? []) : []
+  if (externalIds !== undefined) {
+    const normalized = normalizeExternalIdsInput(externalIds)
+    if (!normalized.ok) return { ok: false, code: normalized.code }
+    extras = normalized.ids
+  }
+  // 额外 ID 与主 ID 相同 → 从额外里去掉（主 ID 优先）；额外里按大小写不敏感去重。
+  const extKey = ext ? externalIdKey(ext) : null
+  const seenKeys = new Set()
+  extras = extras.filter((id) => {
+    const key = externalIdKey(id)
+    if (!key || (extKey && key === extKey) || seenKeys.has(key)) return false
+    seenKeys.add(key)
+    return true
+  })
+
+  // 冲突：同一 subject 内，主 ID 与额外 ID 都不能和别人的任何 ID 撞（大小写不敏感）。
+  if (ext || extras.length > 0) {
+    const mine = new Set([ext, ...extras].filter(Boolean).map(externalIdKey))
+    let others = []
+    try { others = db.prepare('SELECT id, external_id, external_ids_json FROM people WHERE subject_id = ? AND id <> ?')
+      .all(sid, current ? current.id : '') } catch {
+      try { others = db.prepare('SELECT id, external_id FROM people WHERE subject_id = ? AND id <> ?')
+        .all(sid, current ? current.id : '') } catch { others = [] }
+    }
+    for (const row of others) {
+      const theirs = [row.external_id].concat(readPersonExternalIds(row)).filter(Boolean)
+      if (theirs.some((id) => mine.has(externalIdKey(id)))) {
+        return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_CONFLICT }
+      }
     }
   }
 
@@ -317,20 +408,37 @@ export function upsertPerson(db, {
       .run(now, sid, current ? current.id : '')
   }
 
+  const hasExtCol = hasExternalIdsColumn(db)
   if (current) {
-    db.prepare(`UPDATE people SET external_id = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
-      static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ?,
-      last_seen_at = ? WHERE subject_id = ? AND id = ?`)
-      .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
-        weightSourceOut, weightUpdatedOut, now, now, sid, current.id)
+    if (hasExtCol) {
+      db.prepare(`UPDATE people SET external_id = ?, external_ids_json = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
+        static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ?,
+        last_seen_at = ? WHERE subject_id = ? AND id = ?`)
+        .run(ext, JSON.stringify(extras), nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+          weightSourceOut, weightUpdatedOut, now, now, sid, current.id)
+    } else {
+      db.prepare(`UPDATE people SET external_id = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
+        static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ?,
+        last_seen_at = ? WHERE subject_id = ? AND id = ?`)
+        .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+          weightSourceOut, weightUpdatedOut, now, now, sid, current.id)
+    }
     return { ok: true, created: false, person: getPerson(db, { id: current.id, subjectId: sid }) }
   }
   const newId = `person:${randomUUID()}`
-  db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
-    static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
-      weightSourceOut, weightUpdatedOut, now, now)
+  if (hasExtCol) {
+    db.prepare(`INSERT INTO people (id, subject_id, external_id, external_ids_json, display_name, alias, relation, weight, note,
+      static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(newId, sid, ext, JSON.stringify(extras), nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+        weightSourceOut, weightUpdatedOut, now, now)
+  } else {
+    db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
+      static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+        weightSourceOut, weightUpdatedOut, now, now)
+  }
   return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
 }
 

@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 16
+export const CURRENT_SCHEMA_VERSION = 17
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -1009,6 +1009,22 @@ export function ensureV16Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v17 (v2.63.0): people.external_ids_json（额外外部 ID：QQ 号 + openid 并存）  */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.63.0：people.external_ids_json —— 主 external_id 之外的额外外部 ID
+ * （JSON 字符串数组，默认 '[]'）。例如 QQ 号 1336… 作主 ID，QQ 机器人
+ * openid 作额外 ID，两边都能认出同一个人。
+ */
+export function ensureV17Ddl(db) {
+  const have = columnsOf(db, 'people')
+  if (!have.has('external_ids_json')) {
+    db.exec("ALTER TABLE people ADD COLUMN external_ids_json TEXT NOT NULL DEFAULT '[]'")
+  }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1235,6 +1251,18 @@ export function postMigrationCheck(db, { strictCounts = true, requiredVersion = 
       if (!ok) errors.push(`missing index: ${index}`)
     }
   }
+  if (Number(requiredVersion) >= 17) {
+    // v2.63.0 (v17): people.external_ids_json（额外外部 ID）列的结构检查。
+    if (!tableExists(db, 'people')) {
+      errors.push('missing table: people')
+      checks.tables.push({ table: 'people', ok: false, version: 17 })
+    } else {
+      const have = columnsOf(db, 'people')
+      const missing = have.has('external_ids_json') ? [] : ['external_ids_json']
+      checks.columns.push({ table: 'people', ok: missing.length === 0, missing, version: 17 })
+      if (missing.length > 0) errors.push(`table people is missing columns: ${missing.join(', ')}`)
+    }
+  }
   if (checks.tables.every((item) => item.ok) && checks.fts.every((item) => item.ok)) {
     try {
       const counts = episodeTokenCounts(db)
@@ -1448,6 +1476,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v16-session-memory-modes',
     apply(db) {
       ensureV16Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 17,
+    name: 'v17-people-external-ids',
+    apply(db) {
+      ensureV17Ddl(db)
     },
   }),
 ])
