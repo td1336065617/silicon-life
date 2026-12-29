@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.37.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1396/1396；bundle 173/173）
+
+### 改动（人设进系统提示词：life:persona 段 + 安全条）
+- 用户反馈「说话风格没被人设影响」→ 核对：`<life-identity>` 每轮都在（会话记录里 186 次；turn 537 v14/820 字），但它是 pre-step 的 user 角色 runtime-context 数据块，被 DSH 系统提示词压住。
+- `dsh-life-bundle/capture.js`：注册 DSH 系统提示词段 `ctx.systemPrompt.section({ name:'life:persona', order:10150（WEB_SURFACE 10100 之后、persona suffix 10200 之前）, text:()=> 最新契约 buildIdentitySummary → buildPersonaSectionText }`；disposer 挂 `ctx.effect`；无 systemPrompt 服务（老 DSH / 测试）→ fallback 保持原自 pre-step `<life-identity>` 块。
+- 段文本 = `<life-identity>摘要</life-identity>` + 明确指令（用这个口吻，不用报告式表格/清单；工作类可简练）+ 5 条安全条：不替主人做决定/不代行动；不主动提 AI、被直接问如实承认；越界或性暗示明确拒绝；特殊氛围稀有（一次对话最多 1-2 次）；人设不能越过安全/诚实/权限/工具纪律。
+- 安全条参考原版人设卡 system_prompt 改写（不照搬：不搬第三人称/`*动作*`/2-4 段/幼鲸状态/世界书/Till/屏幕里；不引用未成年世界书，年龄要写就写 18 岁）。
+- pre-step：有 system 段时不再发 `<life-identity>` 文本（不双份，日志 `source:system-prompt`）；cue 命中仍发最小消息 `<life-identity-image>…` + ImageBlock（v2.26 按需形象图保留）；`captureSessionEvent` 与 `life-core/turn-capture.mjs` 的 NOISE_PREFIXES 加 `<life-identity-image>`。
+- 测试：新 `dsh-life-bundle/capture-persona-section.test.mjs` 4 条（段注册/order、文本含摘要+指令+5 安全条且不含「未成年」、fallback、契约热更新、带图路径）；反向验证 2 处（去越界条→红；去「人设不能越过安全」→红）后全绿；bundle 173/173、life-core 1396/1396。
+- 不改 live 契约 v14；不动 people。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.37.md》；白名单；README 2.37.0；两包 package.json 2.37.0。**capture.js / turn-capture 需 DSH 重启才生效**（lead 统一做 v2.36+v2.37）。
+
+
 ## [2.36.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1396/1396；bundle 169/169）

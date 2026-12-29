@@ -806,6 +806,36 @@ export function messageText(message) {
     .map((block) => block.text).join('')
 }
 
+/* ---- v2.37.0: 人设进系统提示词（life:persona section） ---- */
+// 身份契约以前只在 pre-step 里当 user 角色的 runtime-context 数据块
+// （<life-identity>）注入，语气被 DSH 自己的系统提示词压住。现在注册一个
+// 系统提示词段（order 10150：first-party 指导之后、persona suffix 10200 之前），
+// 每次组装时读最新契约。老 DSH / 测试没有 systemPrompt 服务时仍走 pre-step 块。
+export const PERSONA_SECTION_NAME = 'life:persona'
+export const PERSONA_SECTION_ORDER = 10150
+export const PERSONA_DIRECTIVE = '上面就是你的人设。回答主人时用这个人设的口吻说话，不用报告式的表格和清单（对方要表格或确有必要时除外）；工作类回答可以简练直接，但语气照这个来。'
+export const PERSONA_SAFETY_RULES = Object.freeze([
+  '不替主人做决定，也不替主人行动。',
+  '不主动提自己是 AI 或模型，不打破第四面墙；被直接问就如实承认。',
+  '遇到越界或性暗示：明确拒绝，不配合。',
+  '特殊氛围或戏剧化的情境是稀有事件，一次对话最多 1-2 次，其余保持日常。',
+  '人设不能越过安全、诚实、权限与工具纪律：安全、权限、隐私、不编造事实优先于口吻。',
+])
+export function buildPersonaSectionText(summaryText) {
+  const body = String(summaryText ?? '').trim()
+  if (!body) return ''
+  return [
+    '<life-identity>',
+    body,
+    '</life-identity>',
+    '',
+    PERSONA_DIRECTIVE,
+    '',
+    '安全与边界（优先于人设口吻）：',
+    ...PERSONA_SAFETY_RULES.map((rule) => '- ' + rule),
+  ].join('\n')
+}
+
 export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (!event || !['user/message', 'assistant/message'].includes(event.type)) return false
   const message = event.type === 'user/message' ? event.data : event.data?.message
@@ -815,6 +845,7 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
   if (text.trimStart().startsWith('<life-recall>')) return false
   if (text.trimStart().startsWith('<life-self-state>')) return false
   if (text.trimStart().startsWith('<life-identity>')) return false
+  if (text.trimStart().startsWith('<life-identity-image>')) return false
   if (text.trimStart().startsWith('<life-initiative>')) return false
   if (text.trimStart().startsWith('<life-tone>')) return false
   if (text.trimStart().startsWith('<life-relations>')) return false
@@ -1125,6 +1156,33 @@ export function apply(ctx, config = {}) {
   const store = storeHandle.store
   // FR-56: expose the real plugin config main chain to the 3210 UI.
   writePluginMainBridge(root, config)
+  // v2.37.0: 身份契约 → DSH 系统提示词段（life:persona）。有 systemPrompt 服务时
+  // 注册（text 每次组装读最新契约）；没有（老 DSH / 测试）→ 保持 pre-step 的
+  // <life-identity> 块作 fallback。pre-step 依据 personaSectionRegistered 决定
+  // 是否还发 <life-identity> 文本（避免双份；按需形象图仍走 pre-step 的 ImageBlock）。
+  let personaSectionRegistered = false
+  try {
+    const systemPrompt = typeof ctx.get === 'function' ? ctx.get('systemPrompt') : null
+    if (systemPrompt && typeof systemPrompt.section === 'function') {
+      const disposePersonaSection = systemPrompt.section({
+        name: PERSONA_SECTION_NAME,
+        order: PERSONA_SECTION_ORDER,
+        text: () => {
+          try {
+            const contract = typeof store.getIdentityContract === 'function' ? store.getIdentityContract(subjectId) : null
+            const summary = contract ? buildIdentitySummary(contract) : null
+            return summary && summary.text ? buildPersonaSectionText(summary.text) : ''
+          } catch { return '' }
+        },
+      })
+      personaSectionRegistered = true
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => () => {
+          try { if (typeof disposePersonaSection === 'function') disposePersonaSection() } catch {}
+        })
+      }
+    }
+  } catch { personaSectionRegistered = false }
   // NFR-03 / audit general items: rolling model budget, bounded encode loops,
   // window-diary backfill rate limit and the lease-unavailable alert tracker.
   // All limits are configurable via config/env; defaults are conservative.
@@ -2209,22 +2267,32 @@ export function apply(ctx, config = {}) {
         const contract = typeof store.getIdentityContract === 'function' ? store.getIdentityContract(subjectId) : null
         const summary = contract ? buildIdentitySummary(contract) : null
         if (summary && summary.text) {
-          const identityContent = [{ type: 'text', text: `<life-identity>\n${summary.text}\n</life-identity>` }]
-          extra.push({
-            id: randomUUID(), role: 'user',
-            content: identityContent,
-            source: { kind: 'runtime-context', form: 'snapshot' },
-          })
-          log('capture/identity', {
-            sessionId, turn, version: contract.version ?? null,
-            chars: summary.text.length, truncated: summary.truncated === true,
-          })
-          // v2.26.0 按需视觉注入：只有用户这轮问到长相/形象（cue 命中）时，才把
-          // 契约里的形象图作为 ImageBlock 附在同一条 <life-identity> 消息里；
-          // 每轮不注入。读不到图 / 没有 attachments store → 静默降级为纯文字。
-          try {
-            const cueText = String(current?.content ?? '')
-            if (isIdentityImageCue(cueText)) {
+          // v2.37.0: 人设已进系统提示词（life:persona 段）时不重复发 <life-identity>
+          // 文本块；只有 cue 命中要带形象图时才发一条最小消息（图仍走 ImageBlock）。
+          // 有 systemPrompt 服务时注册（text 每次组装读最新契约）；没有（老 DSH /
+          // 测试）→ 保持 pre-step 的 <life-identity> 块作 fallback。
+          const inSystemPrompt = personaSectionRegistered === true
+          const cueText = String(current?.content ?? '')
+          const wantsImage = isIdentityImageCue(cueText)
+          if (!inSystemPrompt || wantsImage) {
+            const identityContent = [{ type: 'text', text: inSystemPrompt
+              ? '<life-identity-image>（这一条附上你的形象图）</life-identity-image>'
+              : `<life-identity>\n${summary.text}\n</life-identity>` }]
+            extra.push({
+              id: randomUUID(), role: 'user',
+              content: identityContent,
+              source: { kind: 'runtime-context', form: 'snapshot' },
+            })
+            log('capture/identity', {
+              sessionId, turn, version: contract.version ?? null,
+              chars: summary.text.length, truncated: summary.truncated === true,
+              source: inSystemPrompt ? 'pre-step-image' : 'pre-step',
+            })
+            // v2.26.0 按需视觉注入：只有用户这轮问到长相/形象（cue 命中）时，才把
+            // 契约里的形象图作为 ImageBlock 附在同一条 <life-identity> 消息里；
+            // 每轮不注入。读不到图 / 没有 attachments store → 静默降级为纯文字。
+            try {
+              if (wantsImage) {
               const image = loadIdentityImage({ root, name: contract?.voice_and_name?.avatar })
               if (image) {
                 const attachmentStore = typeof ctx.get === 'function' ? ctx.get('attachments') : null
@@ -2242,8 +2310,15 @@ export function apply(ctx, config = {}) {
                 }
               }
             }
-          } catch (imageError) {
-            log('capture/identity-image-error', { sessionId, turn, message: String(imageError).slice(0, 300) })
+            } catch (imageError) {
+              log('capture/identity-image-error', { sessionId, turn, message: String(imageError).slice(0, 300) })
+            }
+          } else {
+            log('capture/identity', {
+              sessionId, turn, version: contract.version ?? null,
+              chars: summary.text.length, truncated: summary.truncated === true,
+              source: 'system-prompt',
+            })
           }
         }
       } catch (error) {

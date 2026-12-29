@@ -92,6 +92,7 @@ export const NOISE_PREFIXES = Object.freeze([
   '[TEST]',
   'Agent lead sent a message',
   '<life-identity>',
+  '<life-identity-image>',
   '<life-initiative>',
   '<life-tone>',
   '<life-relations>',
