@@ -47,7 +47,7 @@ import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-snapshot.mjs'
 import { personBand, bandToneLine } from '../life-core/people-rules.mjs'
-import { ensurePersonForSpeaker } from '../life-core/people.mjs'
+import { ensurePersonForSpeaker, resolvePersonBySpeaker } from '../life-core/people.mjs'
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
@@ -939,6 +939,74 @@ export function speakerNameFromMessageMeta(meta) {
     }
   }
   return ''
+}
+
+/* ---- v2.61.0: QQ 机器人发送者（turn-meta / 群聊标签） ---- */
+// qqbot 的 user/message source 只有 {kind:'user'}（没有 sender）。它把发送者写进
+// systemPrompt context `qqbot:turn-meta`：`发送者：<昵称>（QQ <openid>）`；
+// 群聊还在正文前加 `[<昵称> (<openid>)] `（私聊正文没有标签）。
+// 只解析身份（id/name），不碰正文内容。
+const TURN_META_SENDER_RE = /发送者[:：]\s*([^\n（(]*?)\s*[（(]QQ\s+([^\s）)]+)[）)]/u
+const TURN_META_SENDER_ID_ONLY_RE = /发送者[:：]\s*QQ\s+([^\s）)]+)/u
+const GROUP_SENDER_TAG_RE = /^\s*(?:\[Quoted message begins\][\s\S]*?\[Current message\]\s*)?\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
+
+/** Parse qqbot turn-meta text → { id, name } | null（`发送者：昵称（QQ openid）`）。 */
+export function parseTurnMetaSender(text) {
+  const value = String(text ?? '')
+  if (!value) return null
+  const tagged = value.match(TURN_META_SENDER_RE)
+  if (tagged) {
+    const id = String(tagged[2] ?? '').trim()
+    if (id) return { id, name: String(tagged[1] ?? '').trim() }
+  }
+  const idOnly = value.match(TURN_META_SENDER_ID_ONLY_RE)
+  const id = String(idOnly?.[1] ?? '').trim()
+  if (id) return { id, name: '' }
+  return null
+}
+
+/** Parse the group-chat message prefix `[昵称 (openid)] 正文` → { id, name } | null. */
+export function parseGroupSenderTag(text) {
+  const tagged = String(text ?? '').match(GROUP_SENDER_TAG_RE)
+  if (!tagged) return null
+  const id = String(tagged[2] ?? '').trim()
+  if (!id) return null
+  return { id, name: String(tagged[1] ?? '').trim() }
+}
+
+/**
+ * v2.61.0: resolve this turn's QQ speaker from (in order) message meta/source,
+ * the group-chat message tag, then the `qqbot:turn-meta` systemPrompt context.
+ * Returns { id, name, source } | null; never throws.
+ */
+export async function resolveTurnSpeaker(payload, hostCtx) {
+  const messages = Array.isArray(payload?.messages) ? payload.messages : []
+  for (const message of messages) {
+    const id = speakerIdFromMessageMeta(message)
+    if (id) return { id, name: speakerNameFromMessageMeta(message), source: 'message-source' }
+  }
+  for (const message of messages) {
+    const tagged = parseGroupSenderTag(messageText(message))
+    if (tagged) return { ...tagged, source: 'message-tag' }
+  }
+  let service = null
+  try { service = payload?.agent?.ctx?.get?.('systemPrompt') ?? null } catch { service = null }
+  if (!service || typeof service.assemble !== 'function') {
+    try { service = hostCtx?.get?.('systemPrompt') ?? null } catch { service = null }
+  }
+  if (service && typeof service.assemble === 'function') {
+    try {
+      const assembly = await service.assemble({
+        agent: payload?.agent, session: payload?.agent?.session, scope: payload?.agent,
+        ...(payload?.signal ? { signal: payload.signal } : {}),
+      })
+      const contexts = Array.isArray(assembly?.contexts) ? assembly.contexts : []
+      const meta = contexts.find((context) => context?.name === 'qqbot:turn-meta')
+      const parsed = parseTurnMetaSender(meta?.text)
+      if (parsed) return { ...parsed, source: 'turn-meta' }
+    } catch { /* fall through: no qq speaker */ }
+  }
+  return null
 }
 
 /**
@@ -2670,6 +2738,26 @@ export function apply(ctx, config = {}) {
         }
         extra.push({ id: randomUUID(), role: 'user', content: [{ type: 'text', text: reminder }], source: { kind: 'runtime-context', form: 'snapshot' } })
       }
+      // v2.61.0：QQ 机器人发送者解析（turn-meta / 群聊标签 / 消息 source）。
+      // pre-step 每轮解析一次后塞进 sessionSpeakers，turn/end 走既有的
+      // ensurePersonForSpeaker：命中已有（含 owner）刷新 last_seen_at，
+      // 没见过的自动建档。trace 只记结果与来源，不记 id/昵称/正文。
+      let speakerPersonInfo = null
+      try {
+        const speaker = await resolveTurnSpeaker(payload, ctx)
+        if (speaker && speaker.id) {
+          const known = resolvePersonBySpeaker(store.db, { subjectId, speakerId: speaker.id })
+          const outcome = known ? (known.isOwner ? 'owner' : 'person') : 'new'
+          sessionSpeakers.set(sessionId, { id: speaker.id, name: speaker.name || '', source: speaker.source })
+          speakerPersonInfo = { outcome, source: speaker.source }
+          log('capture/speaker-detected', {
+            sessionId, turn, source: speaker.source, outcome,
+            externalId: String(speaker.id).slice(0, 80), displayName: String(speaker.name || '').slice(0, 60),
+          })
+        }
+      } catch (error) {
+        log('capture/speaker-detect-error', { sessionId, turn, message: String(error?.message ?? error).slice(0, 200) })
+      }
       // FR-22: core.recall is a Promise when an embedder is configured (FTS +
       // vector under one deadline) and the legacy sync array otherwise; await
       // handles both. The vector path degrades instead of throwing.
@@ -3429,6 +3517,8 @@ export function apply(ctx, config = {}) {
                 enabled: recallSceneEnabled,
                 used: injectedSelected.filter((item) => recallSceneByHit.has(String(item.id))).length,
               },
+              // v2.61.0: QQ 机器人发送者识别（只记结果与来源；不记 id/昵称/正文）。
+              speakerPerson: speakerPersonInfo,
               // v2.57.0: 注入治理（工作模式 + 策略上限 + 每会话字数预算 + 注入槽位）。
               governance: {
                 mode: recallMode,

@@ -863,6 +863,18 @@ export function normalizeTraceRecallScene(input) {
 }
 
 /**
+ * v2.61.0: QQ 机器人发送者识别（只记结果与来源；不记 id/昵称/正文）。
+ * outcome: owner（命中主用户）| person（命中已建档人物）| new（未见过→自动建档）。
+ */
+export function normalizeTraceSpeakerPerson(input) {
+  if (input === null || input === undefined) return null
+  if (typeof input !== 'object' || Array.isArray(input)) return null
+  const outcome = ['owner', 'person', 'new'].includes(input.outcome) ? input.outcome : 'none'
+  const source = ['turn-meta', 'message-tag', 'message-source'].includes(input.source) ? input.source : 'none'
+  return { outcome, source }
+}
+
+/**
  * v2.57.0: 注入治理块 —— 工作模式/策略（mode + reason + signals + cap）与
  * 每会话字数预算（sessionChars）以及注入槽位（injectionForm）。只记标签与
  * 数字，绝不记正文。
@@ -995,6 +1007,8 @@ export function createRecallTrace(input = {}, options = {}) {
     granularity: normalizeTraceGranularity(input.granularity ?? input.granularityInfo),
     // v2.53.0: 回忆场景/时间抬头开关 + 用到几条（不记正文）。
     recallScene: normalizeTraceRecallScene(input.recallScene),
+    // v2.61.0: QQ 机器人发送者识别结果与来源（不记 id/昵称/正文）。
+    speakerPerson: normalizeTraceSpeakerPerson(input.speakerPerson),
     // v2.57.0: 注入治理（工作模式 + 会话预算 + 注入槽位；不记正文）。
     governance: normalizeTraceGovernance(input.governance),
     notes: dedupeStrings(input.notes, 50).map((note) => clip(note, MAX_NOTE)),
