@@ -16,7 +16,7 @@ import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
 import { assertDeleteAuthorization, DeleteInventoryError } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
 import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
-import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker } from './people.mjs'
+import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker, ensurePersonForSpeaker, prunePeople } from './people.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
 
@@ -398,6 +398,8 @@ export class LifeStore {
   setPersonOwner(id, subjectId = 'default') { return setPersonOwner(this.db, { id, subjectId }) }
   deletePerson(id, subjectId = 'default') { return deletePerson(this.db, { id, subjectId }) }
   resolvePersonBySpeaker(subjectId, speakerId) { return resolvePersonBySpeaker(this.db, { subjectId, speakerId }) }
+  ensurePersonForSpeaker(input = {}) { return ensurePersonForSpeaker(this.db, input) }
+  prunePeople(input = {}) { return prunePeople(this.db, input) }
 
   getLifecycle(subjectId) {
     return this.db.prepare('SELECT * FROM lifecycle_states WHERE subject_id = ?').get(subjectId) ?? null
@@ -2424,13 +2426,14 @@ export class LifeStore {
       }
       const result = this.db.prepare(`INSERT OR IGNORE INTO people
         (id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at,
-         static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+         static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at, last_seen_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         row.id, subjectId, row.external_id ?? null, row.display_name ?? '', row.alias ?? null, row.relation ?? null,
         row.weight === null || row.weight === undefined ? null : Number(row.weight), row.note ?? null,
         Number(row.is_owner) || 0, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now(),
         row.static_note ?? null, row.dynamic_note ?? null, row.weight_source ?? null,
-        row.weight_parts_json ?? null, row.weight_updated_at ?? null)
+        row.weight_parts_json ?? null, row.weight_updated_at ?? null,
+        row.last_seen_at === null || row.last_seen_at === undefined ? null : Number(row.last_seen_at))
       if (result.changes === 1) people += 1
       else if (Number(row.is_owner) === 1 && !this.db.prepare('SELECT 1 AS found FROM people WHERE id = ?').get(row.id)) {
         // v2.44.0 审计 P2-6: 撞 idx_people_owner（目标已有别的 owner）被 INSERT OR IGNORE

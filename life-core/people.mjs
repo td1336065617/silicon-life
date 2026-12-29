@@ -36,6 +36,7 @@ export const PEOPLE_CODES = Object.freeze({
   PERSON_NOT_FOUND: 'PERSON_NOT_FOUND',
   PERSON_NAME_REQUIRED: 'PERSON_NAME_REQUIRED',
   PERSON_NAME_TOO_LONG: 'PERSON_NAME_TOO_LONG',
+  PERSON_EXTERNAL_REQUIRED: 'PERSON_EXTERNAL_REQUIRED',
   PERSON_EXTERNAL_TOO_LONG: 'PERSON_EXTERNAL_TOO_LONG',
   PERSON_ALIAS_TOO_LONG: 'PERSON_ALIAS_TOO_LONG',
   PERSON_RELATION_TOO_LONG: 'PERSON_RELATION_TOO_LONG',
@@ -70,10 +71,12 @@ function view(row) {
     note: row.note ?? null,
     staticNote: row.static_note ?? null,
     dynamicNote: row.dynamic_note ?? null,
-    isOwner: Number(row.is_owner) === 1,
-    createdAt: Number(row.created_at),
-    updatedAt: Number(row.updated_at),
-  }
+  isOwner: Number(row.is_owner) === 1,
+  createdAt: Number(row.created_at),
+  updatedAt: Number(row.updated_at),
+  // v2.46.0（schema v13）：最近一次见到这个人（初遇自动建档 touch；遗忘阈值锚点）。
+  lastSeenAt: row.last_seen_at === null || row.last_seen_at === undefined ? null : Number(row.last_seen_at),
+}
 }
 
 export function listPeople(db, { subjectId = 'default', limit = PEOPLE_LIMITS.maxPeople } = {}) {
@@ -108,6 +111,93 @@ export function getOwner(db, { subjectId = 'default' } = {}) {
  */
 export function resolvePersonBySpeaker(db, { subjectId = 'default', speakerId } = {}) {
   return findPersonByExternal(db, { subjectId, externalId: speakerId })
+}
+
+/** v2.46.0 遗忘机制阈值：低档（weight < 25，即路过/认识）+ 久未见到。 */
+export const PEOPLE_PRUNE = Object.freeze({
+  lowWeightMax: 25,
+  passingDays: 30,
+  knownDays: 90,
+})
+
+const DAY_MS = 24 * 3600 * 1000
+
+/**
+ * v2.46.0 初遇自动建档：按说话人 external_id（QQ 号）查 people。
+ *   - 没有 → 新建一张「只有名字」的卡（display_name 用拿到的名字，没名字用外部 ID；
+ *     其余字段 NULL = 未知），返回 created:true；
+ *   - 已有 → 更新 display_name（owner 不改名）与 last_seen_at；created:false。
+ * 不碰 owner 的其他字段、不碰 weight/备注。
+ */
+export function ensurePersonForSpeaker(db, {
+  subjectId = 'default', externalId, displayName = '', now = Date.now(),
+} = {}) {
+  const sid = String(subjectId || 'default')
+  const ext = cleanPersonText(externalId)
+  if (!ext) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_REQUIRED }
+  if (ext.length > PEOPLE_LIMITS.externalIdChars) return { ok: false, code: PEOPLE_CODES.PERSON_EXTERNAL_TOO_LONG }
+  const nameIn = cleanPersonText(displayName).slice(0, PEOPLE_LIMITS.displayNameChars)
+  const existing = findPersonByExternal(db, { subjectId: sid, externalId: ext })
+  if (existing) {
+    const nextName = existing.isOwner ? existing.displayName : (nameIn || existing.displayName)
+    try {
+      db.prepare('UPDATE people SET display_name = ?, last_seen_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?')
+        .run(nextName, now, now, sid, existing.id)
+    } catch { /* old schema without last_seen_at: keep going */ }
+    return { ok: true, created: false, person: getPerson(db, { id: existing.id, subjectId: sid }) }
+  }
+  const count = Number(db.prepare('SELECT COUNT(*) AS n FROM people WHERE subject_id = ?').get(sid)?.n ?? 0)
+  if (count >= PEOPLE_LIMITS.maxPeople) return { ok: false, code: PEOPLE_CODES.PERSON_LIMIT }
+  const newId = `person:${randomUUID()}`
+  db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
+    static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at)
+    VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'auto', NULL, ?, ?, ?)`)
+    .run(newId, sid, ext, nameIn || ext, now, now, now)
+  return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
+}
+
+/**
+ * v2.46.0 遗忘机制：删掉「不重要、没信息、久未见」的人物卡。
+ * 条件（全部满足才删）：
+ *   - 不是 owner；
+ *   - weight 不是 NULL 且 < lowWeightMax（路过/认识档；NULL = 交还自动、默认档 = 亲近，不算）；
+ *   - 没有任何具体信息：alias / relation / note / static_note / dynamic_note 全空；
+ *   - 没有 relationship_events；没有关联的 memory_entries（evidence_refs_json 里不含这个人）；
+ *   - 久未见：路过 30 天 / 认识 90 天（锚点 last_seen_at，回退 updated_at/created_at）。
+ * 硬删 + 返回被忘掉的人（调用方写 audit person_forgotten）。
+ */
+export function prunePeople(db, { subjectId = 'default', now = Date.now(), thresholds = {} } = {}) {
+  const out = { pruned: 0, forgotten: [] }
+  if (!db || typeof db.prepare !== 'function') return out
+  const lowMax = Number.isFinite(Number(thresholds.lowWeightMax)) ? Number(thresholds.lowWeightMax) : PEOPLE_PRUNE.lowWeightMax
+  const passingDays = Number.isFinite(Number(thresholds.passingDays)) ? Number(thresholds.passingDays) : PEOPLE_PRUNE.passingDays
+  const knownDays = Number.isFinite(Number(thresholds.knownDays)) ? Number(thresholds.knownDays) : PEOPLE_PRUNE.knownDays
+  let rows = []
+  try { rows = db.prepare('SELECT * FROM people WHERE subject_id = ? AND (is_owner IS NULL OR is_owner = 0)').all(subjectId) } catch { return out }
+  for (const row of Array.isArray(rows) ? rows : []) {
+    const w = row.weight === null || row.weight === undefined ? null : Number(row.weight)
+    if (w === null || !Number.isFinite(w) || w >= lowMax) continue
+    const band = bandForWeight(w)
+    const hasInfo = [row.alias, row.relation, row.note, row.static_note, row.dynamic_note]
+      .some((v) => typeof v === 'string' && v.trim().length > 0)
+    if (hasInfo) continue
+    let linked = 0
+    try { linked = Number(db.prepare('SELECT COUNT(*) AS n FROM relationship_events WHERE subject_id = ? AND person_id = ?').get(subjectId, row.id)?.n ?? 0) } catch { linked = 0 }
+    if (linked > 0) continue
+    // 用带引号的 JSON 字段值匹配，避免 id 前缀撞车（person:test-1 命中 person:test-10）。
+    try { linked = Number(db.prepare('SELECT COUNT(*) AS n FROM memory_entries WHERE subject_id = ? AND evidence_refs_json LIKE ?').get(subjectId, `%"${row.id}"%`)?.n ?? 0) } catch { linked = 0 }
+    if (linked > 0) continue
+    const last = Number(row.last_seen_at ?? row.updated_at ?? row.created_at ?? 0)
+    if (!Number.isFinite(last) || last <= 0) continue
+    const days = band.id === 'known' ? knownDays : passingDays
+    if (now - last < days * DAY_MS) continue
+    try {
+      db.prepare('DELETE FROM people WHERE subject_id = ? AND id = ?').run(subjectId, row.id)
+      out.pruned += 1
+      out.forgotten.push({ id: row.id, subjectId, displayName: row.display_name ?? '', band: band.id })
+    } catch { /* best effort */ }
+  }
+  return out
 }
 
 function tooLong(text, max, code) {

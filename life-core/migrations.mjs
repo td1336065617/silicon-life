@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 12
+export const CURRENT_SCHEMA_VERSION = 13
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -914,6 +914,16 @@ export function ensureV12Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v13 (v2.46.0): people.last_seen_at（最近一次见到的时间）                     */
+/* -------------------------------------------------------------------------- */
+
+/** v2.46.0: people 加 last_seen_at（初遇自动建档 touch / 遗忘阈值锚点，可空）。 */
+export function ensureV13Ddl(db) {
+  const have = columnsOf(db, 'people')
+  if (!have.has('last_seen_at')) db.exec('ALTER TABLE people ADD COLUMN last_seen_at INTEGER')
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1309,6 +1319,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v12-relationship-events',
     apply(db) {
       ensureV12Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 13,
+    name: 'v13-people-last-seen',
+    apply(db) {
+      ensureV13Ddl(db)
     },
   }),
 ])

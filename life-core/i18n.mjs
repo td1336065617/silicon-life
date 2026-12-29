@@ -1175,8 +1175,8 @@ export const MESSAGES = Object.freeze({
     "ui.1081": "点形象图可看原图（新标签打开）",
     "ui.1082": "性格与说话方式（它平时什么样、怎么说话）",
     "ui.1083": "写性格、口癖、称呼、喜欢和讨厌的东西，最多 600 字。长相写在上面的外观描述里，不用在这里写背景故事。",
-    "ui.1084": "人物（谁在跟它说话）",
-    "ui.1085": "这里记下每个人：它怎么称呼对方、你们的关系、分量（0–100）、备注，以及「我的账号」标记。QQ 插件接上后，会按 QQ 号（外部 ID）认人。",
+    "ui.1084": "人物档案（它认识的人）",
+    "ui.1085": "这里是设置，不是提示词正文：只有「设为我的账号」的人物和关系档位会进它的置顶记忆和语气提示；其余是留给它查的档案。第一次见到新的人时（QQ 插件带上说话人身份），它会自己建一张人物卡，只知道名字，其余是「未知」。",
     "ui.1086": "QQ 号 / 外部 ID",
     "ui.1087": "显示名",
     "ui.1088": "添加人物",
@@ -1220,6 +1220,7 @@ export const MESSAGES = Object.freeze({
     "ui.1127": "心情状态",
     "ui.1128": "情绪增强记忆（情绪强的经历保留更久）",
     "ui.1129": "只影响 episode 的保留期（手动跑 episode-decay 时生效）；默认关。",
+    "ui.1130": "未知",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2360,8 +2361,8 @@ export const MESSAGES = Object.freeze({
     "ui.1081": "Click the picture to view the original (opens in a new tab)",
     "ui.1082": "Personality and way of speaking",
     "ui.1083": "Personality, speech habits, how it addresses you, likes and dislikes: max 600 chars. Looks go in Appearance above; no backstory needed here.",
-    "ui.1084": "People (who talks to it)",
-    "ui.1085": "Each person here: what it calls them, your relation, weight (0–100), a note, and the \"my account\" mark. Once a QQ plugin is connected, people are matched by QQ id (external id).",
+    "ui.1084": "People (who it knows)",
+    "ui.1085": "These are settings, not prompt text: only the person marked \"my account\" and the relation band enter its pinned memory and tone hint; the rest is a profile it can look up. The first time it meets someone new (when a QQ plugin sends the speaker identity), it creates a card with just the name and leaves the rest unknown.",
     "ui.1086": "QQ id / external id",
     "ui.1087": "Display name",
     "ui.1088": "Add person",
@@ -2405,6 +2406,7 @@ export const MESSAGES = Object.freeze({
     "ui.1127": "Mood states",
     "ui.1128": "Emotion-boosted memory (strong feelings keep episodes longer)",
     "ui.1129": "Only affects episode retention (takes effect when episode-decay is run manually). Off by default.",
+"ui.1130": "Unknown",
   }),
 })
 

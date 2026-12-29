@@ -33,6 +33,7 @@ import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-snapshot.mjs'
 import { personBand, bandToneLine } from '../life-core/people-rules.mjs'
+import { ensurePersonForSpeaker } from '../life-core/people.mjs'
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
@@ -899,6 +900,34 @@ export function captureSessionEvent(store, subjectId, sessionId, event) {
 }
 
 /**
+ * v2.46.0 初遇自动建档：从消息对象（meta 或 source）里取说话人的外部 ID。
+ * QQ 插件将来把 sender 的 QQ 号写进消息 source 的 speakerId / senderId / userId / qq…
+ * 普通 DSH 消息（source.kind='user'，无这些键）→ null，不触发建档。
+ */
+export function speakerIdFromMessageMeta(meta) {
+  const roots = [meta?.source, meta?.meta, meta].filter((root) => root && typeof root === 'object')
+  for (const root of roots) {
+    for (const key of ['speakerId', 'senderId', 'userId', 'user_id', 'qq', 'qqId', 'authorId', 'fromId']) {
+      const value = root[key]
+      if (value !== undefined && value !== null && String(value).trim().length > 0) return String(value).trim()
+    }
+  }
+  return null
+}
+
+/** 同上：取说话人的显示名（缺失 → ''）。 */
+export function speakerNameFromMessageMeta(meta) {
+  const roots = [meta?.source, meta?.meta, meta].filter((root) => root && typeof root === 'object')
+  for (const root of roots) {
+    for (const key of ['speakerName', 'senderName', 'userName', 'nickname', 'displayName', 'name']) {
+      const value = root[key]
+      if (value !== undefined && value !== null && String(value).trim().length > 0) return String(value).trim()
+    }
+  }
+  return ''
+}
+
+/**
  * Coarse, human-readable due label for `<life-prospective>` (FR-17): no
  * internal item id and no exact ISO timestamp ever leaves in injected text.
  */
@@ -1353,6 +1382,7 @@ export function apply(ctx, config = {}) {
   const pending = new Map()
   const turnEvents = new Map()
   const recalledTurn = new Map()
+  const sessionSpeakers = new Map()
   // P4 close: no_record survives restarts via `<root>/no-record.json` (0600,
   // atomic). A corrupt/unreadable file fails closed: `noRecordFailClosed`
   // treats EVERY session as no_record (no recording, no injection, no
@@ -3276,6 +3306,26 @@ export function apply(ctx, config = {}) {
                 store.addSource(toSourceRow(unit))
                 store.appendEpisode(toEpisodeRow(unit))
               }
+              // v2.46.0 初遇自动建档：这条会话的 user 消息带了说话人身份（QQ 插件将来传）→
+              // 没见过的 external_id 建一张「只有名字」的人物卡（其余未知）；已见过的刷新 last_seen_at。
+              const speaker = sessionSpeakers.get(sessionId)
+              if (speaker) {
+                try {
+                  const ensured = ensurePersonForSpeaker(store.db, {
+                    subjectId, externalId: speaker.id, displayName: speaker.name, now: clock(),
+                  })
+                  if (ensured?.ok && ensured.created) {
+                    try {
+                      store.recordAudit(subjectId, 'person_auto_created', {
+                        personId: ensured.person.id, externalId: speaker.id, displayName: ensured.person.displayName,
+                      })
+                    } catch { /* audit best effort */ }
+                  }
+                  if (ensured?.ok) sessionSpeakers.delete(sessionId)
+                } catch (error) {
+                  log('capture/person-auto-create-error', { sessionId, message: String(error?.message ?? error).slice(0, 200) })
+                }
+              }
               try { core.triggerEventProspectives(subjectId, 'turn_end') } catch {}
               try { enqueueSentimentTurnItems(units, clock()) } catch (error) {
                 log('capture/process-enqueue-error', { sessionId, message: String(error?.message ?? error).slice(0, 300) })
@@ -3371,6 +3421,12 @@ export function apply(ctx, config = {}) {
         return
       }
       if (['user/message', 'assistant/message', 'tool/call', 'tool/result'].includes(event?.type)) {
+        if (event?.type === 'user/message') {
+          try {
+            const speakerId = speakerIdFromMessageMeta(event.data)
+            if (speakerId) sessionSpeakers.set(session.id, { id: speakerId, name: speakerNameFromMessageMeta(event.data) })
+          } catch { /* best effort */ }
+        }
         const list = turnEvents.get(session.id) ?? []
         list.push(event)
         turnEvents.set(session.id, list)

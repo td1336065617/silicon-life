@@ -60,6 +60,7 @@ import { usageHalfLifeDays } from './usage-decay.mjs'
 import { expireDueEntries } from './recall-time.mjs'
 import { recomputePersonWeights } from './people-weight.mjs'
 import { pruneExpiredMoodStates } from './mood.mjs'
+import { prunePeople } from './people.mjs'
 
 export const SLEEP_STATE_FILE = 'sleep-state.json'
 export const SLEEP_STATE_VERSION = 1
@@ -1300,7 +1301,7 @@ export async function runSleepSweep(core, options = {}) {
     deterministic_merges: duplicateGroups,
     model_ops: modelOps.map((op) => ({ ...op, gist: op.gist ? '[gist]' : null })),
     model_op_counts: summarizeOperationList(modelOps),
-    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0, peopleWeight: 0, moodPruned: 0 },
+    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0, peopleWeight: 0, moodPruned: 0, peoplePruned: 0 },
     core: { promoted: [], owner_pinned: [] },
     fallback: null,
   }
@@ -1578,6 +1579,17 @@ export async function runSleepSweep(core, options = {}) {
       try {
         const prunedMood = pruneExpiredMoodStates(store.db, { subjectId: subjects, now })
         if (prunedMood.pruned > 0) decisions.applied.moodPruned += prunedMood.pruned
+      } catch { /* best effort：不挡 sleep */ }
+
+      // 4b5. v2.46.0 遗忘机制：低档（weight<25）+ 无具体信息 + 久未见的人物卡删掉（owner 不删）。
+      try {
+        const forgotten = prunePeople(store.db, { subjectId: subjects, now })
+        if (forgotten.pruned > 0) {
+          decisions.applied.peoplePruned += forgotten.pruned
+          for (const person of forgotten.forgotten ?? []) {
+            try { store.recordAudit(subjects, 'person_forgotten', { personId: person.id, displayName: person.displayName, band: person.band }) } catch { /* audit best effort */ }
+          }
+        }
       } catch { /* best effort：不挡 sleep */ }
 
       // 4c. conservative decay: strength *= 0.5 ** (ageDays/halfLife), floored at

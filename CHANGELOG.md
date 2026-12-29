@@ -1,5 +1,21 @@
 # 硅基生命 CHANGELOG
 
+## [2.46.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1463/1463；bundle 176/176）
+
+### 改动（人物档案改版：文案说清是设置 / 初遇自动建档 / 遗忘机制）
+- 用户反馈「谁在和她说话…怪怪的…那个是插入还是设置…新人物该在初遇时创建…加遗忘机制」（task-105）。
+- **文案**（i18n zh/en）：`ui.1084` → 「人物档案（它认识的人）」/「People (who it knows)」；`ui.1085` 说明是**设置不是提示词正文**（只有「设为我的账号」的人物和关系档位进置顶记忆/语气提示；其余是给它查的档案）+ 初遇自动建档说明；新增 `ui.1130`「未知」/「Unknown」，空字段 placeholder 显示未知，显示名为空也显示未知；`CLIENT_I18N_KEYS` 加 ui.1130。
+- **初遇自动建档**：`people.mjs ensurePersonForSpeaker`（没见过的 external_id → 只有名字的卡，其余 NULL=未知；已见 → 更新 display_name（owner 不改名）+ last_seen_at）；`capture.js` 加 `speakerIdFromMessageMeta` / `speakerNameFromMessageMeta`（读 message.source/meta 的 speakerId/senderId/userId/user_id/qq/qqId/authorId/fromId），session/event 的 user/message 带身份时建档 + audit `person_auto_created`；普通 DSH 消息不触发（没接 QQ 零影响）。
+- **遗忘机制**：`people.mjs prunePeople`（非 owner + weight<25（NULL 视为亲近不算）+ alias/relation/note/static_note/dynamic_note 全空 + 无 relationship_events + 无关联 memory_entries（evidence_refs_json 含带引号 person id）+ 久未见（路过 30 天/认识 90 天）→ 硬删）；sleep 4b5 每天跑，`applied.peoplePruned` + 每张 audit `person_forgotten`；owner 永不删；阈值 `PEOPLE_PRUNE` 可覆盖。
+- **schema v13**：`people.last_seen_at`（ensureV13Ddl；CURRENT/KNOWN/STARTABLE 13）；importSubject people 补 last_seen_at；相关 schema 断言/版本序列/测试同步；live 打开自动 v12→v13（带备份）。
+- 测试：新增 `v246-people-lifecycle.test.mjs`（4）+ `capture-speaker-person.test.mjs`（3）；life-core 1463/1463、bundle 176/176；反向验证 10 处先红后绿。
+- **需 DSH 重启才生效**（capture.js 在 DSH 进程；ui/people-prune 在 life-ui，restart 即可）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.46.md》；白名单；README 2.46.0；两包 package.json 2.46.0。
+
 ## [2.45.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1461/1461；bundle 176/176）
