@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.23.0**（2026-12-29：注入质量——cue 噪声闸 / uncertain 档默认不注入 / 短 cue 门槛 / 同轮近义去重） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
+> 版本 **2.24.0**（2026-12-29：turnTail 补齐——回合条「写入 N · 挡下 N」/ 挡下理由 / 打开记忆页链接 + live transparent） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,10 +38,10 @@
 ## 测试
 
 ```bash
-# 1362 条；life-core 零第三方依赖，不需要 npm install
+# 1363 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 162 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 164 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 
