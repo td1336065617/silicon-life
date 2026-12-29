@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.52.0**（2026-12-29 修 v2.49–v2.51 独立审计 P2×8：docSnippetText 反斜杠双写、episode 软删清 gist/导出过滤、粒度统计后置到最终注入集合、moodPanelView 两道过滤分锁+分层 LIMIT、注释与测试口径对齐；测试 1497/182）  
+> 版本 **2.53.0**（2026-12-29 召回条目带「何时 · 在哪 · 在做什么」短抬头：时间/场景/在做 + 防相似标记搞混的提示；recallScene 开关默认开；trace 记 scene/time_ref；测试 1501/187）  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,10 +38,10 @@
 ## 测试
 
 ```bash
-# 1461 条；life-core 零第三方依赖，不需要 npm install
+# 1501 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 187 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 
