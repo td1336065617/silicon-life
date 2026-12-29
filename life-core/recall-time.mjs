@@ -62,9 +62,16 @@ function finiteOrNull(value) {
   return Number.isFinite(n) ? n : null
 }
 
+/** v2.44.0 审计 P1-2：null/undefined/'' 视为缺省（不能 Number(null)=0）。 */
+function nowOr(value, fallback) {
+  if (value === null || value === undefined || value === '') return fallback
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
 /** 一条记忆在 now 时刻是否在有效窗口内（缺字段 = 一直有效）。 */
 export function entryValidAt(row, now = Date.now()) {
-  const at = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  const at = nowOr(now, Date.now())
   const from = finiteOrNull(row?.valid_from ?? row?.validFrom)
   const to = finiteOrNull(row?.valid_to ?? row?.validTo)
   if (from !== null && from > at) return false
@@ -82,8 +89,24 @@ export function entryValidAt(row, now = Date.now()) {
 export function filterHitsByTimeWindow(hits, { query = '', now = Date.now(), intent = null } = {}) {
   const list = Array.isArray(hits) ? hits : []
   const detected = intent ? { intent: normalizeTimeIntent(intent), matched: [] } : detectTimeIntent(query)
+  const at = nowOr(now, Date.now())
   if (detected.intent === 'past') {
-    return { kept: list.slice(), suppressed: [], intent: detected.intent, matched: detected.matched }
+    // v2.44.0 审计 P2-2：past 只放宽 valid_to（过期也放行）；valid_from > now
+    // 的「尚未生效」条目（例如迁移计划）仍然不放行。
+    const kept = []
+    const suppressed = []
+    for (const hit of list) {
+      if (!hit || typeof hit !== 'object') continue
+      const kind = hit.source_kind ?? hit.sourceKind ?? null
+      if (kind !== 'memory_entry') { kept.push(hit); continue }
+      const from = finiteOrNull(hit.valid_from ?? hit.validFrom)
+      if (from !== null && from > at) {
+        suppressed.push({ id: String(hit.id), reason: 'not_yet_valid' })
+        continue
+      }
+      kept.push(hit)
+    }
+    return { kept, suppressed, intent: detected.intent, matched: detected.matched }
   }
   const kept = []
   const suppressed = []
@@ -93,7 +116,6 @@ export function filterHitsByTimeWindow(hits, { query = '', now = Date.now(), int
     if (kind !== 'memory_entry') { kept.push(hit); continue }
     const from = finiteOrNull(hit.valid_from ?? hit.validFrom)
     const to = finiteOrNull(hit.valid_to ?? hit.validTo)
-    const at = Number.isFinite(Number(now)) ? Number(now) : Date.now()
     if (to !== null && to <= at) {
       suppressed.push({ id: String(hit.id), reason: 'expired' })
       continue
@@ -113,7 +135,7 @@ export function filterHitsByTimeWindow(hits, { query = '', now = Date.now(), int
  */
 export function expireDueEntries(db, { subjectId = 'default', now = Date.now() } = {}) {
   if (!db || typeof db.prepare !== 'function') return { expired: 0, ids: [] }
-  const at = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  const at = nowOr(now, Date.now())
   try {
     const rows = db.prepare(
       `SELECT id FROM memory_entries

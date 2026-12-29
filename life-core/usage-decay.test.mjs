@@ -16,9 +16,9 @@ test('v2.39 usage-decay: 没被召回过的条目仍是 30 天半衰期', () => 
 
 test('v2.39 usage-decay: recall_count / unique_query_count / usage_score / last_recalled_at 拉长半衰期', () => {
   const row = { recall_count: 5, unique_query_count: 3, usage_score: 0.8, last_recalled_at: NOW - 2 * DAY }
-  assert.equal(usageHalfLifeDays(row, { now: NOW }), 149)
+  assert.equal(usageHalfLifeDays(row, { now: NOW }), 157)
   const old = { ...row, last_recalled_at: NOW - 100 * DAY }
-  assert.equal(usageHalfLifeDays(old, { now: NOW }), 119, '很久没召回了 → 不再加最近召回奖励')
+  assert.equal(usageHalfLifeDays(old, { now: NOW }), 127, '很久没召回了 → 不再加最近召回奖励')
   const capped = { recall_count: 999, unique_query_count: 999, usage_score: 1, last_recalled_at: NOW }
   assert.ok(usageHalfLifeDays(capped, { now: NOW }) <= USAGE_DECAY.maxHalfLifeDays)
 })

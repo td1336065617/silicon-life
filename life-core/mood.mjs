@@ -31,6 +31,10 @@ export const MOOD = Object.freeze({
   coreWeight: 0.35,
   sceneWeight: 0.65,
   composeGain: 0.9,
+  // 两个阈值（v2.44.0 审计 P2-3 对齐口径）：
+  //   namedMinIntensity 0.15 → effectiveMood 的具名情绪列表（≤3 条）收录门槛
+  //   minIntensity 0.3       → moodToneLine（<life-tone> 输出）门槛
+  namedMinIntensity: 0.15,
   minIntensity: 0.3,
   maxKinds: 3,
   toneMaxChars: 60,
@@ -130,7 +134,7 @@ export function effectiveMood(db, { subjectId = 'default', sessionId = null, now
   const scored = [...kinds].map((kind) => ({
     kind,
     intensity: clamp01(MOOD.coreWeight * (core.get(kind) ?? 0) + MOOD.sceneWeight * (scene.get(kind) ?? 0)),
-  })).filter((item) => item.intensity >= MOOD.minIntensity * 0.5)
+  })).filter((item) => item.intensity >= MOOD.namedMinIntensity)
   scored.sort((a, b) => b.intensity - a.intensity || a.kind.localeCompare(b.kind))
   const top = scored.slice(0, MOOD.maxKinds)
   let total = 0

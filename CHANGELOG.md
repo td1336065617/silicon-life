@@ -1,5 +1,23 @@
 # 硅基生命 CHANGELOG
 
+## [2.44.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计；审计来源=task-102 独立只读）· 可发布（life-core 1461/1461；bundle 176/176）
+
+### 改动（新模块审计修复：v2.39–v2.42）
+- 依据《硅基生命-独立审计-新模块-2026-12-29.md》（task-102）修 P1×5 + P2×7（v2.44.0，schema 仍 v12）。
+- **P1-1 实体信号**：`recall-entities.mjs` `applyEntityBoost` 读 `row.content ?? row.ftsHit?.content ?? row.vecHit?.content`（hybrid 路径行没有顶层 content）。
+- **P1-2 now 缺省**：`core.mjs` `_recallHybrid` 的 `scoringNow` 把 null/undefined/'' 当缺省用 started；`recall-time.mjs` 三处 `nowOr()`；`capture.js` fastPath 显式传 `now: clock()`。
+- **P1-3 导出/导入/恢复**：`exportSubject` 加 `relationshipEvents`、`affectMarkers.target`；`importSubject` 两段；`IMPORT_EXPORT_KEYS` / `restore-package` FILTER_RULES / table-inventory 门禁同步。
+- **P1-4**：`importSubject` people 段加 `subjectTombstoned`。
+- **P1-5 D5 方向**：`emotionMemoryFactor = 1 + 0.45×强度`（放大保留期，1.0–1.45）；v2.41/v2.43 文档说法同步更正。
+- **P2**：usage 半衰 180 可达（perUsageScoreDays 40）；past 不放 future；mood 阈值拆 namedMinIntensity 0.15 / minIntensity 0.3；collectEpisodeUsage/episodeEmotionIntensity 按 subject；episodeEmotionIntensityMap 一次扫描；POST /api/relationship-events 服务端算 delta 不透明传；people 导入 owner 冲突计 skippedV11.peopleConflict；recall-quality-report.test 路径不依赖 cwd。
+- 测试：life-core **1461/1461**（+8 v244-new-audit-fixes.test.mjs）、bundle **176/176**；反向验证 11 处 + cwd 回归。
+- 不改 live 契约 v15、owner people 行。**需 DSH 重启才生效**（core/capture/episode-decay/emotion-memory 在 DSH 进程）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.44.md》；白名单；README 2.44.0；两包 package.json 2.44.0。
+
 ## [2.43.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1453/1453；bundle 176/176）

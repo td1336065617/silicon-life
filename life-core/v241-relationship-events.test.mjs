@@ -139,7 +139,7 @@ test('v2.41.0 D4: weight 的 bond 20 用关系事件正向计数', (t) => {
   assert.equal(calc.parts.bond, 10, '5/10 正向事件 → 10 分')
 })
 
-test('v2.41.0 D5: 开关默认关；env 优先于 settings；因子 0.55 + 0.45×强度', () => {
+test('v2.41.0 D5（v2.44 更正方向）: 开关默认关；env 优先于 settings；因子 1 + 0.45×强度（放大保留期）', () => {
   assert.equal(resolveEmotionMemoryBoost(null, {}), false)
   assert.equal(resolveEmotionMemoryBoost({ emotionMemoryBoost: true }, {}), true)
   assert.equal(resolveEmotionMemoryBoost(null, { [EMOTION_MEMORY.envKey]: '1' }), true)
@@ -147,14 +147,14 @@ test('v2.41.0 D5: 开关默认关；env 优先于 settings；因子 0.55 + 0.45�
   assert.equal(normalizeEmotionMemoryBoost('on'), true)
   assert.equal(normalizeEmotionMemoryBoost('off'), false)
   assert.equal(emotionMemoryFactor(null), 1)
-  assert.equal(emotionMemoryFactor(0), 0.55)
-  assert.equal(emotionMemoryFactor(1), 1)
-  assert.equal(emotionMemoryFactor(0.5), 0.775)
+  assert.equal(emotionMemoryFactor(0), 1)
+  assert.equal(emotionMemoryFactor(1), 1.45)
+  assert.equal(emotionMemoryFactor(0.5), 1.225)
 })
 
-test('v2.41.0 D5: episode-decay 关时不变、开时只缩情绪 episode 的保留期', (t) => {
+test('v2.41.0 D5（v2.44 更正方向）: episode-decay 关时不变、开时放大有情绪 episode 的保留期', (t) => {
   const store = freshStore(t)
-  const older = NOW - 25 * DAY
+  const older = NOW - 31 * DAY
   for (const id of ['e-emo', 'e-emo-full', 'e-plain']) {
     store.appendEpisode({ id, subjectId: 'default', sessionId: 's1', turnId: 't1', kind: 'message', role: 'user', content: `话题 ${id}`, createdAt: older, sourceId: null })
   }
@@ -166,15 +166,15 @@ test('v2.41.0 D5: episode-decay 关时不变、开时只缩情绪 episode 的保
 
   const off = planEpisodeDecay(store.db, { subjectId: 'default', now: NOW })
   assert.equal(off.emotionBoost, false)
-  assert.equal(off.counts.eligible, 0, '关着：25 天 < 30 天，都不动')
+  assert.equal(off.counts.eligible, 3, '关着：31 天 > 30 天，全部都 eligible')
   assert.equal(off.counts.emotionBoosted, 0)
 
   const on = planEpisodeDecay(store.db, { subjectId: 'default', now: NOW, emotionBoost: true })
   assert.equal(on.emotionBoost, true)
   assert.equal(on.counts.emotionBoosted, 2)
-  assert.ok(on.ids.includes('e-emo'), '0.35 强度 → 保留期 ×0.7075 → 25 天已过 → eligible')
-  assert.ok(!on.ids.includes('e-plain'), '没情绪的 episode 不变')
-  assert.ok(!on.ids.includes('e-emo-full'), '强度 1 → 因子 1 → 不变')
+  assert.deepEqual(on.ids, ['e-plain'], '没情绪的 episode 不变；有情绪的保留期放大后不 eligible')
+  assert.ok(!on.ids.includes('e-emo'), '0.35 强度 → 保留期 ×1.1575 → 34.7 天 > 31 天 → 仍在')
+  assert.ok(!on.ids.includes('e-emo-full'), '强度 1 → 因子 1.45 → 43.5 天 → 仍在')
 })
 
 test('v2.41.0 UI: 关系轨迹卡 + /api/relationship-events', async (t) => {
@@ -216,9 +216,15 @@ test('v2.41.0 UI: 关系轨迹卡 + /api/relationship-events', async (t) => {
   assert.equal(posted.json.event.kind, 'thanks')
   assert.equal(posted.json.event.delta, 2)
 
+  // v2.44.0 审计 P2-5: 客户端传的 delta / evidenceRef 不被采用（服务端按 kind 算）。
+  const forged = await call('/api/relationship-events', { method: 'POST', body: { personId, kind: 'thanks', delta: 5, evidenceRef: 'forged-ref' } })
+  assert.equal(forged.status, 200)
+  assert.equal(forged.json.event.delta, 2, 'delta computed from kind')
+  assert.ok(String(forged.json.event.evidenceRef).startsWith('manual:'), 'evidenceRef generated server-side')
+
   const listed = await call('/api/relationship-events')
   assert.equal(listed.json.ok, true)
-  assert.equal(listed.json.events.length, 1)
+  assert.equal(listed.json.events.length, 2)
   assert.equal(listed.json.events[0].personId, personId)
   assert.ok(Array.isArray(listed.json.people) && listed.json.people.length === 1)
 

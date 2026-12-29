@@ -106,7 +106,9 @@ export function applyEntityBoost(rows, matches = [], { evidenceEpisodeIds = new 
   let touched = 0
   for (const row of list) {
     if (!row || typeof row !== 'object') continue
-    const content = lower(row.content)
+    // v2.44.0 审计 P1-1：_recallHybrid 交给这里的行没有顶层 content（只有
+    // ftsHit / vecHit.content）；sync 行有 content。两路兼容。
+    const content = lower(row.content ?? row.ftsHit?.content ?? row.vecHit?.content)
     const kind = row.source_kind ?? row.sourceKind ?? null
     const hits = []
     for (const entity of entities) {

@@ -6,7 +6,7 @@
  * `usage_score` / `last_recalled_at` 拉长（封顶 maxHalfLifeDays）：
  *   - 没被召回过的条目：30 天（和以前一样）；
  *   - 召回过的：每次 recall_count +10 天（最多 6 次）、每个 unique_query +5 天（最多 4 个）、
- *     usage_score×30 天、最近 30 天内还被召回过的再 +30 天；
+ *     usage_score×40 天、最近 30 天内还被召回过的再 +30 天；
  *   - 封顶 180 天。
  * 纯函数、确定性、best effort：缺字段就当没用过。
  */
@@ -17,7 +17,7 @@ export const USAGE_DECAY = Object.freeze({
   maxRecallCountBonus: 6,
   perUniqueQueryDays: 5,
   maxUniqueQueryBonus: 4,
-  perUsageScoreDays: 30,
+  perUsageScoreDays: 40,
   recentRecallWindowDays: 30,
   recentRecallBonusDays: 30,
   dayMs: 86_400_000,

@@ -6487,11 +6487,12 @@ async function loadDocProposals() {
         const result = await runWrite(ctx, {
           targetId: `relationship_events:${String(payload.personId ?? '')}:new`,
           snapshot: () => null,
-          diff: () => ({ fields: ['personId', 'kind', 'delta'] }),
+          // v2.44.0 审计 P2-5：delta 由服务端按 kind 算（不再透传客户端任意 delta/evidenceRef）。
+          diff: () => ({ fields: ['personId', 'kind'] }),
           mutate: () => {
             const saved = recordRelationshipEvent(store.db, {
               subjectId: ctx.subjectId, personId: payload.personId, kind: payload.kind,
-              delta: payload.delta, evidenceRef: payload.evidenceRef ?? '', source: 'ui', now: Date.now(),
+              source: 'ui', now: Date.now(),
             })
             if (!saved.ok) throw badRequest(saved.code)
             holder.event = saved.event

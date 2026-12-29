@@ -50,8 +50,9 @@ test('v2.39 time: filterHitsByTimeWindow — 默认只放现在有效的条目�
   assert.deepEqual(current.suppressed.map((s) => [s.id, s.reason]), [['old', 'expired'], ['future', 'not_yet_valid']])
 
   const past = filterHitsByTimeWindow(hits, { query: '用户以前住在哪里', now: NOW })
-  assert.deepEqual(past.kept.map((h) => h.id), ['now', 'old', 'future', 'ep'])
-  assert.equal(past.suppressed.length, 0)
+  // v2.44.0 审计 P2-2：past 只放宽 valid_to；valid_from > now（尚未生效）仍不放行。
+  assert.deepEqual(past.kept.map((h) => h.id), ['now', 'old', 'ep'])
+  assert.deepEqual(past.suppressed.map((s) => [s.id, s.reason]), [['future', 'not_yet_valid']])
 })
 
 test('v2.39 time: expireDueEntries — valid_to 到期的 active 临时事实置 expired（不删原文、幂等）', () => {

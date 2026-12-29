@@ -21,17 +21,17 @@ test('v2.21.0 C-9: initiatives + identity_proposals are in both table inventorie
 })
 
 // v2.42.0 审计 P1-1: 新表不仅要在删除/治理清单里，还要在导出/导入/恢复三面都覆盖。
-test('v2.42.0 P1-1: people / mood_states are covered by export, import-preview and restore-merge', () => {
+test('v2.42.0 P1-1 + v2.44.0 P1-3: people / mood_states / relationshipEvents are covered by export, import-preview and restore-merge', () => {
   const store = new LifeStore(':memory:')
   try {
     store.addSubject('s1', 'export')
     const exported = store.exportSubject('s1')
-    for (const key of ['people', 'moodStates']) {
+    for (const key of ['people', 'moodStates', 'relationshipEvents']) {
       assert.ok(Array.isArray(exported[key]), `exportSubject missing ${key}`)
       assert.ok(IMPORT_EXPORT_KEYS.includes(key), `IMPORT_EXPORT_KEYS missing ${key}`)
     }
   } finally { store.close() }
-  for (const table of ['people', 'mood_states']) {
+  for (const table of ['people', 'mood_states', 'relationship_events']) {
     assert.ok(RESTORE_FILTER_TABLES.includes(table), `RESTORE_FILTER_TABLES missing ${table}`)
   }
 })

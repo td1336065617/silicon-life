@@ -2602,7 +2602,7 @@ export function apply(ctx, config = {}) {
         if (!contextEnabled) {
           // fastPath = !LIFE_CONTEXT_ENABLED: the 0.9.1 chain, byte-identical.
           // fastPath = !LIFE_CONTEXT_ENABLED：0.9.1 链，字节一致（不传 v2.38 的多样性参数）
-          hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3, subjectId }))
+          hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3, now: clock(), subjectId }))
             .filter((hit) => hit.id !== current.id)
             .slice(0, 3)
             .map((hit, index) => ({ ...hit, contextScore: 0, dims: [], originalRank: index + 1, newRank: index + 1 }))

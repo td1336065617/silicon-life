@@ -18,7 +18,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { decayFactorForSubject } from './people-rules.mjs'
-import { emotionMemoryFactor, episodeEmotionIntensity } from './emotion-memory.mjs'
+import { emotionMemoryFactor, episodeEmotionIntensityMap } from './emotion-memory.mjs'
 
 export const EPISODE_DECAY_DEFAULTS = Object.freeze({
   days: 30,
@@ -66,7 +66,15 @@ export function collectEpisodeUsage(db, subjectId = 'default') {
     usage.set(id, cur)
   }
   try {
-    for (const row of db.prepare('SELECT injected_ids_json, selected_ids_json, created_at FROM recall_traces').all()) {
+    // v2.44.0 审计 P2-4：按 subject 过滤（以前全表扫，多 subject 会串）。
+    // subject_id 是 additive 列（ensureRecallTraceSchema 才加）：老库没有这列 → 退回旧查询。
+    let traceRows
+    try {
+      traceRows = db.prepare('SELECT injected_ids_json, selected_ids_json, created_at FROM recall_traces WHERE subject_id = ?').all(subjectId)
+    } catch {
+      traceRows = db.prepare('SELECT injected_ids_json, selected_ids_json, created_at FROM recall_traces').all()
+    }
+    for (const row of traceRows) {
       // 一条 trace 里 injected 与 selected 常常是同一批 id：按 trace 去重后只算一次「使用」。
       const ids = new Set([...parseIdList(row.injected_ids_json), ...parseIdList(row.selected_ids_json)])
       for (const id of ids) touch(id, row.created_at)
@@ -86,7 +94,8 @@ export function collectEpisodeUsage(db, subjectId = 'default') {
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare('SELECT episode_id, created_at FROM episode_corrections').all()) touch(row.episode_id, row.created_at)
+    for (const row of db.prepare(`SELECT ec.episode_id AS episode_id, ec.created_at AS created_at
+      FROM episode_corrections ec JOIN episodes e ON e.id = ec.episode_id WHERE e.subject_id = ?`).all(subjectId)) touch(row.episode_id, row.created_at)
   } catch { /* best effort */ }
   try {
     for (const row of db.prepare('SELECT evidence_ref, observed_at FROM relationship_evidence WHERE subject_id = ?').all(subjectId)) {
@@ -129,6 +138,7 @@ export function planEpisodeDecay(db, {
   const effectiveDays = dayCount * decayFactor
   const cutoff = nowMs - effectiveDays * 86_400_000
   const usage = collectEpisodeUsage(db, subjectId)
+  const emotionIntensities = emotionBoost ? episodeEmotionIntensityMap(db, { subjectId }) : null
   const rows = db.prepare('SELECT id, created_at FROM episodes WHERE subject_id = ? AND deleted = 0').all(subjectId)
   const eligible = []
   let keptRecent = 0
@@ -136,11 +146,12 @@ export function planEpisodeDecay(db, {
   let emotionBoosted = 0
   for (const row of rows) {
     const createdAt = Number(row.created_at) || 0
-    // v2.41.0 D5：被情绪标记触发的 episode 保留期 ×(0.55 + 0.45×强度)；没有标记 → 1（不变）。
+    // v2.41.0 D5（v2.44.0 更正方向）：被情绪标记触发的 episode 保留期 ×(1 + 0.45×强度)
+    // ——情绪越强记得越久（1.0–1.45）；没有标记 → 1（不变）。
     // 默认关（emotionBoost=false）→ 与旧行为完全一致。
     let rowDays = effectiveDays
     if (emotionBoost) {
-      const intensity = episodeEmotionIntensity(db, row.id)
+      const intensity = emotionIntensities.get(row.id) ?? null
       if (intensity !== null) { rowDays = effectiveDays * emotionMemoryFactor(intensity); emotionBoosted += 1 }
     }
     if (createdAt >= nowMs - rowDays * 86_400_000) { keptRecent += 1; continue }

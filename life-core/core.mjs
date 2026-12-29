@@ -789,7 +789,11 @@ export class LifeCore {
     // scoring (tests may inject a fixed scoring clock without breaking the
     // wall-clock deadline).
     const started = this.now()
-    const scoringNow = Number.isFinite(Number(now)) ? Number(now) : started
+    // v2.44.0 审计 P1-2：now=null/undefined 时 Number(null)=0 是有限数 → 会把
+    // v2.39 时间窗的 valid_from>0 条目全判为「未来」滤掉。null/空 = 缺省用 started。
+    const scoringNow = (now === null || now === undefined || now === '' || !Number.isFinite(Number(now)))
+      ? started
+      : Number(now)
     const limit = Number.isInteger(candidateLimit) && candidateLimit > 0
       ? candidateLimit
       : (Number.isInteger(budget) && budget > 0 ? budget : 5)

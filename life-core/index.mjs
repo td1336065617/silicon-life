@@ -2082,10 +2082,12 @@ export class LifeStore {
       relationshipEvidence: this.db.prepare(`SELECT id, subject_id, relationship_id, evidence_kind, evidence_ref, source_key,
         polarity, excerpt_hash, observed_at, state, created_at FROM relationship_evidence WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
       affectMarkers: this.db.prepare(`SELECT id, subject_id, kind, intensity, half_life_hours, evidence_refs_json, state,
-        created_at, expires_at FROM affect_markers WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
+        created_at, expires_at, target FROM affect_markers WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
       // v2.42.0 审计 P1-1: people / mood_states 也进导出面（导入与恢复同步覆盖）。
       people: safeAll('SELECT * FROM people WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       moodStates: safeAll('SELECT * FROM mood_states WHERE subject_id = ? ORDER BY created_at, id', subjectId),
+      // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）也进导出面。
+      relationshipEvents: safeAll('SELECT * FROM relationship_events WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
         .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,
@@ -2159,6 +2161,7 @@ export class LifeStore {
       out.affectMarkers = []
       out.people = []
       out.moodStates = []
+      out.relationshipEvents = []
       out.habitPatterns = []
       out.processRuns = []
       out.processQueue = []
@@ -2219,6 +2222,7 @@ export class LifeStore {
       keep('affectMarkers', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
       keep('people', (row) => !isPriv(row.id))
       keep('moodStates', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
+      keep('relationshipEvents', (row) => !isPriv(row.id) && !isPriv(String(row.evidence_ref ?? '').split('#')[0]))
       keep('habitPatterns', (row) => !isPriv(row.id))
       keep('contextTags', (row) => !isPriv(row.id) && !isPriv(row.owner_id))
       keep('groups', (row) => !isPriv(row.id))
@@ -2282,7 +2286,7 @@ export class LifeStore {
       processRuns: 0, processQueue: 0, processStates: 0,
     }
     // v2.42.0 审计 P1-1: people / mood_states 的跳过计数。
-    const skippedV11 = { people: 0, moodStates: 0 }
+    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, peopleConflict: 0 }
     // v1.0 (NFR-23): the 15 v6 tables, in the same export key names.
     const V6_KEYS = ['contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
       'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -2301,6 +2305,7 @@ export class LifeStore {
     let episodes = 0, candidates = 0, diary = 0, reflections = 0, selfStates = 0, memoryEntries = 0
     let relationships = 0, relationshipEvidence = 0, affectMarkers = 0, habitPatterns = 0
     let people = 0, moodStates = 0
+    let relationshipEvents = 0
     let processRuns = 0, processQueue = 0, processStates = 0
     let contextTags = 0, contextVocab = 0, groups = 0, itemGroups = 0, recallGuards = 0
     let documents = 0, documentVersions = 0, documentsFts = 0, documentProposals = 0
@@ -2406,14 +2411,14 @@ export class LifeStore {
       const result = this.addAffectMarker({
         id: row.id, subjectId, kind: row.kind, intensity: row.intensity, halfLifeHours: row.half_life_hours,
         causeSummary: row.cause_summary ?? '', evidenceRefs: row.evidence_refs_json, state: row.state,
-        createdAt: row.created_at, expiresAt: row.expires_at,
+        createdAt: row.created_at, expiresAt: row.expires_at, target: row.target ?? null,
       })
       if (result.inserted) affectMarkers += 1
     }
     // v2.42.0 审计 P1-1: people（人物卡：owner/称呼/关系/分量/两段备注）与 mood_states（心情分层）。
     for (const row of data?.people ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
-      if (tombstones.has(row.id) || (typeof row.external_id === 'string' && tombstones.has(row.external_id))) {
+      if (subjectTombstoned || tombstones.has(row.id) || (typeof row.external_id === 'string' && tombstones.has(row.external_id))) {
         skippedV11.people += 1
         continue
       }
@@ -2427,6 +2432,11 @@ export class LifeStore {
         row.static_note ?? null, row.dynamic_note ?? null, row.weight_source ?? null,
         row.weight_parts_json ?? null, row.weight_updated_at ?? null)
       if (result.changes === 1) people += 1
+      else if (Number(row.is_owner) === 1 && !this.db.prepare('SELECT 1 AS found FROM people WHERE id = ?').get(row.id)) {
+        // v2.44.0 审计 P2-6: 撞 idx_people_owner（目标已有别的 owner）被 INSERT OR IGNORE
+        // 静默丢掉 → 计数，不假装导入成功。
+        skippedV11.peopleConflict += 1
+      }
     }
     for (const row of data?.moodStates ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
@@ -2440,6 +2450,23 @@ export class LifeStore {
         jsonText(row.evidence_refs_json, '[]'), Number(row.created_at) || Date.now(),
         Number(row.updated_at) || Date.now(), row.expires_at ?? null)
       if (result.changes === 1) moodStates += 1
+    }
+    // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）。
+    for (const row of data?.relationshipEvents ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+      if (subjectTombstoned || tombstones.has(row.id)
+        || (typeof row.person_id === 'string' && tombstones.has(row.person_id))
+        || refTombstoned(row.evidence_ref)) {
+        skippedV11.relationshipEvents += 1
+        continue
+      }
+      const result = this.db.prepare(`INSERT OR IGNORE INTO relationship_events
+        (id, subject_id, person_id, kind, delta, evidence_ref, day, source, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        row.id, subjectId, row.person_id ?? '', row.kind ?? '', Number(row.delta) || 0,
+        row.evidence_ref ?? '', row.day ?? '', row.source ?? 'import',
+        Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
+      if (result.changes === 1) relationshipEvents += 1
     }
     for (const row of data?.habitPatterns ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
@@ -2746,7 +2773,7 @@ export class LifeStore {
     this.recordAudit(subjectId, 'subject_imported', {
       episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates,
+      people, moodStates, relationshipEvents,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,
@@ -2757,7 +2784,7 @@ export class LifeStore {
     return {
       subjectId, episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates,
+      people, moodStates, relationshipEvents,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,

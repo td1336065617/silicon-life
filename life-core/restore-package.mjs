@@ -733,6 +733,14 @@ const FILTER_RULES = Object.freeze([
   // v2.42.0 审计 P1-1: people / mood_states 也走恢复合并的墓碑过滤。
   { table: 'people', derived: (row) => expandRefVariants([row.id, `person:${row.id}`]) },
   { table: 'mood_states', derived: (row) => expandRefVariants(parseJsonArray(row.evidence_refs_json)) },
+  // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）走恢复合并的墓碑过滤。
+  {
+    table: 'relationship_events',
+    derived: (row) => expandRefVariants([
+      row.evidence_ref,
+      typeof row.evidence_ref === 'string' ? row.evidence_ref.split('#')[0] : null,
+    ]),
+  },
 ])
 
 /** v2.42.0 审计 P1-1: 恢复合并覆盖的表清单（table-inventory 门禁用）。 */

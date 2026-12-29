@@ -7,12 +7,14 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { LifeStore } from './index.mjs'
 import { buildRecallQualityReport, renderRecallQualityMarkdown, RECALL_QUALITY_LIMITS } from './recall-quality-report.mjs'
 import { ensureRecallTraceSchema } from './recall-trace.mjs'
 
-const SCRIPT = join(process.cwd(), 'scripts', 'recall-quality-report.mjs')
+// v2.44.0 审计 P2-7：脚本相对本测试文件定位（不依赖 cwd；在仓库根跑也绿）。
+const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), 'scripts', 'recall-quality-report.mjs')
 
 function insertTrace(store, { id, createdAt, latencyMs = 100, reason = 'ok', trace = null, injectedIds = [], selectedIds = [] }) {
   store.db.prepare(`INSERT INTO recall_traces
