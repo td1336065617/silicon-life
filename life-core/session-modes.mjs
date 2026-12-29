@@ -72,7 +72,7 @@ export function getSessionMemoryMode(db, { subjectId = 'default', sessionId } = 
   if (!db || typeof db.prepare !== 'function' || typeof sessionId !== 'string' || sessionId.length === 0) {
     return DEFAULT_SESSION_MEMORY_MODE
   }
-  if (!tableExists(db)) return DEFAULT_SESSION_MEMORY_MODE
+  // 单条 SELECT + catch：表不存在/坏行都落默认 all（每轮 pre-step 只花一次查询）。
   try {
     const row = db.prepare(
       'SELECT mode FROM session_memory_modes WHERE subject_id = ? AND session_id = ?',
@@ -128,6 +128,7 @@ function recentSentenceSessions(db, { subjectId, limit }) {
   try {
     return db.prepare(`SELECT session_id AS sessionId, MAX(created_at) AS lastActivityAt, COUNT(*) AS episodeCount
       FROM episodes WHERE subject_id = ? AND session_id IS NOT NULL AND session_id != ''
+      AND (deleted IS NULL OR deleted = 0)
       GROUP BY session_id ORDER BY lastActivityAt DESC LIMIT ?`).all(subjectId, limit)
   } catch { return [] }
 }

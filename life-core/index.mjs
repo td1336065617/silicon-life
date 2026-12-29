@@ -2519,12 +2519,13 @@ export class LifeStore {
       if (subjectTombstoned) { skippedV11.sessionMemoryModes += 1; continue }
       const mode = isValidSessionMemoryMode(row.mode) ? row.mode : null
       if (!mode) { skippedV11.sessionMemoryModes += 1; continue }
+      const source = row.source === 'default' ? 'default' : 'manual'
       const result = this.db.prepare(`INSERT INTO session_memory_modes
         (id, subject_id, session_id, mode, source, created_at, updated_at)
-        VALUES (?, ?, ?, ?, 'manual', ?, ?)
-        ON CONFLICT(subject_id, session_id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at`).run(
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(subject_id, session_id) DO UPDATE SET mode = excluded.mode, source = excluded.source, updated_at = excluded.updated_at`).run(
         typeof row.id === 'string' && row.id.length > 0 ? row.id : randomUUID(), subjectId, row.session_id,
-        mode, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
+        mode, source, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
       if (result.changes >= 1) sessionMemoryModes += 1
     }
     for (const row of data?.habitPatterns ?? []) {

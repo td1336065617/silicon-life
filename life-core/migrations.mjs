@@ -1219,6 +1219,22 @@ export function postMigrationCheck(db, { strictCounts = true, requiredVersion = 
       if (!isFts5) errors.push('documents_fts is not an FTS5 virtual table')
     }
   }
+  if (Number(requiredVersion) >= 16) {
+    // v2.58.0 (v16): session_memory_modes（会话级记忆档位）表 + 两个索引的结构检查。
+    for (const table of ['session_memory_modes']) {
+      if (!tableExists(db, table)) {
+        errors.push(`missing table: ${table}`)
+        checks.tables.push({ table, ok: false, version: 16 })
+      } else {
+        checks.tables.push({ table, ok: true, version: 16 })
+      }
+    }
+    for (const index of ['idx_session_memory_modes_subject_session', 'idx_session_memory_modes_subject_updated']) {
+      const ok = indexExists(db, index)
+      checks.indexes.push({ index, ok, version: 16 })
+      if (!ok) errors.push(`missing index: ${index}`)
+    }
+  }
   if (checks.tables.every((item) => item.ok) && checks.fts.every((item) => item.ok)) {
     try {
       const counts = episodeTokenCounts(db)

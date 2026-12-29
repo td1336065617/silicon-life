@@ -18,6 +18,7 @@ import {
 import { DB_COUNT_TABLES } from './delete-inventory.mjs'
 import { LIFE_DB_TABLES } from './governance-chain-export.mjs'
 import { IMPORT_EXPORT_KEYS } from './import-preview.mjs'
+import { buildImportPlan } from './import-preview.mjs'
 import { RESTORE_FILTER_TABLES } from './restore-package.mjs'
 
 function openStore(t, prefix = 'life-v258-') {
@@ -141,6 +142,40 @@ test('v2.58 五件套清单：删除清单/治理导出/导入预览/恢复过�
   assert.ok(LIFE_DB_TABLES.includes('session_memory_modes'), 'governance export refuses life.db table list includes it')
   assert.ok(IMPORT_EXPORT_KEYS.includes('sessionMemoryModes'), 'import preview export keys include sessionMemoryModes')
   assert.ok(RESTORE_FILTER_TABLES.includes('session_memory_modes'), 'restore filter tables include session_memory_modes')
+})
+
+test('v2.58 import-preview：sessionMemoryModes 计入 counts（add/update/conflict）', (t) => {
+  const { store } = openStore(t)
+  store.addSubject('default', 'test')
+  store.ensureLifecycle('default')
+  store.setSessionMemoryMode({ sessionId: 'sess-have', mode: 'long', now: 1000 })
+  const plan = buildImportPlan({
+    store,
+    subjectId: 'default',
+    data: {
+      sessionMemoryModes: [
+        { id: 'm1', subject_id: 'default', session_id: 'sess-have', mode: 'work', source: 'manual', created_at: 1, updated_at: 2 },
+        { id: 'm2', subject_id: 'default', session_id: 'sess-new', mode: 'all', source: 'manual', created_at: 1, updated_at: 2 },
+        { id: 'm3', subject_id: 'default', session_id: 'sess-bad', mode: 'bogus', source: 'manual', created_at: 1, updated_at: 2 },
+      ],
+    },
+  })
+  assert.equal(plan.counts.sessionMemoryModes.update, 1, 'same (subject,session) is an update')
+  assert.equal(plan.counts.sessionMemoryModes.add, 1, 'new session is an add')
+  assert.equal(plan.counts.sessionMemoryModes.conflicts, 1, 'bad mode is a conflict')
+  assert.equal(plan.totals.add, 1)
+  assert.equal(plan.totals.update, 1)
+})
+
+test('v2.58 缺表/坏行读回退：没有 session_memory_modes 表时读档位 = all，写入报 TABLE_MISSING', (t) => {
+  const { store } = openStore(t)
+  store.setSessionMemoryMode({ sessionId: 'sess-x', mode: 'work', now: 1000 })
+  store.db.exec('DROP TABLE session_memory_modes')
+  assert.equal(store.getSessionMemoryMode('sess-x'), 'all', 'missing table reads back as default all')
+  assert.throws(
+    () => store.setSessionMemoryMode({ sessionId: 'sess-x', mode: 'work' }),
+    (error) => error.code === 'SESSION_MODE_TABLE_MISSING',
+  )
 })
 
 test('v2.58 迁移 v15→v16：旧库升到 16，建好表、约束生效、旧数据保留', (t) => {

@@ -300,6 +300,17 @@ export function buildImportPlan({
     if (subjectTombstoned || tombstoneSet.has(row.id)) { counts.habitPatterns.skip_tombstoned += 1; continue }
     counts.habitPatterns[rowExists(store, 'habit_patterns', ['id'], [row.id]) ? 'update' : 'add'] += 1
   }
+  // v2.58.0 会话级记忆档位：按 (subject_id, session_id) 判 update/add；非法 mode 记 conflict。
+  for (const row of rowsOf('sessionMemoryModes')) {
+    if (!row || typeof row !== 'object' || typeof row.session_id !== 'string' || row.session_id.length === 0) continue
+    if (subjectTombstoned) { counts.sessionMemoryModes.skip_tombstoned += 1; continue }
+    if (!['long', 'work', 'all'].includes(row.mode)) {
+      noteConflict('sessionMemoryModes', row, { id: row.id ?? null })
+      continue
+    }
+    const exists = rowExists(store, 'session_memory_modes', ['subject_id', 'session_id'], [subjectId, row.session_id])
+    counts.sessionMemoryModes[exists ? 'update' : 'add'] += 1
+  }
   if (subjectTombstoned) {
     for (const key of ['processRuns', 'processQueue', 'processState']) counts[key].skip_tombstoned += rowsOf(key).length
   } else {

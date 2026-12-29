@@ -10,6 +10,9 @@
  */
 import { readGuardsFresh, filterGuarded } from '../life-core/recall-guard.mjs'
 import { buildRecallSceneHeader } from '../life-core/recall-scene.mjs'
+import { getSessionMemoryMode } from '../life-core/session-modes.mjs'
+import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
+import { pickRecallGranularity } from '../life-core/recall-granularity.mjs'
 
 export const RECALL_TOOL_NAME = 'life_recall'
 
@@ -162,6 +165,25 @@ export function createRecallTool({ core, store, subjectId = 'default', now = () 
         // fail closed：读不到 guard 就不给任何内容
         return { ok: false, query, error: { code: 'guard_unavailable', message: 'recall guard read failed; refusing to return memories' } }
       }
+      // v2.58.0 会话级记忆档位也管拉模式：work 只给有 gist 的 episode（不回退原文、不带
+      // memory_entries），long 只用原文（命中内容本来就是原文，不替换 gist），all 现状。
+      try {
+        const sid = typeof exec?.agent?.session?.id === 'string' ? exec.agent.session.id : null
+        const memoryMode = sid ? getSessionMemoryMode(store.db, { subjectId, sessionId: sid }) : 'all'
+        if (memoryMode === 'work') {
+          let gists = new Map()
+          try {
+            const episodeIds = hits.filter((hit) => hit?.source_kind === 'episode').map((hit) => String(hit.id))
+            if (episodeIds.length > 0) gists = bestGistsForEpisodes(store.db, { subjectId, episodeIds })
+          } catch { gists = new Map() }
+          hits = hits
+            .filter((hit) => hit?.source_kind === 'episode' && gists.has(String(hit.id)))
+            .map((hit) => {
+              const pick = pickRecallGranularity({ gist: gists.get(String(hit.id)), raw: hit.content, intent: 'gist' })
+              return { ...hit, content: pick.content }
+            })
+        }
+      } catch { /* best effort: 读档位失败按 all（不改 hits） */ }
       const at = now()
       const items = []
       let total = 0

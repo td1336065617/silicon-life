@@ -2159,7 +2159,7 @@ export function apply(ctx, config = {}) {
       return { kind: 'success', text: `已备份：${result.destination}` }
     },
   })
-  // v2.58.0 会话级记忆档位：/life memory [long|work|all]
+  // v2.58.0 会话级记忆档位：/life-memory [long|work|all]（DSH 命令名不允许空格）
   ctx.commands.register({
     definitionId: 'life-capture:memory-mode',
     name: 'life-memory',
@@ -2176,7 +2176,7 @@ export function apply(ctx, config = {}) {
       }
       const mode = parseSessionMemoryMode(raw)
       if (!mode) {
-        return { kind: 'error', text: '用法：/life memory long|work|all（不带参数查看当前档位）' }
+        return { kind: 'error', text: '用法：/life-memory long|work|all（不带参数查看当前档位）' }
       }
       try {
         const res = setSessionMemoryMode(store.db, { subjectId, sessionId, mode, source: 'manual', now: clock() })
@@ -2741,6 +2741,7 @@ export function apply(ctx, config = {}) {
               id: skipTraceId, subjectId, sessionId, turnId: String(turn ?? ''),
               turnKey: `${sessionId}:${turn ?? ''}`, createdAt: skipAt, finishedAt: skipAt, latencyMs: 0,
               cue: current.content, reason: 'cue_noise',
+              governance: { memoryMode: sessionMemoryMode },
               budget: {
                 maxItems: RECALL_GATE_LIMITS.maxItems, maxTokens: RECALL_GATE_LIMITS.maxTokens,
                 usedItems: 0, usedTokens: 0,
@@ -3487,7 +3488,8 @@ export function apply(ctx, config = {}) {
           // FR-35: the fixed rule sentence is injected inside <life-recall>;
           // it never becomes part of an entry's body text.
           const tierTags = Array.isArray(gated.impressions) ? gated.impressions.map((item) => item.tag).filter(Boolean) : []
-          const granularityTags = granularityInfo.intent === 'default' && granularityStats.gistUsed > 0
+          // v2.58.0 work 档永远不给原文、没 gist 的条目也不注入，所以别提示「想听当时原话可以问」。
+          const granularityTags = granularityInfo.intent === 'default' && granularityStats.gistUsed > 0 && sessionMemoryMode !== 'work'
             ? [RECALL_GIST_HINT_TAG] : []
           const shell = buildRecallShell({ text: injectionText, tags: [...tierTags, ...granularityTags], rule: RECALL_PROMPT_RULE })
           log('capture/recall-injected', { sessionId, turn, hits: hits.length, selected: injectedSelected.length })

@@ -14,7 +14,9 @@ import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
 import { recordEpisodeGist } from '../life-core/episode-gists.mjs'
 import { writeUiSettings } from '../life-core/observability.mjs'
+import { LifeCore } from '../life-core/core.mjs'
 import { apply } from './capture.js'
+import { createRecallTool } from './recall-tool.js'
 
 function fakeHostCtx() {
   const listeners = new Map()
@@ -173,7 +175,58 @@ test('v2.58 work 档：命中只有 memory_entry（无 gist）时不注入，不
   seed(dir)
   const text = await runCue(dir, 'sess-work-entry', '第二格 在哪儿', { mode: 'work' })
   assert.ok(!text.includes(ENTRY), 'work mode injects no memory entries at all')
-  assert.ok(!text.includes('<life-recall>') || !text.includes(ENTRY), 'no entry content leaks through')
+  assert.ok(!text.includes('<life-recall>'), 'no recall block when every hit is dropped')
+  const trace = readTrace(dir, 'sess-work-entry', 1)
+  assert.equal(trace?.governance?.memoryMode, 'work')
+  assert.ok((trace?.governance?.memoryModeDropped ?? 0) >= 1, 'dropped hits are counted')
+})
+
+test('v2.58 work 档默认问句：不提示「想听当时原话可以问」；all 档仍然提示', async (t) => {
+  // 两个档位各用一份新库：同一份库里先 recall 过的条目会进冷却，第二次拿不到 gist。
+  const workDir = mkdtempSync(join(tmpdir(), 'life-smm-work-hint-'))
+  const allDir = mkdtempSync(join(tmpdir(), 'life-smm-all-hint-'))
+  t.after(() => { rmSync(workDir, { recursive: true, force: true }); rmSync(allDir, { recursive: true, force: true }) })
+  seed(workDir)
+  seed(allDir)
+  const workText = await runCue(workDir, 'sess-work-hint', '部署 复盘 护手霜', { mode: 'work' })
+  assert.ok(workText.includes(GIST), 'work mode injects the gist')
+  assert.ok(!workText.includes('（想听当时原话可以问）'), 'work mode never offers the raw text it will not give')
+  const allText = await runCue(allDir, 'sess-all-hint', '部署 复盘 护手霜')
+  assert.ok(allText.includes('（想听当时原话可以问）'), 'all mode keeps the hint')
+})
+
+test('v2.58 cue_noise 跳过时 trace 也带 memoryMode', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-smm-noise-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  seed(dir)
+  await runCue(dir, 'sess-noise', '好的', { mode: 'work' })
+  const trace = readTrace(dir, 'sess-noise', 1)
+  assert.equal(trace?.reason, 'cue_noise')
+  assert.equal(trace?.governance?.memoryMode, 'work')
+})
+
+test('v2.58 拉模式 life_recall 也受会话档位约束：work 只给有 gist 的 episode，不回退原文', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-smm-pull-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  seed(dir)
+  const store = new LifeStore(join(dir, 'life.db'), { backup: false })
+  try {
+    const core = new LifeCore(store)
+    const tool = createRecallTool({ core, store, subjectId: 'default' })
+    store.setSessionMemoryMode({ sessionId: 'sess-pull-work', mode: 'work', now: Date.now() })
+    const workOut = await tool.execute({ query: '部署 复盘 教训 护手霜' }, { agent: { session: { id: 'sess-pull-work' } } })
+    assert.equal(workOut.ok, true)
+    assert.ok(workOut.items.length >= 1, 'work pull returns the gist hit')
+    assert.ok(workOut.items.every((item) => item.kind === 'episode'), 'work pull drops memory entries')
+    assert.ok(workOut.items.some((item) => item.text.includes('留一天缓冲')), 'work pull uses the gist')
+    assert.ok(workOut.items.every((item) => !item.text.includes('太赶了')), 'work pull never falls back to raw')
+    assert.ok(!workOut.items.some((item) => item.text.includes('第二格')), 'work pull drops memory entries entirely')
+    // 默认（没设档位）= all：照旧返回原文/条目。
+    const allOut = await tool.execute({ query: '部署 复盘 教训 护手霜' }, { agent: { session: { id: 'sess-pull-all' } } })
+    assert.equal(allOut.ok, true)
+    assert.ok(allOut.items.length >= 1)
+    assert.ok(allOut.items.some((item) => item.text.includes('太赶了') || item.text.includes('第二格')), 'all pull keeps raw content')
+  } finally { store.close() }
 })
 
 test('v2.58 /life-memory 命令：无参看当前，带参切档，中文别名与非法参数', async (t) => {
