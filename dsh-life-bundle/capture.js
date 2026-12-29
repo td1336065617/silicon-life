@@ -17,6 +17,7 @@ import { EgressCoverageGate } from '../life-core/egress-coverage.mjs'
 import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
 import { resolveRecallCooldownHours, injectedWithinWindow } from '../life-core/recall-governance.mjs'
+import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import {
   resolveRecallQualitySettings, classifyCueNoise, relevanceFloorForCue,
   filterUncertainCandidates, dedupeNearDuplicates,
@@ -2690,6 +2691,11 @@ export function apply(ctx, config = {}) {
       }
       const recallRetrievedAt = steadyNow()
       if (hits.length > 0) {
+        // v2.39.0 时间意图（trace 用；过滤本身在 core.recall 里做）。
+        const timeIntentInfo = detectTimeIntent(current.content)
+        const traceEntityHits = [...new Set(
+          hits.flatMap((hit) => (Array.isArray(hit?.entityHits) ? hit.entityHits : [])),
+        )].slice(0, 10)
         const candidates = hits.map((hit) => {
           // Sensitivity/trust are inherited from the episode's stored
           // source_envelopes row; a missing envelope is conservative
@@ -2966,6 +2972,9 @@ export function apply(ctx, config = {}) {
               },
               scores: hits[0]?.hybridVersion ? { hybridVersion: hits[0].hybridVersion } : null,
               hybridVersion: hits[0]?.hybridVersion ?? null,
+              // v2.39.0: 时间意图（current / past）与命中的实体（只记名字，不记正文）
+              timeIntent: { intent: timeIntentInfo.intent, matched: timeIntentInfo.matched },
+              entityHits: traceEntityHits,
               checked: perCandidate,
               suppressed: [...suppressedMap.values()],
               selected: gated.selected.map(traceEntry),

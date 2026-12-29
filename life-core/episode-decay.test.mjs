@@ -72,3 +72,28 @@ test('apply: soft-deletes only eligible, writes audit, is idempotent, and FTS lo
     assert.equal(second.episodes, 0, 'second run is a no-op')
   } finally { store.close() }
 })
+
+test('v2.39.0 decay 按使用加强：用过的保留期 ×(1+次数)；stale（很久没再用）→ eligible', () => {
+  const store = new LifeStore(':memory:', { backup: false })
+  try {
+    const add = (id, daysAgo) => store.appendEpisode({
+      id, subjectId: 'default', content: `内容 ${id}`, createdAt: NOW - daysAgo * DAY, role: 'user',
+    })
+    add('e-old-used', 200)
+    add('e-recent-used', 200)
+    add('e-twice-used', 200)
+    store.addRecallTrace({ id: 'recall:t-old', cue: ['x'], injectedIds: ['e-old-used'], selectedIds: ['e-old-used'], createdAt: NOW - 150 * DAY })
+    store.addRecallTrace({ id: 'recall:t-new', cue: ['x'], injectedIds: ['e-recent-used'], selectedIds: ['e-recent-used'], createdAt: NOW - 5 * DAY })
+    store.addRecallTrace({ id: 'recall:t-twice1', cue: ['x'], injectedIds: ['e-twice-used'], selectedIds: ['e-twice-used'], createdAt: NOW - 70 * DAY })
+    store.addRecallTrace({ id: 'recall:t-twice2', cue: ['x'], injectedIds: ['e-twice-used'], selectedIds: ['e-twice-used'], createdAt: NOW - 70 * DAY + 1000 })
+
+    const plan = planEpisodeDecay(store.db, { subjectId: 'default', now: NOW, days: 30 })
+    // e-old-used: 最后一次使用 150 天前 + 30×2 = 90 天保留 → 已过期 → eligible
+    assert.ok(plan.ids.includes('e-old-used'), 'stale used episode eventually becomes eligible')
+    // e-recent-used: 5 天前用过 → 保留
+    assert.ok(!plan.ids.includes('e-recent-used'))
+    // e-twice-used: 用过两次 → 保留期 ×3 = 90 天（70 天前用过 → 还没到 90 天）→ 保留
+    assert.ok(!plan.ids.includes('e-twice-used'))
+    assert.equal(plan.counts.keptUsed, 2)
+  } finally { store.close() }
+})

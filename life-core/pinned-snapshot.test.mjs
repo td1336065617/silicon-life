@@ -69,3 +69,15 @@ test('v2.38 pinned: owner 人物卡进块（名字/称呼/关系/备注）；上
   const count = (big.match(/^- /gm) ?? []).length
   assert.ok(count <= PINNED_SNAPSHOT.maxPinnedEntries, `entries ${count} <= ${PINNED_SNAPSHOT.maxPinnedEntries}`)
 })
+
+test('v2.39.0 pinned: owner 人物卡两段化 — 稳定常驻（稳定：）与近期（近期：）都进块', () => {
+  const store = setup()
+  upsertPerson(store.db, {
+    subjectId: 'default', externalId: '10001', displayName: '阿鱼', alias: '主人', relation: '主人',
+    staticNote: '喜欢蓝色，做设计', dynamicNote: '最近在准备考试', isOwner: true,
+  })
+  const text = buildPinnedSectionText(loadPinnedSnapshot(store, 'default'))
+  assert.ok(text.includes('稳定：喜欢蓝色，做设计'))
+  assert.ok(text.includes('近期：最近在准备考试'))
+  assert.ok(text.length <= PINNED_SNAPSHOT.maxChars)
+})

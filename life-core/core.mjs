@@ -17,6 +17,8 @@ import { relationshipRecallFor } from './relationship-recall.mjs'
 import { correctedEpisodeIds, downweightCorrected, injectedInOtherSessions } from './recall-governance.mjs'
 import { mmrSelect, applyRecentInjectedDecay } from './recall-diversity.mjs'
 import { applyMemoryTierPriority } from './memory-tiers.mjs'
+import { filterHitsByTimeWindow } from './recall-time.mjs'
+import { findQueryEntities, evidenceEpisodeIdsForEntities, applyEntityBoost } from './recall-entities.mjs'
 
 const RECALL_TRUST_LEVELS = new Set(['trusted_user', 'derived', 'untrusted'])
 
@@ -533,6 +535,7 @@ export class LifeCore {
   _recallSync(query, {
     sessionId = null, turnId = null, budget = 5, candidateLimit = null, subjectId = 'default',
     mmr = false, mmrLambda = 0.7, recentDecay = false, recentDecayHours = 24, recentDecayFactor = 0.7,
+    timeIntent = null, timeWindow = true, entityBoost = true,
   } = {}) {
     const started = this.now()
     // v1.0 batch 2: `candidateLimit` decouples the candidate pool from the
@@ -559,6 +562,27 @@ export class LifeCore {
       hits.push(hit)
       if (hits.length >= poolLimit) break
     }
+    // v2.39.0 时间窗召回：默认只放现在有效的条目；问句带「以前/上次…」→ 放宽（episode 不受影响）。
+    try {
+      if (timeWindow !== false) {
+        const tw = filterHitsByTimeWindow(hits, { query, now: started, intent: timeIntent })
+        if (tw.suppressed.length > 0) hits = tw.kept
+      }
+    } catch { /* best effort，不挡召回 */ }
+    // v2.39.0 实体信号：问句命中已确认实体 → 提到它的记忆排前（只调顺序，不改范围/内容）。
+    try {
+      if (entityBoost !== false) {
+        const entityMatches = findQueryEntities(this.store?.db, { subjectId, query })
+        if (entityMatches.length > 0) {
+          const evidenceIds = evidenceEpisodeIdsForEntities(this.store?.db, {
+            subjectId, entityIds: entityMatches.map((item) => item.entityId),
+          })
+          if (applyEntityBoost(hits, entityMatches, { evidenceEpisodeIds: evidenceIds }) > 0) {
+            hits = hits.slice().sort((a, b) => (Number(b.entityScore) || 0) - (Number(a.entityScore) || 0))
+          }
+        }
+      }
+    } catch { /* best effort，不挡召回 */ }
     // v2.38.0 最近注入软衰减：别的对话窗口最近 24h 注入过的 id 排到最后（不删）。
     if (recentDecay === true && hits.length > 1) {
       try {
@@ -654,6 +678,8 @@ export class LifeCore {
           ? null : Number(row.last_recalled_at),
         importance: Number.isFinite(Number(row.importance)) ? Number(row.importance) : undefined,
         trust: this._entryTrustLevel(row),
+        valid_from: row.valid_from === null || row.valid_from === undefined ? null : Number(row.valid_from),
+        valid_to: row.valid_to === null || row.valid_to === undefined ? null : Number(row.valid_to),
       }
     }
     let episode = null
@@ -757,6 +783,7 @@ export class LifeCore {
     sessionId = null, turnId = null, budget = 5, candidateLimit = null, now = null, deadlineMs = null, turnKey = null,
     subjectId = 'default',
     mmr = false, mmrLambda = 0.7, recentDecay = false, recentDecayHours = 24, recentDecayFactor = 0.7,
+    timeIntent = null, timeWindow = true, entityBoost = true,
   } = {}) {
     // The deadline is measured on THIS clock; `now` only drives recency
     // scoring (tests may inject a fixed scoring clock without breaking the
@@ -796,6 +823,15 @@ export class LifeCore {
       metaOf: (key) => this._recallMetaFor(key, canonical, ftsByKey),
     })
 
+    // v2.39.0 时间窗召回：默认只放现在有效的条目；问句带「以前/上次…」→ 放宽。
+    // 只筛 memory_entry（episode 原文不受影响）；被筛掉的记在 ranked 之外的 suppressed。
+    try {
+      if (timeWindow !== false) {
+        const timeFiltered = filterHitsByTimeWindow(ranked, { query: String(query ?? ''), now: scoringNow, intent: timeIntent })
+        if (timeFiltered.suppressed.length > 0) ranked.splice(0, ranked.length, ...timeFiltered.kept)
+      }
+    } catch { /* best effort，不挡召回 */ }
+
     // v2.7.0 关系进召回：query 提到某个关系对象时，命中其证据的条目 +0.08 分并重排。
     // 只影响排序；不改召回语义的其他部分，也不改条目的内容/证据。
     let relationshipMatched = null
@@ -817,6 +853,23 @@ export class LifeCore {
         }
       }
     } catch { relationshipMatched = null }
+
+    // v2.39.0 实体信号进检索打分：问句命中已确认实体 → 提到它的记忆 hybridScore +entityScore（≤0.10）。
+    try {
+      if (entityBoost !== false) {
+        const entityMatches = findQueryEntities(this.store?.db, { subjectId, query: String(query ?? '') })
+        if (entityMatches.length > 0) {
+          const evidenceIds = evidenceEpisodeIdsForEntities(this.store?.db, {
+            subjectId, entityIds: entityMatches.map((item) => item.entityId),
+          })
+          if (applyEntityBoost(ranked, entityMatches, { evidenceEpisodeIds: evidenceIds }) > 0) {
+            ranked.sort((a, b) => Number(b.hybridScore) - Number(a.hybridScore)
+              || Number(b.relNorm) - Number(a.relNorm)
+              || String(a.key).localeCompare(String(b.key)))
+          }
+        }
+      }
+    } catch { /* best effort，不挡召回 */ }
 
     // v2.22.0 记忆分层：语义层（memory_entry）+0.06；72h 内 episode +0.02（近期原文入口）。
     // 只调排序；范围/内容/证据都不动，episode 不会被踢出去。
@@ -902,6 +955,7 @@ export class LifeCore {
         ...(candidate.corrected ? { corrected: true } : {}),
         ...(candidate.semanticLayer ? { semanticLayer: true } : {}),
         ...(candidate.recentEpisode ? { recentEpisode: true } : {}),
+        ...(candidate.entityHits ? { entityHits: candidate.entityHits, entityScore: candidate.entityScore } : {}),
         score: candidate.hybridScore,
         relNorm: candidate.relNorm,
         semanticScore: candidate.semanticScore,
@@ -916,6 +970,8 @@ export class LifeCore {
         ftsRank: candidate.ftsRank,
         vecRank: candidate.vecRank,
         hybridVersion: candidate.hybridVersion,
+        valid_from: candidate.valid_from ?? null,
+        valid_to: candidate.valid_to ?? null,
         degrade: vector.degrade ?? null,
         rank: hits.length + 1,
       })

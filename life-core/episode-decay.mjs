@@ -22,6 +22,9 @@ export const EPISODE_DECAY_DEFAULTS = Object.freeze({
   days: 30,
   maxDays: 3650,
   sampleSize: 20,
+  // v2.39.0 衰减按使用加强：用过的 episode 保留期限 ×(1+使用次数)，封顶 5 倍；
+  // 用过的也会在「上次使用 + days×倍率」之后过期（不是永久保留）。
+  maxUsageMultiplier: 5,
 })
 
 function parseArray(text) {
@@ -46,53 +49,69 @@ function episodeIdFromRef(ref) {
   return value.length > 0 ? value : null
 }
 
-/** 收集「被用过」的 episode id 集合（subject 内）。 */
-export function collectUsedEpisodeIds(db, subjectId = 'default') {
-  const used = new Set()
-  const add = (id) => { if (typeof id === 'string' && id.length > 0) used.add(id) }
+/**
+ * v2.39.0：收集每个 episode 的「使用」记录（subject 内）。
+ * @returns {Map<string, {count: number, lastUsedAt: number|null}>}
+ */
+export function collectEpisodeUsage(db, subjectId = 'default') {
+  const usage = new Map()
+  const touch = (id, at = null) => {
+    if (typeof id !== 'string' || id.length === 0) return
+    const cur = usage.get(id) ?? { count: 0, lastUsedAt: null }
+    cur.count += 1
+    const ts = Number.isFinite(Number(at)) && Number(at) > 0 ? Number(at) : null
+    if (ts !== null && (cur.lastUsedAt === null || ts > cur.lastUsedAt)) cur.lastUsedAt = ts
+    usage.set(id, cur)
+  }
   try {
-    for (const row of db.prepare('SELECT injected_ids_json, selected_ids_json FROM recall_traces').all()) {
-      for (const id of parseIdList(row.injected_ids_json)) add(id)
-      for (const id of parseIdList(row.selected_ids_json)) add(id)
+    for (const row of db.prepare('SELECT injected_ids_json, selected_ids_json, created_at FROM recall_traces').all()) {
+      // 一条 trace 里 injected 与 selected 常常是同一批 id：按 trace 去重后只算一次「使用」。
+      const ids = new Set([...parseIdList(row.injected_ids_json), ...parseIdList(row.selected_ids_json)])
+      for (const id of ids) touch(id, row.created_at)
     }
   } catch { /* pre-trace schema: ignore */ }
   try {
-    for (const row of db.prepare('SELECT source_refs_json FROM diary_entries WHERE subject_id = ?').all(subjectId)) {
-      for (const id of parseIdList(row.source_refs_json)) add(id)
+    for (const row of db.prepare('SELECT source_refs_json, created_at FROM diary_entries WHERE subject_id = ?').all(subjectId)) {
+      for (const id of parseIdList(row.source_refs_json)) touch(id, row.created_at)
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare('SELECT evidence_refs_json FROM memory_entries WHERE subject_id = ?').all(subjectId)) {
+    for (const row of db.prepare('SELECT evidence_refs_json, created_at FROM memory_entries WHERE subject_id = ?').all(subjectId)) {
       for (const ref of parseArray(row.evidence_refs_json)) {
-        if (ref && typeof ref === 'object' && ref.type === 'episode') add(ref.id)
-        else if (typeof ref === 'string') add(ref.startsWith('episode:') ? episodeIdFromRef(ref) : ref)
+        if (ref && typeof ref === 'object' && ref.type === 'episode') touch(ref.id, row.created_at)
+        else if (typeof ref === 'string') touch(ref.startsWith('episode:') ? episodeIdFromRef(ref) : ref, row.created_at)
       }
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare('SELECT episode_id FROM episode_corrections').all()) add(row.episode_id)
+    for (const row of db.prepare('SELECT episode_id, created_at FROM episode_corrections').all()) touch(row.episode_id, row.created_at)
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare('SELECT evidence_ref FROM relationship_evidence WHERE subject_id = ?').all(subjectId)) {
-      add(episodeIdFromRef(row.evidence_ref))
+    for (const row of db.prepare('SELECT evidence_ref, observed_at FROM relationship_evidence WHERE subject_id = ?').all(subjectId)) {
+      touch(episodeIdFromRef(row.evidence_ref), row.observed_at)
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare("SELECT evidence_ref FROM relation_evidence WHERE subject_id = ? AND (evidence_kind IS NULL OR evidence_kind = 'episode')").all(subjectId)) {
-      add(episodeIdFromRef(row.evidence_ref))
+    for (const row of db.prepare("SELECT evidence_ref, observed_at FROM relation_evidence WHERE subject_id = ? AND (evidence_kind IS NULL OR evidence_kind = 'episode')").all(subjectId)) {
+      touch(episodeIdFromRef(row.evidence_ref), row.observed_at)
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare('SELECT source_ref FROM encoding_candidates WHERE subject_id = ?').all(subjectId)) {
-      add(typeof row.source_ref === 'string' ? row.source_ref : null)
+    for (const row of db.prepare('SELECT source_ref, created_at FROM encoding_candidates WHERE subject_id = ?').all(subjectId)) {
+      touch(typeof row.source_ref === 'string' ? row.source_ref : null, row.created_at)
     }
   } catch { /* best effort */ }
   try {
-    for (const row of db.prepare("SELECT owner_id FROM context_tags WHERE subject_id = ? AND owner_kind = 'episode'").all(subjectId)) {
-      add(row.owner_id)
+    for (const row of db.prepare("SELECT owner_id, updated_at FROM context_tags WHERE subject_id = ? AND owner_kind = 'episode'").all(subjectId)) {
+      touch(row.owner_id, row.updated_at)
     }
   } catch { /* best effort */ }
-  return used
+  return usage
+}
+
+/** 收集「被用过」的 episode id 集合（subject 内）。 */
+export function collectUsedEpisodeIds(db, subjectId = 'default') {
+  return new Set(collectEpisodeUsage(db, subjectId).keys())
 }
 
 /** 只读盘点：counts + eligible id 列表（按 created_at 升序，最老的在前）。 */
@@ -103,7 +122,7 @@ export function planEpisodeDecay(db, {
     Math.max(1, Number(days) || EPISODE_DECAY_DEFAULTS.days))
   const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now()
   const cutoff = nowMs - dayCount * 86_400_000
-  const used = collectUsedEpisodeIds(db, subjectId)
+  const usage = collectEpisodeUsage(db, subjectId)
   const rows = db.prepare('SELECT id, created_at FROM episodes WHERE subject_id = ? AND deleted = 0').all(subjectId)
   const eligible = []
   let keptRecent = 0
@@ -111,7 +130,17 @@ export function planEpisodeDecay(db, {
   for (const row of rows) {
     const createdAt = Number(row.created_at) || 0
     if (createdAt >= cutoff) { keptRecent += 1; continue }
-    if (used.has(row.id)) { keptUsed += 1; continue }
+    const used = usage.get(row.id) ?? null
+    if (used) {
+      // v2.39.0：用过的 episode 不是永久保留——保留期 ×(1+次数)（封顶 maxUsageMultiplier），
+      // 锚在「上次使用」（未知则按创建时间）。过了保留期才进 eligible。
+      const multiplier = 1 + Math.min(
+        EPISODE_DECAY_DEFAULTS.maxUsageMultiplier - 1,
+        Math.max(0, Number(used.count) || 0),
+      )
+      const anchor = Math.max(createdAt, Number.isFinite(Number(used.lastUsedAt)) ? Number(used.lastUsedAt) : 0)
+      if (nowMs < anchor + dayCount * multiplier * 86_400_000) { keptUsed += 1; continue }
+    }
     eligible.push({ id: row.id, createdAt })
   }
   eligible.sort((a, b) => a.createdAt - b.createdAt || String(a.id).localeCompare(String(b.id)))
@@ -126,7 +155,7 @@ export function planEpisodeDecay(db, {
       eligible: ids.length,
       keptRecent,
       keptUsed,
-      used: used.size,
+      used: usage.size,
     },
     sample: ids.slice(0, EPISODE_DECAY_DEFAULTS.sampleSize),
     ids,

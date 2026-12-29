@@ -1,5 +1,23 @@
 # 硅基生命 CHANGELOG
 
+## [2.39.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1422/1422；bundle 176/176）
+
+### 改动（GitHub 高星记忆项目调研落地：时间窗召回 / 实体信号 / people 两段化 / 衰减按使用加强 / 小 eval）
+- 用户看了《硅基生命-GitHub高星记忆项目调研.md》（18 个高星项目）后说「按你推荐来吧」；本版落地报告 §4 的 5 项（没做群/私聊隔离——用户决定）。
+- **时间窗 + 时间意图召回**：新 `life-core/recall-time.mjs`——`detectTimeIntent`（以前/上次/上周… → past 放宽；现在/默认 → current）、`filterHitsByTimeWindow`（默认只放 valid_from<=now 且 valid_to 为空或 >now 的 memory_entry，episode 不受影响；过期→`expired`，未到期→`not_yet_valid`）、`expireDueEntries`（valid_to 到期的 active 条目置 `expired`，不删原文，幂等）；`core.mjs` 两条召回路径加 `timeIntent/timeWindow` 选项；sleep 4b2 调 `expireDueEntries`（`decisions.applied.expired`）；trace 记 `timeIntent`。
+- **实体信号进检索打分**：新 `life-core/recall-entities.mjs`——`findQueryEntities`（entity_aliases join confirmed entities，canonical/别名 ≥2 字出现在问句里）、`evidenceEpisodeIdsForEntities`（已确认关系的 relation_evidence → episode）、`applyEntityBoost`（`entityHits` + `entityScore` = min(0.10, 0.05×命中数)，加进 hybridScore；sync 路径按 entityScore 稳定排序）；`core.mjs` 接进；trace 记 `entityHits`（只记别名）。
+- **people 两段化 static + dynamic**：schema **v9→v10**（`CURRENT_SCHEMA_VERSION=10`、`v10-people-notes`，people 加 `static_note`/`dynamic_note` 幂等 ALTER）；`people.mjs` 两字段（200 字，`PERSON_STATIC_NOTE_TOO_LONG`/`PERSON_DYNAMIC_NOTE_TOO_LONG`）；`pinned-snapshot.mjs` owner 行「稳定：」「近期：」（maxOwnerChars 240 / maxChars 520）；3210 人物卡两栏（ui.1103/1104，CLIENT_I18N_KEYS 已加）；`/api/people` 透传。
+- **衰减按使用加强**：新 `life-core/usage-decay.mjs`——`usageHalfLifeDays`（30 天起，recall_count×10（≤6）+ unique_query×5（≤4）+ usage_score×30 + 近 30 天被召回 +30，封顶 180；没被召回过的仍旧 30 天）；sleep 4c 用 `0.5^(age/usageHalfLifeDays)`；`episode-decay.mjs` 改 `collectEpisodeUsage`（count/lastUsedAt），用过的保留期 ×(1+次数)（封顶 5 倍），stale 后仍进 eligible。
+- **小 eval harness**：新 `life-core/eval-harness.mjs` + `eval-queries.json`（10 条 memory_entries + 1 episode + 2 实体 + 1 关系；4 条 case：time-current / time-past / entity-xiaolin / mmr-study），`runEval()` 输出 measured vs baseline + decay 数值；实测 measured 4/4、baseline 1/4；`node eval-harness.mjs` 可直接跑。
+- 测试：life-core **1422**（+16：recall-time 4、recall-entities 4、usage-decay 3、eval 2、people +1、pinned +1、episode-decay +1）；bundle **176**（不变）；旧测试 schema 9→10 全部 bump（migration-v1-v3/v3-v4/v4-v5/v5-v6、startup-guard-v08、experiment-te-a、export-audit、import-preview、delete-propagate-v4、people.test）。
+- 反向验证 6 处均先红后绿：去 valid_to 过滤→2 红；entityBoost 默认 false→2 红；usageHalfLifeDays 恒 30→3 红；expireDueEntries 恒 0→1 红；episode-decay 倍率恒 1→1 红；v10 不加 static_note→5 红。
+- 不改 live 契约 v15；people 真数据未建。**schema v10 需 life-ui 重启（或 CLI migrate）升级；capture/core 改动需 DSH 重启才生效**（lead 最后做）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.39.md》（含调研对照表、没照搬清单、已知限制）；白名单；README 2.39.0；两包 package.json 2.39.0。
+
 ## [2.38.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1406/1406；bundle 176/176）

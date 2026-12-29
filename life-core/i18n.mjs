@@ -1194,6 +1194,8 @@ export const MESSAGES = Object.freeze({
     "ui.1100": "删除这个人？",
     "ui.1101": "意思相近的记忆不一起塞（MMR 多样性）",
     "ui.1102": "别的对话最近用过的记忆降权（×0.7）",
+    "ui.1103": "稳定（称呼 / 关系 / 口味；常驻）",
+    "ui.1104": "近期（最近在忙什么；会变）",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2353,6 +2355,8 @@ export const MESSAGES = Object.freeze({
     "ui.1100": "Delete this person?",
     "ui.1101": "Avoid near-duplicate memories in one injection (MMR)",
     "ui.1102": "Demote memories recently injected in another chat (×0.7)",
+    "ui.1103": "Stable (name / relation / tastes; always on)",
+    "ui.1104": "Recent (what they are up to; changes)",
   }),
 })
 

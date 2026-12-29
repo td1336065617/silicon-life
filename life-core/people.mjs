@@ -2,7 +2,9 @@
  * people.mjs — v2.35.0「关系系统 v2」：人物档案（谁在跟它说话）。
  *
  * 表（schema v9，见 migrations.mjs ensureV9Ddl）：
- *   people(id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at)
+ *   people(id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner,
+ *          static_note, dynamic_note, created_at, updated_at)
+ * v2.39.0（schema v10）：static_note（稳定：称呼/关系/口味）+ dynamic_note（近期活动）两段化。
  *
  * 与 relationships 的关系：
  *   - relationships：从对话里归纳出来的「关系印象」（摘要 + 证据），由 diary-policy / relationship process 写；
@@ -23,6 +25,8 @@ export const PEOPLE_LIMITS = Object.freeze({
   aliasChars: 40,
   relationChars: 40,
   noteChars: 200,
+  staticNoteChars: 200,
+  dynamicNoteChars: 200,
   maxWeight: 100,
   maxPeople: 200,
 })
@@ -35,6 +39,8 @@ export const PEOPLE_CODES = Object.freeze({
   PERSON_ALIAS_TOO_LONG: 'PERSON_ALIAS_TOO_LONG',
   PERSON_RELATION_TOO_LONG: 'PERSON_RELATION_TOO_LONG',
   PERSON_NOTE_TOO_LONG: 'PERSON_NOTE_TOO_LONG',
+  PERSON_STATIC_NOTE_TOO_LONG: 'PERSON_STATIC_NOTE_TOO_LONG',
+  PERSON_DYNAMIC_NOTE_TOO_LONG: 'PERSON_DYNAMIC_NOTE_TOO_LONG',
   PERSON_WEIGHT_INVALID: 'PERSON_WEIGHT_INVALID',
   PERSON_EXTERNAL_CONFLICT: 'PERSON_EXTERNAL_CONFLICT',
   PERSON_LIMIT: 'PERSON_LIMIT',
@@ -56,6 +62,8 @@ function view(row) {
     relation: row.relation ?? null,
     weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
     note: row.note ?? null,
+    staticNote: row.static_note ?? null,
+    dynamicNote: row.dynamic_note ?? null,
     isOwner: Number(row.is_owner) === 1,
     createdAt: Number(row.created_at),
     updatedAt: Number(row.updated_at),
@@ -109,7 +117,8 @@ function tooLong(text, max, code) {
  * @returns {{ok:true, person:object, created:boolean}|{ok:false, code:string}}
  */
 export function upsertPerson(db, {
-  id = null, subjectId = 'default', externalId, displayName, alias, relation, weight, note, isOwner, now = Date.now(),
+  id = null, subjectId = 'default', externalId, displayName, alias, relation, weight, note,
+  staticNote, dynamicNote, isOwner, now = Date.now(),
 } = {}) {
   const sid = String(subjectId || 'default')
   let current = null
@@ -153,6 +162,20 @@ export function upsertPerson(db, {
     const t = noteOut && noteOut.length > PEOPLE_LIMITS.noteChars ? { ok: false, code: PEOPLE_CODES.PERSON_NOTE_TOO_LONG } : null
     if (t) return t
   }
+  let staticNoteOut = current ? current.staticNote : null
+  if (staticNote !== undefined) {
+    staticNoteOut = cleanPersonText(staticNote) || null
+    const t = staticNoteOut && staticNoteOut.length > PEOPLE_LIMITS.staticNoteChars
+      ? { ok: false, code: PEOPLE_CODES.PERSON_STATIC_NOTE_TOO_LONG } : null
+    if (t) return t
+  }
+  let dynamicNoteOut = current ? current.dynamicNote : null
+  if (dynamicNote !== undefined) {
+    dynamicNoteOut = cleanPersonText(dynamicNote) || null
+    const t = dynamicNoteOut && dynamicNoteOut.length > PEOPLE_LIMITS.dynamicNoteChars
+      ? { ok: false, code: PEOPLE_CODES.PERSON_DYNAMIC_NOTE_TOO_LONG } : null
+    if (t) return t
+  }
   let weightOut = current ? current.weight : null
   if (weight !== undefined) {
     if (weight === null || weight === '') weightOut = null
@@ -176,14 +199,15 @@ export function upsertPerson(db, {
 
   if (current) {
     db.prepare(`UPDATE people SET external_id = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
-      is_owner = ?, updated_at = ? WHERE subject_id = ? AND id = ?`)
-      .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, ownerOut ? 1 : 0, now, sid, current.id)
+      static_note = ?, dynamic_note = ?, is_owner = ?, updated_at = ? WHERE subject_id = ? AND id = ?`)
+      .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0, now, sid, current.id)
     return { ok: true, created: false, person: getPerson(db, { id: current.id, subjectId: sid }) }
   }
   const newId = `person:${randomUUID()}`
-  db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, ownerOut ? 1 : 0, now, now)
+  db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
+    static_note, dynamic_note, is_owner, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0, now, now)
   return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
 }
 

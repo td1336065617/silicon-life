@@ -128,8 +128,8 @@ test('preview: read-only, no table writes, returns the bound fields and a 0600 o
     for (const key of ['add', 'update', 'skip_tombstoned', 'skip_purged', 'conflicts', 'guards', 'schemaFrom', 'schemaTo', 'fileSha256', 'summary']) {
       assert.ok(Object.hasOwn(res.json, key), `missing ${key}`)
     }
-    assert.equal(res.json.schemaFrom, 9)
-    assert.equal(res.json.schemaTo, 9)
+    assert.equal(res.json.schemaFrom, 10)
+    assert.equal(res.json.schemaTo, 10)
     assert.equal(res.json.fileSha256, c.fileSha256)
     assert.ok(res.json.add > 0, 'a fresh target has rows to add')
     assert.deepEqual(tableCounts(c.store), before, 'preview must not write any table')
@@ -207,7 +207,7 @@ test('preview: a package from a newer schema is refused with IMPORT_SCHEMA_TOO_N
   const c = await boot(t)
   try {
     const before = tableCounts(c.store)
-    const res = await preview(c, { schemaVersion: 10 })
+    const res = await preview(c, { schemaVersion: 11 })
     assert.equal(res.status, 409)
     assert.equal(res.json.code, 'IMPORT_SCHEMA_TOO_NEW')
     assert.deepEqual(tableCounts(c.store), before)

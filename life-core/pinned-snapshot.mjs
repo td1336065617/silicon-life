@@ -7,6 +7,7 @@
  *     （memory_entries: status='active' AND injectable=1 AND tier='core'
  *      AND derivation='direct'），按 importance/strength 取前 N；
  *   - owner 人物卡 = v2.35 people: is_owner=1（display_name/alias/relation/note）。
+ *     v2.39.0 两段化：static_note（稳定事实，常驻）与 dynamic_note（近期活动）。
  * 两者合成一个文本块，由 capture.js 注册成 DSH 系统提示词段（life:pinned，
  * order 10160，在 life:persona 10150 之后、persona suffix 10200 之前）。
  * 内容只在 pin / owner 真的变了才变 → 前缀缓存友好；没有内容就不出块。
@@ -16,8 +17,8 @@
 export const PINNED_SNAPSHOT = Object.freeze({
   maxPinnedEntries: 6,
   maxEntryChars: 80,
-  maxOwnerChars: 120,
-  maxChars: 400,
+  maxOwnerChars: 240,
+  maxChars: 520,
 })
 
 function clean(value) {
@@ -76,6 +77,10 @@ export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
     if (owner.alias) parts.push('称呼：' + clean(owner.alias))
     if (owner.relation) parts.push('关系：' + clean(owner.relation))
     if (owner.note) parts.push('备注：' + clean(owner.note))
+    const staticNote = clean(owner.staticNote ?? owner.static_note ?? '')
+    const dynamicNote = clean(owner.dynamicNote ?? owner.dynamic_note ?? '')
+    if (staticNote) parts.push('稳定：' + staticNote)
+    if (dynamicNote) parts.push('近期：' + dynamicNote)
     if (owner.externalId ?? owner.external_id) parts.push('ID：' + clean(owner.externalId ?? owner.external_id))
     if (parts.length > 0) {
       const card = clip('主人：' + parts.join('；'), PINNED_SNAPSHOT.maxOwnerChars)

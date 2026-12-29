@@ -339,6 +339,9 @@ export function hybridRank({
     const meta = metaOf(key) ?? {}
     // v2.22.0 记忆分层：把 created_at 带出来（memory-tiers 的「近期 episode」窗口要用）
     const createdAt = finiteNumber(meta.created_at ?? meta.createdAt, null)
+    // v2.39.0 时间窗召回：把 valid_from / valid_to 带出来（recall-time 过滤要用）
+    const validFrom = finiteNumber(meta.valid_from ?? meta.validFrom, null)
+    const validTo = finiteNumber(meta.valid_to ?? meta.validTo, null)
     const recency = recencyFrom(meta, now, halfLifeDays)
     const importance = clamp01(meta.importance ?? DEFAULT_HYBRID_IMPORTANCE)
     const trust = trustValue(meta.trust ?? meta.trust_level ?? meta.trustLevel)
@@ -363,6 +366,8 @@ export function hybridRank({
       owner_id: parsed?.owner_id ?? key,
       source_kind: parsed?.owner_type === 'memory_entry' ? 'memory_entry' : 'episode',
       createdAt,
+      valid_from: validFrom,
+      valid_to: validTo,
       relNorm,
       semanticScore,
       lexicalScore,

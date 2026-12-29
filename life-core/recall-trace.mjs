@@ -793,6 +793,40 @@ export function normalizeUsageSignal(input) {
   }
 }
 
+/** v2.39.0: time-awareness intent for one recall pass (`current` | `past`). */
+export const TIME_INTENT_VALUES = Object.freeze(['current', 'past'])
+export const TRACE_ENTITY_HITS_MAX = 10
+
+export function normalizeTraceTimeIntent(input) {
+  if (input === null || input === undefined) return null
+  if (typeof input !== 'object' || Array.isArray(input)) return null
+  const intent = TIME_INTENT_VALUES.includes(input.intent) ? input.intent : 'current'
+  const matched = []
+  for (const raw of asArray(input.matched)) {
+    if (typeof raw !== 'string') continue
+    const word = clip(raw.trim(), 40)
+    if (!word || matched.includes(word)) continue
+    matched.push(word)
+    if (matched.length >= 5) break
+  }
+  return { intent, matched }
+}
+
+/** v2.39.0: aliases of entities the query hit (names only, never content). */
+export function normalizeTraceEntityHits(input) {
+  if (input === null || input === undefined) return []
+  const list = Array.isArray(input) ? input : []
+  const out = []
+  for (const raw of list) {
+    if (typeof raw !== 'string') continue
+    const alias = clip(raw.trim(), 60)
+    if (!alias || out.includes(alias)) continue
+    out.push(alias)
+    if (out.length >= TRACE_ENTITY_HITS_MAX) break
+  }
+  return out
+}
+
 /**
  * v4 (C-15 increment): pure recorder for the weak usage signal. Returns a new
  * trace; the input is untouched. `signal === null` records "no signal".
@@ -861,6 +895,9 @@ export function createRecallTrace(input = {}, options = {}) {
     usage_signal: normalizeUsageSignal(input.usage_signal ?? input.usageSignal),
     // v5 (C-21): context activation block (null for v3/v4 rows).
     context: normalizeTraceContext(input.context),
+    // v2.39.0: time-aware recall intent + entity hits (names only, never content).
+    timeIntent: normalizeTraceTimeIntent(input.timeIntent ?? input.time_intent),
+    entityHits: normalizeTraceEntityHits(input.entityHits ?? input.entity_hits),
     notes: dedupeStrings(input.notes, 50).map((note) => clip(note, MAX_NOTE)),
   }
 
@@ -1015,6 +1052,19 @@ export function validateTrace(trace) {
       }
       if (typeof usage.system_checked !== 'boolean') errors.push('usage_signal.system_checked must be a boolean')
     }
+  }
+  if (trace.timeIntent !== undefined && trace.timeIntent !== null) {
+    const timeIntent = trace.timeIntent
+    if (
+      typeof timeIntent !== 'object' || Array.isArray(timeIntent)
+      || !TIME_INTENT_VALUES.includes(timeIntent.intent) || !Array.isArray(timeIntent.matched)
+    ) {
+      errors.push('timeIntent must be {intent: current|past, matched: []}')
+    }
+  }
+  if (trace.entityHits !== undefined && trace.entityHits !== null) {
+    if (!Array.isArray(trace.entityHits)) errors.push('entityHits must be an array')
+    else if (trace.entityHits.length > TRACE_ENTITY_HITS_MAX) errors.push('entityHits too many')
   }
   for (const stage of ['checked', 'selected', 'injected']) {
     for (const entry of asArray(trace[stage])) {

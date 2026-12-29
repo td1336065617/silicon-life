@@ -56,6 +56,8 @@ import { cosine } from './hybrid-retrieval.mjs'
 import { scanAttachmentCoercion } from './diary-policy.mjs'
 import { estimateTokens, tokensFromUsage, writePrivateJsonAtomic } from './budget.mjs'
 import { Ledger } from './ledger.mjs'
+import { usageHalfLifeDays } from './usage-decay.mjs'
+import { expireDueEntries } from './recall-time.mjs'
 
 export const SLEEP_STATE_FILE = 'sleep-state.json'
 export const SLEEP_STATE_VERSION = 1
@@ -1296,7 +1298,7 @@ export async function runSleepSweep(core, options = {}) {
     deterministic_merges: duplicateGroups,
     model_ops: modelOps.map((op) => ({ ...op, gist: op.gist ? '[gist]' : null })),
     model_op_counts: summarizeOperationList(modelOps),
-    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0 },
+    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0 },
     core: { promoted: [], owner_pinned: [] },
     fallback: null,
   }
@@ -1558,18 +1560,28 @@ export async function runSleepSweep(core, options = {}) {
         decisions.superseded = { ...(decisions.superseded ?? {}), [op.targetId]: created.id }
       }
 
-      // 4c. conservative decay: strength *= 0.5 ** (ageDays/30), floored at
+      // 4b2. v2.39.0 临时事实到期：valid_to 到期的 active 条目置 expired（不删原文）。
+      try {
+        const expiredNow = expireDueEntries(store.db, { subjectId: subjects, now })
+        if (expiredNow.expired > 0) decisions.applied.expired += expiredNow.expired
+      } catch { /* best effort：不挡 sleep */ }
+
+      // 4c. conservative decay: strength *= 0.5 ** (ageDays/halfLife), floored at
       // ARCHIVE_STRENGTH_FLOOR (0.05). Decay NEVER changes status by itself:
       // the design/implementation define no automatic archive rule for sleep,
       // and archiving whole old batches would count as loss and trip the
       // append-only fallback. `archive` is therefore reported as 0.
+      // v2.39.0 衰减按使用加强：halfLife 由 recall_count / unique_query_count /
+      // usage_score / last_recalled_at 拉长（usageHalfLifeDays，封顶 180 天）；
+      // 没被召回过的条目仍是 30 天（行为同前）。
       for (const row of eligibleEntries) {
         const current = store.getMemoryEntry(row.id)
         if (!current || current.status !== 'active') continue
         const age = ageDays(current, now)
         const strength = Number(current.strength ?? 1)
         if (age < 30 || strength <= ARCHIVE_STRENGTH_FLOOR) continue
-        const decayed = Math.round(strength * (0.5 ** (age / DECAY_HALF_LIFE_DAYS)) * 1e6) / 1e6
+        const halfLifeDays = usageHalfLifeDays(current, { now })
+        const decayed = Math.round(strength * (0.5 ** (age / halfLifeDays)) * 1e6) / 1e6
         const nextStrength = Math.max(ARCHIVE_STRENGTH_FLOOR, decayed)
         if (nextStrength >= strength) continue
         store.updateMemoryEntryUnsafe(current.id, { strength: nextStrength, updated_at: now })

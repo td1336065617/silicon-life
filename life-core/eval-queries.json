@@ -1,0 +1,37 @@
+{
+  "now": 1800000000000,
+  "cases": [
+    {
+      "id": "time-current",
+      "kind": "time",
+      "query": "用户现在住在哪里",
+      "expect": ["me-home"],
+      "forbid": ["me-home-old"],
+      "baselineFlags": { "timeWindow": false, "entityBoost": false }
+    },
+    {
+      "id": "time-past",
+      "kind": "time",
+      "query": "用户以前住在哪里",
+      "expect": ["me-home-old"],
+      "baselineFlags": { "timeWindow": false, "entityBoost": false }
+    },
+    {
+      "id": "entity-xiaolin",
+      "kind": "entity",
+      "query": "小林在忙什么项目",
+      "expect": ["me-xiaolin"],
+      "top": ["me-xiaolin"],
+      "baselineFlags": { "timeWindow": false, "entityBoost": false }
+    },
+    {
+      "id": "mmr-study",
+      "kind": "mmr",
+      "query": "用户每天学吉他半小时",
+      "expect": ["me-guitar"],
+      "forbid": ["me-guitar2"],
+      "measuredFlags": { "mmr": true, "mmrLambda": 0.7, "timeWindow": false, "entityBoost": false },
+      "baselineFlags": { "mmr": false, "timeWindow": false, "entityBoost": false }
+    }
+  ]
+}

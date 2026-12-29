@@ -22,10 +22,10 @@ function freshStore(t) {
   return store
 }
 
-test('v2.35.0: schema v9 creates the people table and CURRENT_SCHEMA_VERSION is 9', (t) => {
+test('v2.35.0: schema v10 creates the people table and CURRENT_SCHEMA_VERSION is 10', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 9)
-  assert.equal(getSchemaVersion(store.db), 9)
+  assert.equal(CURRENT_SCHEMA_VERSION, 10)
+  assert.equal(getSchemaVersion(store.db), 10)
   const table = store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'people'").get()
   assert.equal(table?.name, 'people')
   const cols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
@@ -131,7 +131,7 @@ test('v2.35.0: LifeStore methods delegate to people.mjs', (t) => {
   assert.equal(store.deletePerson(made.person.id).ok, true)
 })
 
-test('v2.35.0: a v8 database upgrades to v9 and keeps its data', () => {
+test('v2.35.0: a v8 database upgrades to v10 and keeps its data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'life-people-v8-'))
   try {
     const dbPath = join(dir, 'life.db')
@@ -140,11 +140,42 @@ test('v2.35.0: a v8 database upgrades to v9 and keeps its data', () => {
     store.close()
     const report = runMigrations({ dbPath, backup: false })
     assert.equal(report.fromVersion, 8)
-    assert.equal(report.toVersion, 9)
-    assert.deepEqual(report.applied, [9])
+    assert.equal(report.toVersion, 10)
+    assert.deepEqual(report.applied, [9, 10])
     const s2 = new LifeStore(dbPath, { backup: false })
     assert.ok(s2.db.prepare("SELECT 1 AS f FROM sqlite_master WHERE type = 'table' AND name = 'people'").get())
     assert.equal(s2.db.prepare('SELECT name FROM subjects WHERE id = ?').get('default').name, 'v8 数据')
     s2.close()
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('v2.39.0: people 两段化 — staticNote / dynamicNote 存储、更新、限长', (t) => {
+  const store = freshStore(t)
+  const created = upsertPerson(store.db, {
+    subjectId: 'default', displayName: '阿青', staticNote: '喜欢蓝色，做设计',
+    dynamicNote: '最近在准备考试', now: 1000,
+  })
+  assert.equal(created.ok, true)
+  assert.equal(created.person.staticNote, '喜欢蓝色，做设计')
+  assert.equal(created.person.dynamicNote, '最近在准备考试')
+
+  const updated = upsertPerson(store.db, { id: created.person.id, subjectId: 'default', dynamicNote: '考完了', now: 2000 })
+  assert.equal(updated.ok, true)
+  assert.equal(updated.person.staticNote, '喜欢蓝色，做设计', '没给 staticNote → 沿用旧值')
+  assert.equal(updated.person.dynamicNote, '考完了')
+
+  const cleared = upsertPerson(store.db, { id: created.person.id, subjectId: 'default', staticNote: '', now: 3000 })
+  assert.equal(cleared.person.staticNote, null, '空串 → null')
+  assert.equal(cleared.person.dynamicNote, '考完了')
+
+  const tooLong = upsertPerson(store.db, {
+    id: created.person.id, subjectId: 'default', staticNote: 'x'.repeat(PEOPLE_LIMITS.staticNoteChars + 1), now: 4000,
+  })
+  assert.equal(tooLong.ok, false)
+  assert.equal(tooLong.code, PEOPLE_CODES.PERSON_STATIC_NOTE_TOO_LONG)
+  const tooLong2 = upsertPerson(store.db, {
+    id: created.person.id, subjectId: 'default', dynamicNote: 'y'.repeat(PEOPLE_LIMITS.dynamicNoteChars + 1), now: 4000,
+  })
+  assert.equal(tooLong2.ok, false)
+  assert.equal(tooLong2.code, PEOPLE_CODES.PERSON_DYNAMIC_NOTE_TOO_LONG)
 })

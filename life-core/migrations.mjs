@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 9
+export const CURRENT_SCHEMA_VERSION = 10
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -843,6 +843,16 @@ export function ensureV9Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v10 (v2.39.0): people 两段化 — static_note（稳定）/ dynamic_note（近期）      */
+/* -------------------------------------------------------------------------- */
+
+export function ensureV10Ddl(db) {
+  const have = columnsOf(db, 'people')
+  if (!have.has('static_note')) db.exec('ALTER TABLE people ADD COLUMN static_note TEXT')
+  if (!have.has('dynamic_note')) db.exec('ALTER TABLE people ADD COLUMN dynamic_note TEXT')
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1217,6 +1227,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v9-people',
     apply(db) {
       ensureV9Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 10,
+    name: 'v10-people-notes',
+    apply(db) {
+      ensureV10Ddl(db)
     },
   }),
 ])
