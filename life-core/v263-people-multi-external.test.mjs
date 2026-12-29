@@ -63,20 +63,20 @@ async function withServer(fn) {
 test('v2.63.0: 主 ID + 额外 ID 都能匹配（大小写/空白规整）', (t) => {
   const store = freshStore(t)
   const owner = upsertPerson(store.db, {
-    subjectId: 'default', displayName: '用户', externalId: '1336065617',
+    subjectId: 'default', displayName: '用户', externalId: 'sample-qq-0001',
     externalIds: ' openid-A1 , openid-B2\nopenid-B2 ', isOwner: true,
   })
   assert.equal(owner.ok, true, JSON.stringify(owner))
-  assert.equal(owner.person.externalId, '1336065617', 'QQ 号仍是主 ID')
+  assert.equal(owner.person.externalId, 'sample-qq-0001', 'QQ 号仍是主 ID')
   assert.deepEqual(owner.person.externalIds, ['openid-A1', 'openid-B2'], '逗号/换行拆分 + 去重')
-  assert.equal(findPersonByExternal(store.db, { subjectId: 'default', externalId: '1336065617' }).id, owner.person.id)
+  assert.equal(findPersonByExternal(store.db, { subjectId: 'default', externalId: 'sample-qq-0001' }).id, owner.person.id)
   assert.equal(findPersonByExternal(store.db, { subjectId: 'default', externalId: 'openid-a1' }).id, owner.person.id, '额外 ID 大小写规整')
   assert.equal(resolvePersonBySpeaker(store.db, { subjectId: 'default', speakerId: ' OPENID-B2 ' }).id, owner.person.id)
 
   const updated = upsertPerson(store.db, { id: owner.person.id, subjectId: 'default', displayName: '用户2' })
   assert.equal(updated.ok, true)
   assert.deepEqual(updated.person.externalIds, ['openid-A1', 'openid-B2'], '不传 externalIds 时保留原值')
-  assert.equal(updated.person.externalId, '1336065617')
+  assert.equal(updated.person.externalId, 'sample-qq-0001')
 })
 
 test('v2.63.0: 额外 ID 冲突 / 数量 / 长度校验；额外里和主 ID 相同的会被去掉', (t) => {
@@ -105,7 +105,7 @@ test('v2.63.0: 额外 ID 冲突 / 数量 / 长度校验；额外里和主 ID 相
 test('v2.63.0: ensurePersonForSpeaker 用额外 ID 命中已有的人（不新建）；新 openid 自动建档', (t) => {
   const store = freshStore(t)
   const owner = upsertPerson(store.db, {
-    subjectId: 'default', displayName: '用户', externalId: '1336065617', externalIds: ['openid-owner'], isOwner: true, now: 1000,
+    subjectId: 'default', displayName: '用户', externalId: 'sample-qq-0001', externalIds: ['openid-owner'], isOwner: true, now: 1000,
   }).person
   const hit = ensurePersonForSpeaker(store.db, { subjectId: 'default', externalId: 'openid-owner', displayName: '昵称', now: 5000 })
   assert.equal(hit.ok, true)
@@ -126,7 +126,7 @@ test('v2.63.0: 迁移 v16→v17 加 external_ids_json 列（旧数据保留、�
   const dbPath = join(dir, 'life.db')
   let store = new LifeStore(dbPath, { targetVersion: 16, backup: false })
   store.db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, is_owner, created_at, updated_at, last_seen_at)
-    VALUES ('p1', 'default', '1336065617', '用户', 1, 1, 1, 1)`).run()
+    VALUES ('p1', 'default', 'sample-qq-0001', '用户', 1, 1, 1, 1)`).run()
   store.close()
   const before = new DatabaseSync(dbPath, { readOnly: true })
   const beforeCols = before.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
@@ -139,7 +139,7 @@ test('v2.63.0: 迁移 v16→v17 加 external_ids_json 列（旧数据保留、�
   const row = store.db.prepare("SELECT * FROM people WHERE id = 'p1'").get()
   assert.equal(row.display_name, '用户')
   assert.equal(row.external_ids_json, '[]', '旧行默认 []')
-  const found = findPersonByExternal(store.db, { subjectId: 'default', externalId: '1336065617' })
+  const found = findPersonByExternal(store.db, { subjectId: 'default', externalId: 'sample-qq-0001' })
   assert.equal(found.id, 'p1', '旧的 QQ 号主 ID 照常命中')
   assert.deepEqual(found.externalIds, [])
   const post = postMigrationCheck(store.db)
@@ -150,7 +150,7 @@ test('v2.63.0: 迁移 v16→v17 加 external_ids_json 列（旧数据保留、�
 test('v2.63.0: 导出导入保留额外外部 ID（老包无该字段 → []）', (t) => {
   const store = freshStore(t)
   const owner = upsertPerson(store.db, {
-    subjectId: 'default', displayName: '用户', externalId: '1336065617', externalIds: ['openid-A1'], isOwner: true,
+    subjectId: 'default', displayName: '用户', externalId: 'sample-qq-0001', externalIds: ['openid-A1'], isOwner: true,
   }).person
   const exported = store.exportSubject('default')
   assert.ok(Array.isArray(exported.people) && exported.people.length === 1)
@@ -164,7 +164,7 @@ test('v2.63.0: 导出导入保留额外外部 ID（老包无该字段 → []）'
   assert.equal(res.people, 1)
   const imported = findPersonByExternal(target.db, { subjectId: 'default', externalId: 'openid-A1' })
   assert.equal(imported.id, owner.id)
-  assert.equal(imported.externalId, '1336065617')
+  assert.equal(imported.externalId, 'sample-qq-0001')
 
   const legacy = { ...exported, people: exported.people.map(({ external_ids_json: _drop, ...rest }) => rest) }
   const target2 = new LifeStore(':memory:')
@@ -173,7 +173,7 @@ test('v2.63.0: 导出导入保留额外外部 ID（老包无该字段 → []）'
   target2.ensureLifecycle('default')
   const res2 = target2.importSubject(legacy, { tombstones: [] })
   assert.equal(res2.people, 1)
-  const imported2 = findPersonByExternal(target2.db, { subjectId: 'default', externalId: '1336065617' })
+  const imported2 = findPersonByExternal(target2.db, { subjectId: 'default', externalId: 'sample-qq-0001' })
   assert.deepEqual(imported2.externalIds, [], '老包没有新字段 → 默认 []')
 })
 
@@ -206,18 +206,18 @@ test('v2.63.0: 3210 - 主用户表单两个字段都在（QQ 号/外部 ID + QQ 
   await withServer(async ({ call }) => {
     const owner = await call('/api/people', {
       method: 'POST',
-      body: { displayName: '用户', externalId: '1336065617', externalIds: 'openid-A1, openid-B2' },
+      body: { displayName: '用户', externalId: 'sample-qq-0001', externalIds: 'openid-A1, openid-B2' },
     })
     assert.equal(owner.status, 200, owner.text)
     assert.deepEqual(owner.json.person.externalIds, ['openid-A1', 'openid-B2'])
-    assert.equal(owner.json.person.externalId, '1336065617')
+    assert.equal(owner.json.person.externalId, 'sample-qq-0001')
 
     const read = await call('/api/people')
     assert.equal(Object.keys(read.json.people[0]).includes('externalIds'), true)
-    assert.deepEqual(read.json.people.find((p) => p.externalId === '1336065617').externalIds, ['openid-A1', 'openid-B2'])
+    assert.deepEqual(read.json.people.find((p) => p.externalId === 'sample-qq-0001').externalIds, ['openid-A1', 'openid-B2'])
 
     const bad = await call('/api/people', {
-      method: 'POST', body: { id: owner.json.person.id, externalId: '1336065617', externalIds: 'x'.repeat(65) },
+      method: 'POST', body: { id: owner.json.person.id, externalId: 'sample-qq-0001', externalIds: 'x'.repeat(65) },
     })
     assert.equal(bad.status, 400)
     assert.equal(JSON.stringify(bad.json).includes('PERSON_EXTERNAL_TOO_LONG') || String(bad.text).includes('PERSON_EXTERNAL'), true, bad.text)
