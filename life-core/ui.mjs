@@ -10915,6 +10915,14 @@ async function loadDocProposals() {
       /* ---- v2.58.0 会话级记忆档位（long/work/all）---- */
       if (req.method === 'GET' && url.pathname === '/api/session-memory-modes') {
         const subjectId = readSubjectParam(url)
+        // v2.60.0: a single session can ask for its own mode (the DSH composer
+        // control); without the row (or a bad one) it answers the default all.
+        const wantedSession = nonEmptyString(url.searchParams.get('sessionId'))
+        if (wantedSession) {
+          let mode = 'all'
+          try { mode = store.getSessionMemoryMode(wantedSession, subjectId) } catch { mode = 'all' }
+          return json(res, 200, { ok: true, subject: subjectId, sessionId: wantedSession, mode, defaultMode: 'all' })
+        }
         let modes = []
         try { modes = store.listSessionMemoryModes(subjectId, { limit: 50 }) } catch { modes = [] }
         return json(res, 200, { ok: true, subject: subjectId, modes, defaultMode: 'all' })

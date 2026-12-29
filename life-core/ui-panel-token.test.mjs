@@ -565,11 +565,12 @@ test('panel data tab uses delete-inventory / restore-package and explicit C-08 a
   }
 })
 
-test('client.js source has one tokenless fetch (GET /api/pair); every other fetch goes through api(token, ...) and no legacy delete/restore endpoint exists', () => {
-  // api() + the loopback auto-pair request. The auto-pair GET is the only
-  // tokenless fetch and must carry no token header and no custom headers.
+test('client.js source has only tokenless fetches to GET /api/pair; every other fetch goes through api(token, ...) and no legacy delete/restore endpoint exists', () => {
+  // api() + two loopback auto-pair requests (the panel and the v2.60 composer
+  // memory-mode control). The auto-pair GETs are the only tokenless fetches
+  // and each must carry no token header and no custom headers.
   const fetchSites = CLIENT_SOURCE.match(/\bfetch\(/g) ?? []
-  assert.equal(fetchSites.length, 2, 'api() plus the loopback auto-pair request')
+  assert.equal(fetchSites.length, 3, 'api() plus the panel and composer loopback auto-pair requests')
   assert.match(CLIENT_SOURCE, /'x-life-ui-token': token/)
   const pairIdx = CLIENT_SOURCE.indexOf("'/api/pair'")
   assert.ok(pairIdx > 0, 'the panel must call /api/pair for auto-pairing')
@@ -578,6 +579,13 @@ test('client.js source has one tokenless fetch (GET /api/pair); every other fetc
   assert.ok(pairBlock.includes("credentials: 'omit'"), pairBlock)
   assert.equal(pairBlock.includes('x-life-ui-token'), false, 'the auto-pair request must not carry a token header')
   assert.equal(pairBlock.includes('headers'), false, 'GET /api/pair is a simple CORS request')
+  const modePairIdx = CLIENT_SOURCE.lastIndexOf("'/api/pair'")
+  assert.ok(modePairIdx > pairIdx, 'the composer memory-mode control also calls /api/pair for auto-pairing')
+  const modePairBlock = CLIENT_SOURCE.slice(modePairIdx, modePairIdx + 260)
+  assert.ok(modePairBlock.includes("method: 'GET'"), modePairBlock)
+  assert.ok(modePairBlock.includes("credentials: 'omit'"), modePairBlock)
+  assert.equal(modePairBlock.includes('x-life-ui-token'), false, 'the composer auto-pair request must not carry a token header')
+  assert.equal(modePairBlock.includes('headers'), false, 'GET /api/pair is a simple CORS request')
   assert.equal(/['"]\/api\/delete['"]/.test(CLIENT_SOURCE), false)
   assert.equal(/['"]\/api\/restore['"]/.test(CLIENT_SOURCE), false)
   assert.match(CLIENT_SOURCE, /\/api\/delete-inventory/)

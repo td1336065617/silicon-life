@@ -585,6 +585,19 @@ window.__ModuleLoader__.load({
         'punct.parenOpen': '（',
         'punct.parenClose': '）',
         'punct.comma': '，',
+        /* v2.60.0: session memory mode (composer model menu). */
+        'memoryMode.optionLabel': '记忆注入',
+        'memoryMode.optionAria': '记忆注入方式：{mode}',
+        'memoryMode.paneTitle': '记忆注入档位',
+        'memoryMode.paneHint': '这个会话窗口允许哪类记忆进入自动召回；只影响本窗口，默认「全部记忆」。',
+        'memoryMode.mode.long': '长期记忆',
+        'memoryMode.mode.work': '工作经验记忆',
+        'memoryMode.mode.all': '全部记忆',
+        'memoryMode.desc.long': '只回忆长期的事实、偏好、人物与对话原文；不使用整理出来的经验摘要。',
+        'memoryMode.desc.work': '只回忆整理出来的经验/教训摘要；没有摘要的事件不会回退到原文。',
+        'memoryMode.desc.all': '长期记忆和工作经验都可以注入（默认）。',
+        'memoryMode.saveFailed': '切换失败：{message}',
+        'memoryMode.unavailable': '未连接本地记忆服务，请先在生命记忆面板配对；也可以用 /life-memory 切换。',
       },
       en: {
         'app.title': 'Life Memory',
@@ -1106,6 +1119,19 @@ window.__ModuleLoader__.load({
         'punct.parenOpen': ' (',
         'punct.parenClose': ')',
         'punct.comma': ', ',
+        /* v2.60.0: session memory mode (composer model menu). */
+        'memoryMode.optionLabel': 'Memory',
+        'memoryMode.optionAria': 'Memory injection mode: {mode}',
+        'memoryMode.paneTitle': 'Memory injection mode',
+        'memoryMode.paneHint': 'Which kinds of memory may enter automatic recall in this session window only; default is All memory.',
+        'memoryMode.mode.long': 'Long-term memory',
+        'memoryMode.mode.work': 'Work experience',
+        'memoryMode.mode.all': 'All memory',
+        'memoryMode.desc.long': 'Only long-term facts, preferences, people and raw conversation excerpts; no distilled experience summaries.',
+        'memoryMode.desc.work': 'Only distilled experience/lesson summaries; events without a summary are skipped rather than falling back to raw text.',
+        'memoryMode.desc.all': 'Long-term memory and work experience may both be injected (default).',
+        'memoryMode.saveFailed': 'Could not switch: {message}',
+        'memoryMode.unavailable': 'The local memory service is not paired. Pair it in the Life Memory panel first, or use /life-memory to switch.',
       },
     };
     // Bound by apply() through ctx.locale.bind('life'); before mount or when
@@ -1846,6 +1872,175 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'dsh-life-tt-meta' }, tr('ui.043')))
         : null,
         detailError ? h('div', { className: 'dsh-life-tt-meta' }, detailError) : null);
+    }
+
+    // v2.60.0: session memory mode (long / work / all) in the composer's model
+    // menu — the same row as the reasoning-effort and model options. It reads
+    // and writes the session's mode through the existing local pairing channel
+    // (`/api/session-memory-modes` on the 3210 service), like the turn-tail bar;
+    // no extra host-side wiring is needed.
+    const MEMORY_MODE_VALUES = ['long', 'work', 'all'];
+    const MEMORY_MODE_CSS = [
+      '.dsh-life-mm-opt{display:flex;align-items:center;gap:6px;box-sizing:border-box;width:100%;height:34px;padding:0 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;text-align:start;cursor:pointer}',
+      '.dsh-life-mm-opt:disabled{opacity:.5;cursor:default}',
+      '.dsh-life-mm-opt:hover,.dsh-life-mm-opt:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dsh-life-mm-label{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}',
+      '.dsh-life-mm-state{flex:none;color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-life-mm-chevron{flex:none;width:12px;height:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-life-mm-pane{display:flex;flex-direction:column;min-width:0}',
+      '.dsh-life-mm-hint{margin:0;padding:4px 8px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;overflow-wrap:anywhere}',
+      '.dsh-life-mm-option{display:flex;align-items:flex-start;gap:8px;width:100%;box-sizing:border-box;padding:6px 8px;border:0;border-radius:var(--dsw-radius-md);background:transparent;color:var(--dsw-alias-label-primary);font-family:inherit;font-size:13px;line-height:20px;text-align:start;cursor:pointer}',
+      '.dsh-life-mm-option:hover,.dsh-life-mm-option:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}',
+      '.dsh-life-mm-option:disabled{opacity:.5;cursor:default}',
+      '.dsh-life-mm-radio{flex:none;margin-top:3px;width:14px;height:14px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--dsw-alias-label-tertiary);color:var(--dsw-alias-state-business-primary);font-size:8px;line-height:11px;text-align:center}',
+      '.dsh-life-mm-radio-on{border-color:var(--dsw-alias-state-business-primary)}',
+      '.dsh-life-mm-optionText{display:flex;flex-direction:column;min-width:0;gap:2px}',
+      '.dsh-life-mm-optionLabel{font-size:13px;line-height:20px}',
+      '.dsh-life-mm-optionDesc{color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;overflow-wrap:anywhere}',
+      '.dsh-life-mm-error{color:var(--dsw-alias-state-error-primary);padding:4px 8px;font-size:12px;line-height:18px;overflow-wrap:anywhere}',
+      '@media (prefers-reduced-motion:reduce){.dsh-life-mm-opt,.dsh-life-mm-option{transition:none}}',
+    ].join('');
+    function ensureMemoryModeCss() {
+      try {
+        if (typeof document === 'undefined' || !document || !document.head) return;
+        const marker = 'dsh-life-bundle/memory-mode';
+        if (document.querySelector('style[data-plugin-css="' + marker + '"]')) return;
+        const el = document.createElement('style');
+        el.setAttribute('data-plugin-css', marker);
+        el.textContent = MEMORY_MODE_CSS;
+        document.head.appendChild(el);
+      } catch (error) { /* css is cosmetic only */ }
+    }
+    // Same local auto-pair as the panel: the server only issues tokens to an
+    // explicit loopback Origin. Returns '' when the service is unreachable.
+    async function ensureLifeToken() {
+      const existing = readToken();
+      if (existing) return existing;
+      try {
+        const response = await fetch(readBase() + '/api/pair', { method: 'GET', mode: 'cors', cache: 'no-store', credentials: 'omit' });
+        let value = null;
+        try { value = await response.json(); } catch (error) { value = null; }
+        const raw = value && typeof value.token === 'string' ? value.token.trim() : '';
+        if (response.ok && raw.length >= 16) { saveToken(raw); return raw; }
+      } catch (error) { /* service offline or non-loopback: the caller hides */ }
+      return '';
+    }
+    async function fetchMemoryMode(token, sessionId) {
+      const data = await api(token, '/api/session-memory-modes?sessionId=' + encodeURIComponent(String(sessionId)));
+      const mode = data && typeof data.mode === 'string' ? data.mode : '';
+      return MEMORY_MODE_VALUES.indexOf(mode) === -1 ? 'all' : mode;
+    }
+    // Literal tr() keys (not composed strings) so the i18n dead-key test and
+    // the zh/en parity check see every key.
+    function memoryModeLabel(mode) {
+      return mode === 'long' ? tr('memoryMode.mode.long')
+        : (mode === 'work' ? tr('memoryMode.mode.work') : tr('memoryMode.mode.all'));
+    }
+    function memoryModeDesc(mode) {
+      return mode === 'long' ? tr('memoryMode.desc.long')
+        : (mode === 'work' ? tr('memoryMode.desc.work') : tr('memoryMode.desc.all'));
+    }
+    // Root-menu summary row: "Memory injection  全部记忆 >".
+    function LifeMemoryModeOption(props) {
+      const sessionId = props && props.sessionId;
+      const locked = !!(props && props.locked);
+      const openPane = props && props.openPane;
+      const [mode, setMode] = React.useState(null);
+      React.useEffect(() => {
+        let alive = true;
+        if (!sessionId) return () => { alive = false; };
+        (async () => {
+          const token = await ensureLifeToken();
+          if (!token) return;
+          try {
+            const next = await fetchMemoryMode(token, sessionId);
+            if (alive) setMode(next);
+          } catch (error) { /* offline: hide silently, never raise */ }
+        })();
+        return () => { alive = false; };
+      }, [sessionId]);
+      if (!sessionId || !mode) return null;
+      ensureMemoryModeCss();
+      return h('button', {
+        type: 'button', role: 'menuitem', className: 'dsh-life-mm-opt',
+        'data-model-menu-pane': 'life-memory-mode',
+        'data-dsh-part': 'life-memory-mode-option',
+        'aria-label': tr('memoryMode.optionAria', { mode: memoryModeLabel(mode) }),
+        disabled: locked,
+        onClick: function () {
+          if (typeof openPane === 'function') openPane({ key: 'life-memory-mode', title: tr('memoryMode.paneTitle') });
+        },
+      },
+        h('span', { className: 'dsh-life-mm-label' }, tr('memoryMode.optionLabel')),
+        h('span', { className: 'dsh-life-mm-state' }, memoryModeLabel(mode)),
+        h('svg', {
+          className: 'dsh-life-mm-chevron', viewBox: '0 0 16 16', width: 12, height: 12,
+          fill: 'none', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round',
+          'aria-hidden': 'true',
+        }, h('path', { d: 'M6 3l5 5-5 5' })));
+    }
+    // Detail pane: three radio-style rows, each with its meaning.
+    function LifeMemoryModePane(props) {
+      const sessionId = props && props.sessionId;
+      const locked = !!(props && props.locked);
+      const reportFailure = props && props.reportFailure;
+      const [mode, setMode] = React.useState(null);
+      const [token, setToken] = React.useState('');
+      const [pending, setPending] = React.useState('');
+      const [error, setError] = React.useState('');
+      React.useEffect(() => {
+        let alive = true;
+        if (!sessionId) return () => { alive = false; };
+        (async () => {
+          const nextToken = await ensureLifeToken();
+          if (!alive) return;
+          setToken(nextToken);
+          if (!nextToken) { setError(tr('memoryMode.unavailable')); return; }
+          try {
+            const next = await fetchMemoryMode(nextToken, sessionId);
+            if (alive) setMode(next);
+          } catch (err) {
+            if (alive) setError(tr('memoryMode.saveFailed', { message: err && err.message ? err.message : String(err) }));
+          }
+        })();
+        return () => { alive = false; };
+      }, [sessionId]);
+      if (!sessionId) return null;
+      ensureMemoryModeCss();
+      const select = function (next) {
+        if (pending || locked || next === mode) return;
+        if (!token) { setError(tr('memoryMode.unavailable')); return; }
+        setPending(next);
+        setError('');
+        Promise.resolve(api(token, '/api/session-memory-modes', 'POST', { sessionId: String(sessionId), mode: next }))
+          .then(function (res) {
+            if (res && res.ok) { setMode(next); return; }
+            const message = tr('memoryMode.saveFailed', { message: (res && (res.error || res.code)) || 'unexpected response' });
+            setError(message);
+            if (typeof reportFailure === 'function') reportFailure(message);
+          }, function (err) {
+            const message = tr('memoryMode.saveFailed', { message: err && err.message ? err.message : String(err) });
+            setError(message);
+            if (typeof reportFailure === 'function') reportFailure(message);
+          })
+          .finally(function () { setPending(''); });
+      };
+      return h('div', { className: 'dsh-life-mm-pane', 'data-dsh-part': 'life-memory-mode-pane' },
+        h('p', { className: 'dsh-life-mm-hint' }, tr('memoryMode.paneHint')),
+        MEMORY_MODE_VALUES.map(function (value) {
+          const checked = value === mode;
+          return h('button', {
+            key: 'mm-' + value, type: 'button', role: 'menuitemradio', 'aria-checked': checked ? 'true' : 'false',
+            className: 'dsh-life-mm-option', disabled: !!locked || pending !== '' || mode === null,
+            autoFocus: checked,
+            onClick: function () { select(value); },
+          },
+            h('span', { className: 'dsh-life-mm-radio' + (checked ? ' dsh-life-mm-radio-on' : '') }, checked ? '●' : ''),
+            h('span', { className: 'dsh-life-mm-optionText' },
+              h('span', { className: 'dsh-life-mm-optionLabel' }, memoryModeLabel(value)),
+              h('span', { className: 'dsh-life-mm-optionDesc' }, memoryModeDesc(value))));
+        }),
+        error ? h('div', { className: 'dsh-life-mm-error', role: 'alert' }, error) : null);
     }
 
     function LifePage() {
@@ -3124,8 +3319,23 @@ window.__ModuleLoader__.load({
             name: 'conversation.chat.turnTail', id: 'life-turn-tail', order: 30,
           }, LifeTurnTail));
         } catch (error) { offTurnTail = null; }
+        // v2.60.0: session memory mode (long/work/all) in the composer's model
+        // menu — right beside reasoning effort and the model options. An older
+        // host without these slots must not break the panel.
+        let offMemoryModeOption = null;
+        let offMemoryModePane = null;
+        try {
+          offMemoryModeOption = ctx.slots.inject('conversation.input.model.options', () => ctx.slots.register({
+            name: 'conversation.input.model.options', id: 'life-memory-mode', order: 40,
+          }, LifeMemoryModeOption));
+        } catch (error) { offMemoryModeOption = null; }
+        try {
+          offMemoryModePane = ctx.slots.inject('conversation.input.model.pane', () => ctx.slots.register({
+            name: 'conversation.input.model.pane', key: 'life-memory-mode',
+          }, LifeMemoryModePane));
+        } catch (error) { offMemoryModePane = null; }
         return () => {
-          for (const dispose of [offBundle, offSettings, offPage, offTurnTail]) {
+          for (const dispose of [offBundle, offSettings, offPage, offTurnTail, offMemoryModeOption, offMemoryModePane]) {
             try { if (typeof dispose === 'function') dispose(); } catch (error) { /* already disposed */ }
           }
           try { if (typeof offLocale === 'function') offLocale(); } catch (error) { /* already disposed */ }
