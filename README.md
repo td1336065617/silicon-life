@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.47.0**（2026-12-29「我的关系」派生视图 + 世界图排除自己：`self-relations.mjs` 只读汇总契约/人物卡/关系事件/关系印象/偏好；`GET /api/self-relations`；3210 关联图谱 tab 新卡「我的关系（以我为中心）」（ui.1131–1146 zh/en）；`graph-extraction` prompt+validate 排除 self（「我/她/自己」/契约 name/selfName，`counts.skippedSelf`）；无 schema/契约变更）  
+> 版本 **2.48.0**（2026-12-29 实体类型细分 + 卡片化：ENTITY_TYPES 加 thing/place/event 共 7 类，schema v14 重建 entities 表扩 CHECK；graph-extraction prompt 枚举+例子（关系 kind 不锁枚举、自指过滤保留）；3210 关联图谱 tab 按类型分组卡片（人物卡/物品卡/地点卡/事件卡/项目卡/组织卡/话题卡，空类型不显示，点开看关系+证据）；人物卡按名字/别名对上 people → 显示关系/档位并可跳转人物档案；「我的关系」偏好命中 thing 显示物品卡链接；i18n 1147–1164；契约仍 v15）  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
