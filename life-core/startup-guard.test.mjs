@@ -109,7 +109,7 @@ test('healthy database: ok, no alerts, no writes to the database', (t) => {
   assert.equal(report.checks.integrity.status, 'ok')
   assert.equal(report.checks.integrity.result, 'ok')
   assert.equal(report.checks.schema.status, 'ok')
-  assert.equal(report.checks.schema.version, 8)
+  assert.equal(report.checks.schema.version, 9)
   assert.equal(report.checks.fts5.available, true)
   assert.equal(report.checks.fts5.tablePresent, true)
   assert.equal(report.checks.fts5.count, 20)

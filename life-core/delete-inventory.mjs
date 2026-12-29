@@ -89,6 +89,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'initiatives',
   // v2.9.0: identity proposals (身份契约自提议).
   'identity_proposals',
+  // v2.35.0: people (人物档案).
+  'people',
 ])
 
 /**
@@ -412,6 +414,7 @@ export function buildDeleteInventory(options = {}) {
     { id: 'sandbox', category: 'sandbox', label: '沙箱（sandbox_items 注记/待办/提醒）', rows: inspection.counts.sandbox_items ?? 0 },
     { id: 'initiatives', category: 'initiatives', label: '主动性（initiatives）', rows: inspection.counts.initiatives ?? 0 },
     { id: 'identity_proposals', category: 'identity_proposals', label: '身份提案（identity_proposals）', rows: inspection.counts.identity_proposals ?? 0 },
+    { id: 'people', category: 'people', label: '人物（people）', rows: inspection.counts.people ?? 0 },
   ]
   for (const def of scopeDefs) {
     items.push({

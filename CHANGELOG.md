@@ -1,5 +1,25 @@
 # 硅基生命 CHANGELOG
 
+## [2.35.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1394/1394；bundle 168/168）
+
+### 改动（关系系统 v2：`people` 人物档案 + owner 标记 + 3210 人物卡）
+- 用户问接 QQ 插件后能不能区分「我」、关系系统还有哪里可完善；参考 txyun 上 AstrBot 的 `astrbot_plugin_memory_companion`（人物卡：称呼/关系/分量 0–100/备注/「忘掉=放轻不删」）与 `angel_memory`；用户拍板：**不做群/私聊隔离**，做 people 表 + owner + 人物卡。
+- `life-core/migrations.mjs`：schema **v8→v9** 新表 `people`（id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at）+ 部分唯一索引（external_id 同 subject 唯一；is_owner=1 同 subject 唯一）；`CURRENT_SCHEMA_VERSION` 9、`KNOWN/STARTABLE` 加 9、`MIGRATIONS` 加 `v9-people`。
+- `life-core/people.mjs`（新）：`cleanPersonText`、`listPeople/getPerson/findPersonByExternal/getOwner`、`upsertPerson`（校验 + 未给字段沿用旧值 + owner 清旧）、`setPersonOwner`、`deletePerson`、`resolvePersonBySpeaker`（给 QQ 插件预留：按 external_id 找 person）；`LifeStore` 加 8 个 thin 方法。
+- `life-core/ui.mjs`：`GET /api/people`、`POST /api/people`（新增/更新，audit `person_updated`）、`POST /api/people/owner`（audit `person_owner_set`）、`POST /api/people/delete`（audit `person_deleted`）；全部 token 门 + `writeContext` + `runWrite` 写租约。
+- 3210「人设设定」tab 加「人物（谁在跟它说话）」卡：列表（显示名 / 外部 ID / owner 徽标）+ 每张卡「称呼 / 关系 / 分量 0–100（「交还自动算」）/ 备注」+ 保存 / 设为我的账号 / 删除（两步确认，不用 confirm）；新增表单（QQ 号 / 外部 ID + 显示名）；空态文案；i18n zh+en `ui.1084`–`ui.1100`，`CLIENT_I18N_KEYS` 同步。
+- 表清单：`delete-inventory.mjs` 的 `DB_COUNT_TABLES` + 条目、`governance-chain-export.mjs` 的 `LIFE_DB_TABLES` 加 `people`；`table-inventory.test.mjs` 断言。
+- **不改** `relationships` 语义（relationships = 印象摘要；people = 人物档案）；**不动** live identity 契约 v14；**不做**群/私聊隔离；weight 暂不影响召回/衰减（下一步）。
+- 测试：新增 `people.test.mjs`（7）+ `people-ui.test.mjs`（2）；更新 schema 版本断言 8→9、future 9→10（v1-v3 / v3-v4 / v4-v5 / v5-v6 / startup-guard* / export-audit / experiment-te-a / import-preview / delete-propagate-v4 / i18n）。
+- 反向验证 3 处：people 表改掉 → people.test 6 条红；去掉 owner 清理 → owner 用例红；页面 `card-people` 改掉 → people-ui 1 条红（均恢复后绿）。
+- **不用重启 DSH**（只改 life-core 与 ui）；`systemctl --user restart life-ui` 生效。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.35.md》（含参考来源对比表、与 relationships 的关系、QQ 插件接法）；白名单；README 2.35.0；两包 package.json 2.35.0；life-ui 重启验。
+
+
 ## [2.34.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1385/1385；bundle 168/168）

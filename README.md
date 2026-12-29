@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.34.0**（2026-12-29：人设增强——`persona` 性格与说话方式 ≤600 字进身份摘要「性格与说话：…」；摘要上限 260→900；3210 人设设定 tab 加 persona textarea；live 契约 v14 425 字；life-core 1385/1385） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
+> 版本 **2.35.0**（2026-12-29：关系系统 v2——`people` 人物档案表（schema v9：称呼/关系/分量 0–100/备注/owner 标记/external_id）+ `/api/people` CRUD + 3210「人物（谁在跟它说话）」卡片；owner 同 subject 唯一；给 QQ 插件预留 `resolvePersonBySpeaker`；life-core 1394/1394；bundle 168/168）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1383 条；life-core 零第三方依赖，不需要 npm install
+# 1394 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 168 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）

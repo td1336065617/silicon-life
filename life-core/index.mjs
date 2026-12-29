@@ -16,6 +16,7 @@ import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
 import { assertDeleteAuthorization, DeleteInventoryError } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
 import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
+import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker } from './people.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
 
@@ -387,6 +388,16 @@ export class LifeStore {
     this.createIdentityContract({ subjectId, approvedBy: 'system:seed' })
     return this.getIdentityContract(subjectId)
   }
+
+  /* ---- v2.35.0: people（人物档案；谁在跟它说话）---- */
+  listPeople(subjectId = 'default') { return listPeople(this.db, { subjectId }) }
+  getPerson(id, subjectId = 'default') { return getPerson(this.db, { id, subjectId }) }
+  findPersonByExternal(subjectId, externalId) { return findPersonByExternal(this.db, { subjectId, externalId }) }
+  getPersonOwner(subjectId = 'default') { return getOwner(this.db, { subjectId }) }
+  upsertPerson(input = {}) { return upsertPerson(this.db, input) }
+  setPersonOwner(id, subjectId = 'default') { return setPersonOwner(this.db, { id, subjectId }) }
+  deletePerson(id, subjectId = 'default') { return deletePerson(this.db, { id, subjectId }) }
+  resolvePersonBySpeaker(subjectId, speakerId) { return resolvePersonBySpeaker(this.db, { subjectId, speakerId }) }
 
   getLifecycle(subjectId) {
     return this.db.prepare('SELECT * FROM lifecycle_states WHERE subject_id = ?').get(subjectId) ?? null

@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 8
+export const CURRENT_SCHEMA_VERSION = 9
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -824,6 +824,25 @@ export function ensureV8Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v9 (v2.35.0): people — 人物档案（谁在跟它说话；owner 标记）                    */
+/* -------------------------------------------------------------------------- */
+
+export const V9_NEW_TABLES_DDL = `
+CREATE TABLE IF NOT EXISTS people (
+  id TEXT PRIMARY KEY, subject_id TEXT NOT NULL, external_id TEXT,
+  display_name TEXT NOT NULL, alias TEXT, relation TEXT, weight INTEGER,
+  note TEXT, is_owner INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_people_subject_external ON people(subject_id, external_id) WHERE external_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_people_owner ON people(subject_id) WHERE is_owner = 1;
+CREATE INDEX IF NOT EXISTS idx_people_subject ON people(subject_id);
+`
+
+export function ensureV9Ddl(db) {
+  db.exec(V9_NEW_TABLES_DDL)
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1191,6 +1210,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v8-identity-proposals',
     apply(db) {
       ensureV8Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 9,
+    name: 'v9-people',
+    apply(db) {
+      ensureV9Ddl(db)
     },
   }),
 ])

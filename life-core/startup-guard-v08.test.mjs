@@ -48,7 +48,7 @@ function stripV4(dbPath) {
     for (const table of V6_TABLES) db.exec(`DROP TABLE IF EXISTS ${table}`)
     db.exec('DROP TABLE IF EXISTS initiatives')
     db.exec('DROP TABLE IF EXISTS identity_proposals')
-    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6, 7, 8)')
+    db.exec('DELETE FROM schema_migrations WHERE version IN (4, 5, 6, 7, 8, 9)')
   } finally { db.close() }
 }
 
@@ -74,7 +74,7 @@ test('v5：白名单通过并跑 v4+v5 强结构检查', (t) => {
   const dir = tempDir(t)
   const dbPath = makeDb(dir)
   const report = runStartupGuard({ dbPath, thresholds: T })
-  assert.equal(report.checks.schema.version, 8)
+  assert.equal(report.checks.schema.version, 9)
   assert.equal(report.checks.schema.status, 'ok')
   assert.equal(report.checks.schema.migrationRun.ok, true, JSON.stringify(report.checks.schema.migrationRun))
   assert.equal(report.status, 'ok')
@@ -97,15 +97,15 @@ test('v4 缺表：后检失败拒启，提示恢复备份', (t) => {
   assert.match(alert.details.hint, /restore/i)
 })
 
-test('未知版本（v9）与旧版本（v2）不在白名单 → 拒启', (t) => {
+test('未知版本（v10）与旧版本（v2）不在白名单 → 拒启', (t) => {
   const dir = tempDir(t)
   const futurePath = makeDb(join(dir, 'future'))
   const fdb = new DatabaseSync(futurePath)
-  fdb.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (9, 1)').run()
+  fdb.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (10, 1)').run()
   fdb.close()
   const future = runStartupGuard({ dbPath: futurePath, thresholds: T })
   assert.equal(future.status, 'blocked')
-  assert.equal(future.checks.schema.version, 9)
+  assert.equal(future.checks.schema.version, 10)
   assert.equal(future.checks.schema.status, 'unsupported')
   assert.ok(alertCodes(future).includes('schema_version_unknown'))
 
@@ -116,7 +116,7 @@ test('未知版本（v9）与旧版本（v2）不在白名单 → 拒启', (t) =
   oldStore.appendEpisode({ id: 'e0', subjectId: 'default', content: '苹果' })
   oldStore.close()
   const odb = new DatabaseSync(oldPath)
-  odb.exec('DELETE FROM schema_migrations WHERE version IN (3, 4, 5, 6, 7, 8)')
+  odb.exec('DELETE FROM schema_migrations WHERE version IN (3, 4, 5, 6, 7, 8, 9)')
   odb.close()
   const old = runStartupGuard({ dbPath: oldPath, thresholds: T })
   assert.equal(old.status, 'blocked')
