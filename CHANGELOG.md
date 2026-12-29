@@ -1,5 +1,25 @@
 # 硅基生命 CHANGELOG
 
+## [2.30.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1379/1379；bundle 167/167）
+
+### 修复（形象图上传「假失败」）
+- 根因：`life-core/ui.mjs` 的 `uploadIdentityAvatar()` 调用了 `refreshIdentityCard()` 内部的局部 `const setVal(...)` → `ReferenceError: setVal is not defined` → 前端 catch 显示「上传失败」（`ui.1080`）；服务端其实已成功（契约 v8、`identity_avatar_updated` 审计、2,801,430 B 图已落盘）。
+- 修：`uploadIdentityAvatar` 改用直接 DOM 赋值（`document.getElementById('identityAppearance').value = res.appearance`）；核对 `loadIdentityAvatar` / `setIdentityAvatarVisible` / `identityAvatarName` / `openIdentityAvatarOriginal` 都是顶层声明。
+- 「上传后自动识别更新」：服务端 `POST /api/identity/avatar` 把 `describeIdentityAppearance` 挪到 `runWrite` 之前，`mutate` 里 `if (appearance) voice.appearance = appearance` → 同一次契约版本同时落 `avatar` + `appearance`（一次上传只升 1 版）；`diff` 识别成功时 `['avatar','appearance']`；`identity_avatar_updated` 加 `appearanceRecognized`，另记 `identity_appearance_recognized` 审计（尽力而为）。视觉失败仍返回 `appearanceError` 且上传 200，旧 appearance 不动。
+- textarea 仍有识别文本可手动改再保存（`POST /api/identity`）。
+
+### 测试
+- `life-core/identity-ui.test.mjs` 新增 v2.30 用例：vision 桩上传 → `voice_and_name.appearance` 已落库、版本恰好 +1、`identity_appearance_recognized` 审计；页面 `uploadIdentityAvatar` 函数体不含 `setVal(`。
+- 反向验证：放回 `setVal(...)` → 红 1；去掉 `voice.appearance = appearance` → 红 1；恢复 → 绿。
+- life-core **1379/1379**（原 1378，+1）；bundle **167/167** 不变。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.30.md》；`systemctl --user restart life-ui` 验。
+- **不需要 DSH 重启**（只改 3210 ui）。live 契约/形象图未动（v8 active）。
+- v2.29 的 5MB 读图守卫仍需 DSH 重启（lead 最后统一）。
+
 ## [2.29.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1378/1378；bundle 167/167）

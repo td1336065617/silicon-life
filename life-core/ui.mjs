@@ -4245,7 +4245,8 @@ async function uploadIdentityAvatar() {
     identityAvatarName = res.avatar || identityAvatarName;
     loadIdentityAvatar(identityAvatarName);
     if (res.appearance) {
-      setVal('identityAppearance', res.appearance);
+      const appearanceEl = document.getElementById('identityAppearance');
+      if (appearanceEl) appearanceEl.value = res.appearance;
       if (st) st.textContent = T('ui.1078');
     } else if (res.appearanceError) {
       if (st) st.textContent = T('ui.1077') + ' · ' + T('ui.1079');
@@ -6094,16 +6095,32 @@ async function loadDocProposals() {
         if (!sleepStateRoot) throw badRequest('avatar_root_missing')
         const fileName = `identity-avatar.${ext}`
         const ctx = writeContext(req, payload, 'ui.identity.avatar')
+        // v2.30.0: run the vision channel BEFORE the write so one contract
+        // version records the new avatar and the recognised appearance together;
+        // recognition failure leaves the old appearance in place (manual edit
+        // in 3210 still possible) and reports appearanceError.
+        let appearance = null
+        let appearanceError = null
+        try {
+          const recognised = await describeIdentityAppearance({
+            base64: data.toString('base64'), mediaType,
+            url: process.env.LIFE_VISION_URL || undefined,
+            key: process.env.LIFE_VISION_KEY || '',
+          })
+          if (recognised.ok) appearance = recognised.text
+          else appearanceError = recognised.error
+        } catch { appearanceError = 'vision_failed' }
         const current = (() => { try { return store.getIdentityContract(DEFAULT_SUBJECT) } catch { return null } })()
         const before = identityViewOf(current)
         const auditRef = `ui:identity-avatar:${Date.now()}`
         const result = await runWrite(ctx, {
           targetId: 'identity:default:avatar',
           snapshot: () => (before ? { version: before.version, hash: before.hash } : null),
-          diff: () => ({ fields: ['avatar'] }),
+          diff: () => ({ fields: appearance ? ['avatar', 'appearance'] : ['avatar'] }),
           mutate: () => {
             writeFileSync(join(sleepStateRoot, fileName), data, { mode: 0o600 })
             const voice = { ...(current?.voice_and_name ?? {}), avatar: fileName }
+            if (appearance) voice.appearance = appearance
             const normalized = normalizeIdentityInput({ voiceAndName: voice }, current)
             if (!normalized.ok) throw badRequest(normalized.error)
             const created = store.createIdentityContract({
@@ -6119,22 +6136,19 @@ async function loadDocProposals() {
             try {
               store.recordAudit(ctx.subjectId, 'identity_avatar_updated', {
                 avatar: fileName, bytes: data.length, version: created.version,
+                appearanceRecognized: Boolean(appearance),
               })
             } catch { /* audit is best effort */ }
+            if (appearance) {
+              try {
+                store.recordAudit(ctx.subjectId, 'identity_appearance_recognized', {
+                  version: created.version, appearance,
+                })
+              } catch { /* audit is best effort */ }
+            }
             return created
           },
         })
-        let appearance = null
-        let appearanceError = null
-        try {
-          const recognised = await describeIdentityAppearance({
-            base64: data.toString('base64'), mediaType,
-            url: process.env.LIFE_VISION_URL || undefined,
-            key: process.env.LIFE_VISION_KEY || '',
-          })
-          if (recognised.ok) appearance = recognised.text
-          else appearanceError = recognised.error
-        } catch { appearanceError = 'vision_failed' }
         const after = (() => { try { return store.getIdentityContract(DEFAULT_SUBJECT) } catch { return null } })()
         return writeSuccess(res, result, { avatar: fileName, appearance, appearanceError, identity: identityViewOf(after) })
       }

@@ -272,3 +272,51 @@ test('v2.29: avatar upload limit is 5MB (3MB accepted, over 5MB rejected) and th
     else process.env.LIFE_VISION_ENABLED = prev
   }
 })
+
+test('v2.30: upload writes the recognised appearance into the same contract version, and the page handler does not call a local setVal', async () => {
+  const http = await import('node:http')
+  const stub = http.createServer((req, res) => {
+    let raw = ''
+    req.on('data', (c) => { raw += c })
+    req.on('end', () => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ choices: [{ message: { content: '蓝发大鲸尾的三视图' } }] }))
+    })
+  })
+  await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
+  const port = stub.address().port
+  const prev = { url: process.env.LIFE_VISION_URL, key: process.env.LIFE_VISION_KEY, enabled: process.env.LIFE_VISION_ENABLED }
+  process.env.LIFE_VISION_URL = `http://127.0.0.1:${port}/v1/chat/completions`
+  process.env.LIFE_VISION_KEY = 'test-vision-key'
+  delete process.env.LIFE_VISION_ENABLED
+  try {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 8])
+    await withServer(async ({ call, raw, store }) => {
+      const before = store.getIdentityContract('default').version
+      const up = await call('/api/identity/avatar', {
+        method: 'POST', body: { dataUrl: 'data:image/png;base64,' + png.toString('base64') },
+      })
+      assert.equal(up.status, 200, JSON.stringify(up.json).slice(0, 200))
+      assert.equal(up.json.appearance, '蓝发大鲸尾的三视图')
+      assert.equal(up.json.appearanceError, null)
+      const contract = store.getIdentityContract('default')
+      assert.equal(contract.voice_and_name.appearance, '蓝发大鲸尾的三视图', 'appearance is saved in the contract, not just returned')
+      assert.equal(contract.voice_and_name.avatar, 'identity-avatar.png')
+      assert.equal(contract.version, before + 1, 'one upload = exactly one new contract version (avatar + appearance together)')
+      const audit = store.db.prepare("SELECT event FROM audit_log WHERE event = 'identity_appearance_recognized'").get()
+      assert.ok(audit, 'identity_appearance_recognized audit row is written')
+      const html = await (await raw('/')).text()
+      const start = html.indexOf('async function uploadIdentityAvatar()')
+      assert.ok(start >= 0, 'uploadIdentityAvatar present')
+      const end = html.indexOf('function identityLines(', start)
+      const body = html.slice(start, end)
+      assert.ok(!/\bsetVal\(/.test(body), 'uploadIdentityAvatar must not call the refreshIdentityCard-local setVal')
+      assert.ok(body.includes("document.getElementById('identityAppearance')"), 'writes the textarea via the DOM directly')
+    })
+  } finally {
+    for (const [k, v] of Object.entries({ LIFE_VISION_URL: prev.url, LIFE_VISION_KEY: prev.key, LIFE_VISION_ENABLED: prev.enabled })) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v
+    }
+    await new Promise((resolve) => stub.close(resolve))
+  }
+})
