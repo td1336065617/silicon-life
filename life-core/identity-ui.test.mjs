@@ -4,7 +4,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from './index.mjs'
@@ -36,8 +36,13 @@ async function withServer(fn) {
     try { json = JSON.parse(text) } catch {}
     return { status: res.status, json, text }
   }
+  const raw = (path, { token = UI_TOKEN } = {}) => {
+    const headers = {}
+    if (token) headers['x-life-ui-token'] = token
+    return fetch(`http://127.0.0.1:${port}${path}`, { headers })
+  }
   try {
-    return await fn({ store, call })
+    return await fn({ store, call, raw, dir })
   } finally {
     await new Promise((resolve) => server.close(() => resolve()))
     try { store.close() } catch {}
@@ -100,5 +105,39 @@ test('GET /api/identity needs the token like every other endpoint', async () => 
   await withServer(async ({ call }) => {
     const res = await call('/api/identity', { token: null })
     assert.equal(res.status, 401)
+  })
+})
+
+
+test('v2.25: appearance + avatar round-trip; avatar route serves the file and is token-gated', async () => {
+  await withServer(async ({ call, raw, dir }) => {
+    const res = await call('/api/identity', {
+      method: 'POST',
+      body: {
+        voiceAndName: { name: '大肥鱼', selfName: '我', tone: '短句具体', appearance: '蓝发、大鲸尾', avatar: 'identity-avatar.jpg' },
+        constitutionCore: ['诚实'], mustKeep: [], mayChange: ['diary'],
+      },
+    })
+    assert.equal(res.status, 200, JSON.stringify(res.json))
+    assert.equal(res.json.identity.voiceAndName.appearance, '蓝发、大鲸尾')
+    assert.equal(res.json.identity.voiceAndName.avatar, 'identity-avatar.jpg')
+    assert.match(res.json.identity.summary, /样子：蓝发、大鲸尾/)
+
+    const miss = await raw('/api/identity/avatar')
+    assert.equal(miss.status, 404, 'no file yet → 404')
+    writeFileSync(join(dir, 'identity-avatar.jpg'), Buffer.from([0xFF, 0xD8, 0xFF, 0xD9]))
+    const img = await raw('/api/identity/avatar')
+    assert.equal(img.status, 200)
+    assert.match(img.headers.get('content-type') || '', /image\/jpeg/)
+    const bytes = Buffer.from(await img.arrayBuffer())
+    assert.equal(bytes.length, 4)
+    const noToken = await raw('/api/identity/avatar', { token: null })
+    assert.equal(noToken.status, 401)
+
+    const bad = await call('/api/identity', {
+      method: 'POST',
+      body: { voiceAndName: { appearance: 'x', avatar: '../secret.jpg' } },
+    })
+    assert.equal(bad.status, 400)
   })
 })

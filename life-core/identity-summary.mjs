@@ -7,7 +7,8 @@
  * （<life-identity> 块，见 dsh-life-bundle/capture.js）。
  *
  * 字段约定（界面/实现/测试共用这一份）：
- *   voiceAndName: { name 名字, selfName 自称, tone 口吻 }
+ *   voiceAndName: { name 名字, selfName 自称, tone 口吻,
+ *                   appearance 外观/形象 ≤120 字, avatar 头像文件名（只存文件名） }
  *   constitutionCore 核心价值：1..8 条，每条 ≤40 字
  *   mustKeep 必须保留：0..8 条，每条 ≤60 字
  *   mayChange 可变项：1..8 条，每条 ≤24 字
@@ -15,16 +16,32 @@
  * 摘要只取白名单字段、剥掉尖括号/控制字符，所以它不可能借字段内容闭合
  * `<life-identity>` 标签或注入新块。空契约 → `{ text: '', empty: true }`。
  */
-export const IDENTITY_SUMMARY_MAX_CHARS = 200
+export const IDENTITY_SUMMARY_MAX_CHARS = 260
 
 export const IDENTITY_LIMITS = Object.freeze({
   coreItems: 8, coreItemChars: 40,
   mustItems: 8, mustItemChars: 60,
   mayItems: 8, mayItemChars: 24,
   voiceChars: 40, toneChars: 60,
+  appearanceChars: 120, avatarChars: 60,
 })
 
-const VOICE_KEYS = Object.freeze(['name', 'selfName', 'tone'])
+const VOICE_KEYS = Object.freeze(['name', 'selfName', 'tone', 'appearance', 'avatar'])
+const VOICE_KEY_LIMITS = Object.freeze({
+  name: IDENTITY_LIMITS.voiceChars,
+  selfName: IDENTITY_LIMITS.voiceChars,
+  tone: IDENTITY_LIMITS.toneChars,
+  appearance: IDENTITY_LIMITS.appearanceChars,
+  avatar: IDENTITY_LIMITS.avatarChars,
+})
+/** 头像只存文件名：不允许路径分隔符 / 点开头的相对段 / 控制字符。 */
+const AVATAR_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/
+
+export function isSafeAvatarName(value) {
+  const name = String(value ?? '')
+  return name.length > 0 && name.length <= IDENTITY_LIMITS.avatarChars
+    && AVATAR_NAME_RE.test(name) && !name.includes('..')
+}
 export const IDENTITY_DEFAULT_MAY_CHANGE = Object.freeze(['diary', 'selfState'])
 
 /** 把任意字符串压成单行安全文本（去尖括号/控制字符/折叠空白）。 */
@@ -59,6 +76,7 @@ export function normalizeIdentityInput(input, latest = null) {
   const prevVoice = prev.voice_and_name && typeof prev.voice_and_name === 'object' ? prev.voice_and_name : {}
   const voiceIn = payload.voiceAndName === undefined ? {
     name: prevVoice.name ?? '', selfName: prevVoice.selfName ?? '', tone: prevVoice.tone ?? '',
+    appearance: prevVoice.appearance ?? '', avatar: prevVoice.avatar ?? '',
   } : payload.voiceAndName
   if (!voiceIn || typeof voiceIn !== 'object' || Array.isArray(voiceIn)) {
     return { ok: false, error: 'voiceAndName 必须是对象 { name, selfName, tone }' }
@@ -68,8 +86,11 @@ export function normalizeIdentityInput(input, latest = null) {
     const raw = voiceIn[key] === undefined ? (prevVoice[key] ?? '') : voiceIn[key]
     if (typeof raw !== 'string') return { ok: false, error: `voiceAndName.${key} 必须是字符串` }
     const text = cleanIdentityText(raw)
-    const limit = key === 'tone' ? IDENTITY_LIMITS.toneChars : IDENTITY_LIMITS.voiceChars
+    const limit = VOICE_KEY_LIMITS[key]
     if (text.length > limit) return { ok: false, error: `voiceAndName.${key} 不能超过 ${limit} 字` }
+    if (key === 'avatar' && text.length > 0 && !isSafeAvatarName(text)) {
+      return { ok: false, error: 'voiceAndName.avatar 只能是文件名（字母数字 . _ -，不含路径）' }
+    }
     voiceAndName[key] = text
   }
   const core = payload.constitutionCore === undefined
@@ -108,9 +129,11 @@ export function buildIdentitySummary(contract, { maxChars = IDENTITY_SUMMARY_MAX
   const name = cleanIdentityText(voice.name)
   const selfName = cleanIdentityText(voice.selfName)
   const tone = cleanIdentityText(voice.tone)
+  const appearance = cleanIdentityText(voice.appearance)
   if (name) parts.push(`名字：${name}`)
   if (selfName) parts.push(`自称：${selfName}`)
   if (tone) parts.push(`口吻：${tone}`)
+  if (appearance) parts.push(`样子：${appearance}`)
   if (core.length > 0) parts.push(`核心价值：${core.join('、')}`)
   if (must.length > 0) parts.push(`必须保留：${must.join('、')}`)
   if (may.length > 0) parts.push(`可变：${may.join('、')}`)

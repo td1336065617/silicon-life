@@ -1161,6 +1161,9 @@ export const MESSAGES = Object.freeze({
     "ui.1067": "拿不准的印象也注入（默认关）",
     "ui.1068": "短问题的门槛（0.50–0.99，越高越严）",
     "ui.1069": "短问题算多短（字数，≤ 这个值按上面的门槛）",
+    "ui.1070": "外观（它怎么形容自己）",
+    "ui.1071": "它的头像",
+    "ui.1072": "外观会进每轮的身份摘要（≤120 字）；头像只在这页显示，模型看不到图。",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2287,6 +2290,9 @@ export const MESSAGES = Object.freeze({
     "ui.1067": "Also inject uncertain impressions (off by default)",
     "ui.1068": "Short-question threshold (0.50–0.99, higher is stricter)",
     "ui.1069": "Short means at most this many characters",
+    "ui.1070": "Appearance (how it describes itself)",
+    "ui.1071": "Its avatar",
+    "ui.1072": "Appearance goes into the per-turn identity summary (max 120 chars). The avatar is shown on this page only; the model never sees the image.",
   }),
 })
 

@@ -91,7 +91,7 @@ import { normalizeRecallCooldownHours } from './recall-governance.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
-import { normalizeIdentityInput, buildIdentitySummary } from './identity-summary.mjs'
+import { normalizeIdentityInput, buildIdentitySummary, isSafeAvatarName } from './identity-summary.mjs'
 import { listInitiatives, createInitiative, decideInitiative, generateInitiatives } from './initiative.mjs'
 import { reconcileMemories } from './memory-reconcile.mjs'
 import { latestReconcileReportView } from './reconcile-report.mjs'
@@ -1879,6 +1879,8 @@ h1{font-size:18px;letter-spacing:.02em}
 .field-row input{flex:1;min-width:0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .span-2{grid-column:span 2}
+.identity-head{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.identity-avatar{width:96px;height:auto;max-height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--border-strong);display:block}
 input:not([type]),input[type=text],input[type=password],input[type=file]{width:100%;font:inherit;font-size:13px;padding:9px 11px;
   border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);
   transition:border-color .15s,box-shadow .15s}
@@ -2349,14 +2351,17 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
     <div class="card" id="card-identity">
       <div class="card-head"><h2>${tr('ui.970')}</h2></div>
       <p class="hint">${tr('ui.971')}</p>
+      <div class="identity-head"><img id="identityAvatar" class="identity-avatar" alt="${tr('ui.1071')}" hidden></div>
       <div class="form-grid">
         <div class="field"><label class="field-label" for="identityName">${tr('ui.972')}</label><input id="identityName" maxlength="40"></div>
         <div class="field"><label class="field-label" for="identitySelfName">${tr('ui.973')}</label><input id="identitySelfName" maxlength="40"></div>
         <div class="field span-2"><label class="field-label" for="identityTone">${tr('ui.974')}</label><input id="identityTone" maxlength="60"></div>
+        <div class="field span-2"><label class="field-label" for="identityAppearance">${tr('ui.1070')}</label><textarea id="identityAppearance" rows="2" maxlength="120"></textarea></div>
         <div class="field span-2"><label class="field-label" for="identityCore">${tr('ui.975')}</label><textarea id="identityCore" rows="3" maxlength="400"></textarea></div>
         <div class="field span-2"><label class="field-label" for="identityMustKeep">${tr('ui.976')}</label><textarea id="identityMustKeep" rows="3" maxlength="600"></textarea></div>
         <div class="field span-2"><label class="field-label" for="identityMayChange">${tr('ui.977')}</label><textarea id="identityMayChange" rows="2" maxlength="300"></textarea></div>
       </div>
+      <p class="hint">${tr('ui.1072')}</p>
       <div class="hint" id="identityMeta"></div>
       <div class="hint" id="identityStatus"></div>
       <div class="btn-row"><button class="btn btn-primary btn-sm" type="button" onclick="saveIdentity()">${tr('common.save')}</button></div>
@@ -4173,12 +4178,34 @@ async function refreshIdentityCard() {
   setVal('identityName', v.name);
   setVal('identitySelfName', v.selfName);
   setVal('identityTone', v.tone);
+  setVal('identityAppearance', v.appearance);
+  identityAvatarName = v.avatar || '';
+  loadIdentityAvatar(identityAvatarName);
   setVal('identityCore', (id.constitutionCore || []).join('\\n'));
   setVal('identityMustKeep', (id.mustKeep || []).join('\\n'));
   setVal('identityMayChange', (id.mayChange || []).join('\\n'));
   const meta = document.getElementById('identityMeta');
   if (meta) meta.textContent = T('ui.981', { version: id.version, hash: String(id.hash || '').slice(0, 12) });
   if (st) st.textContent = '';
+}
+let identityAvatarName = '';
+function loadIdentityAvatar(name) {
+  const img = document.getElementById('identityAvatar');
+  if (!img) return;
+  if (!name) { img.hidden = true; img.removeAttribute('src'); return; }
+  fetch('/api/identity/avatar', {
+    headers: { 'content-type': 'image/*', 'x-life-ui-token': TOKEN },
+    cache: 'no-store', credentials: 'omit',
+  }).then(function (r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.blob();
+  }).then(function (blob) {
+    if (img.dataset.objectUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(img.dataset.objectUrl);
+    const url = URL.createObjectURL(blob);
+    img.dataset.objectUrl = url;
+    img.src = url;
+    img.hidden = false;
+  }).catch(function () { img.hidden = true; });
 }
 function identityLines(id) {
   const el = document.getElementById(id);
@@ -4188,7 +4215,8 @@ async function saveIdentity() {
   const st = document.getElementById('identityStatus');
   if (st) st.textContent = T('ui.983');
   const payload = {
-    voiceAndName: { name: value('identityName'), selfName: value('identitySelfName'), tone: value('identityTone') },
+    voiceAndName: { name: value('identityName'), selfName: value('identitySelfName'), tone: value('identityTone'),
+      appearance: value('identityAppearance'), avatar: identityAvatarName },
     constitutionCore: identityLines('identityCore'),
     mustKeep: identityLines('identityMustKeep'),
     mayChange: identityLines('identityMayChange')
@@ -5979,6 +6007,21 @@ async function loadDocProposals() {
         let contract = null
         try { contract = store.getIdentityContract(DEFAULT_SUBJECT) } catch { contract = null }
         return json(res, 200, { ok: true, identity: identityViewOf(contract) })
+      }
+      if (req.method === 'GET' && url.pathname === '/api/identity/avatar') {
+        // v2.25.0: serve the avatar image named by the active contract
+        // (filename only; read from the state root; token-gated like everything else).
+        try {
+          const contract = store.getIdentityContract(DEFAULT_SUBJECT)
+          const name = String(contract?.voice_and_name?.avatar ?? '')
+          if (!sleepStateRoot || !isSafeAvatarName(name)) return json(res, 404, { ok: false, error: 'avatar_missing' })
+          const file = join(sleepStateRoot, name)
+          if (!existsSync(file)) return json(res, 404, { ok: false, error: 'avatar_missing' })
+          const bytes = readFileSync(file)
+          const type = /\.png$/i.test(name) ? 'image/png' : (/\.webp$/i.test(name) ? 'image/webp' : 'image/jpeg')
+          res.writeHead(200, { 'content-type': type, 'content-length': bytes.length, 'cache-control': 'no-store' })
+          return res.end(bytes)
+        } catch { return json(res, 404, { ok: false, error: 'avatar_missing' }) }
       }
       if (req.method === 'POST' && url.pathname === '/api/identity') {
         // 2026-12-28 owner: create the next identity contract version. Core /

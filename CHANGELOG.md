@@ -1,5 +1,15 @@
 # 硅基生命 CHANGELOG
 
+## [2.25.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1365/1365；bundle 164/164）
+
+### 新增（人设 + 形象）
+- **契约字段扩展**（无 migration，仍 `voice_and_name_json`）：`appearance`（外观，≤120 字）+ `avatar`（文件名，≤60、安全字符校验，带路径拒）；`IDENTITY_SUMMARY_MAX_CHARS` 200→**260**；摘要加「样子：…」。
+- **头像**：`~/.dsh/life/identity-avatar.jpg`（源 B 站封面 art，作者 ZipZipPipe / BV1WHgh6RE2s）；3210「它」tab 身份卡显示头像 +「外观」textarea 可编辑；`GET /api/identity/avatar`（token 门内、state root 读文件、404/401 已测）；i18n ui.1070–1072。
+- **live 契约 v2**：name 大肥鱼 / selfName 我 / tone 短句具体反八股 / coreValues+平等 / mustKeep 三条 / appearance「蓝发、女仆裙、毛绒兽耳、大鲸尾；爱吃白米饭，喜欢听故事。」/ avatar identity-avatar.jpg → POST /api/identity owner-approved、version 2、audit `identity_contract_updated`。
+- 说明：模型看不到图（无多模态自我认知）；只有外观文字进每轮身份摘要。设计《硅基生命-设计-v2.25.md》。
+
 ## [2.24.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1363/1363；bundle 164/164）

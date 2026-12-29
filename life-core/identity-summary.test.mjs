@@ -57,7 +57,7 @@ test('normalize: fills defaults from latest, rejects bad shapes and lengths', ()
   }
   const ok = normalizeIdentityInput({ voiceAndName: { name: '小满', selfName: '我', tone: '克制' } }, latest)
   assert.equal(ok.ok, true)
-  assert.deepEqual(ok.value.voiceAndName, { name: '小满', selfName: '我', tone: '克制' })
+  assert.deepEqual(ok.value.voiceAndName, { name: '小满', selfName: '我', tone: '克制', appearance: '', avatar: '' })
   assert.deepEqual(ok.value.constitutionCore, ['安全'])
   assert.deepEqual(ok.value.mustKeep, [])
   assert.deepEqual(ok.value.mayChange, ['diary'])
@@ -69,4 +69,24 @@ test('normalize: fills defaults from latest, rejects bad shapes and lengths', ()
   assert.equal(normalizeIdentityInput({ mustKeep: Array.from({ length: 9 }, (_, i) => 'm' + i) }, latest).ok, false)
   assert.equal(normalizeIdentityInput({ constitutionCore: ['安全', '安全', ' 安全 '] }, latest).value.constitutionCore.length, 1, 'dedupes')
   assert.equal(normalizeIdentityInput({ mayChange: [] }, latest).ok, false, 'mayChange needs >=1')
+})
+
+
+test('v2.25: appearance goes into the summary as 样子, avatar stays a filename', () => {
+  const c = {
+    voice_and_name: { name: '大肥鱼', selfName: '我', tone: '短句具体', appearance: '蓝发、女仆裙、毛绒兽耳、大鲸尾', avatar: 'identity-avatar.jpg' },
+    constitution_core: ['诚实'], must_keep: [], may_change: ['diary'],
+  }
+  const s = buildIdentitySummary(c)
+  assert.match(s.text, /样子：蓝发、女仆裙、毛绒兽耳、大鲸尾/)
+  assert.equal(s.text.includes('identity-avatar.jpg'), false, 'avatar file name is not injected')
+  const ok = normalizeIdentityInput({ voiceAndName: { name: '大肥鱼', selfName: '我', tone: '短句', appearance: '蓝发', avatar: 'identity-avatar.jpg' } }, null)
+  assert.equal(ok.ok, true)
+  assert.equal(ok.value.voiceAndName.appearance, '蓝发')
+  assert.equal(ok.value.voiceAndName.avatar, 'identity-avatar.jpg')
+  assert.equal(normalizeIdentityInput({ voiceAndName: { appearance: 'x'.repeat(121) } }, null).ok, false)
+  assert.equal(normalizeIdentityInput({ voiceAndName: { avatar: '../secret.jpg' } }, null).ok, false)
+  assert.equal(normalizeIdentityInput({ voiceAndName: { avatar: 'a/b.jpg' } }, null).ok, false)
+  assert.equal(normalizeIdentityInput({ voiceAndName: { avatar: 'ok.png' } }, null).ok, true)
+  assert.ok(IDENTITY_SUMMARY_MAX_CHARS >= 260, 'summary budget raised for appearance')
 })
