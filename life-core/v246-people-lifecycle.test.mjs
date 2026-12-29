@@ -144,15 +144,15 @@ test('v2.46.0 遗忘：低档(路过) 无信息 久未见 → 删；新/有备�
   assert.equal(PEOPLE_PRUNE.knownDays, 90)
 })
 
-test('v2.46.0 文案改清楚（设置不是提示词）+ 空字段「未知」+ 初遇自动建档说明', () => {
+test('v2.46.0 / v2.59.0 文案：主用户资料 + 其他人物自动建档只读 + 空字段「未知」', () => {
   const zh = MESSAGES.zh
   const en = MESSAGES.en
-  assert.ok(zh['ui.1084'].includes('人物档案'), '标题要改成人物档案')
+  assert.ok(zh['ui.1084'].includes('主用户'), '标题要改成主用户')
   assert.ok(!zh['ui.1084'].includes('谁在跟它说话'))
-  assert.ok(zh['ui.1085'].includes('设置') && zh['ui.1085'].includes('不是提示词'))
-  assert.ok(zh['ui.1085'].includes('未知') && zh['ui.1085'].includes('第一次见到'))
-  assert.ok(en['ui.1084'].toLowerCase().includes('people'))
-  assert.ok(en['ui.1085'].includes('settings') && en['ui.1085'].includes('not prompt'))
+  assert.ok(zh['ui.1085'].includes('管理员') && zh['ui.1085'].includes('自动建档'))
+  assert.ok(zh['ui.1085'].includes('只读'))
+  assert.ok(en['ui.1084'].toLowerCase().includes('main user'))
+  assert.ok(en['ui.1085'].toLowerCase().includes('administrator'))
   assert.equal(zh['ui.1130'], '未知')
   assert.equal(en['ui.1130'], 'Unknown')
   const ui = readFileSync(new URL('./ui.mjs', import.meta.url), 'utf8')

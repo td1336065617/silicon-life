@@ -101,12 +101,15 @@ test('v2.35.0: /api/people CRUD, validation, single owner, audit', async () => {
   })
 })
 
-test('v2.35.0: 3210 page has the people card, no browser dialogs', async () => {
+test('v2.35.0 / v2.59.0: 3210 people card is the main-user form only, no manual add, no browser dialogs', async () => {
   await withServer(async ({ call }) => {
     const page = await call('/')
     assert.equal(page.status, 200)
-    for (const needle of ['card-people', 'peopleList', 'personExternalId', 'personDisplayName', 'loadPeople', 'createPersonFromUi', 'data-armed']) {
+    for (const needle of ['card-people', 'peopleList', 'peopleOthers', 'loadPeople', 'peopleOwnerForm', 'peopleOthersTable']) {
       assert.ok(page.text.includes(needle), `page missing ${needle}`)
+    }
+    for (const gone of ['createPersonFromUi', 'personExternalId', 'personDisplayName', 'ui.1088', 'ui.1089']) {
+      assert.ok(!page.text.includes(gone), `page should not include ${gone}`)
     }
     assert.equal(/\bconfirm\s*\(|\bprompt\s*\(|\balert\s*\(/.test(page.text), false, 'page must not call confirm()/prompt()/alert()')
   })
