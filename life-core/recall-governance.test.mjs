@@ -54,6 +54,24 @@ test('v2.19 injectedWithinWindow: injected ids in the window, malformed rows ski
   } finally { db.close() }
 })
 
+test('v2.36 injectedWithinWindow: sessionId scopes the window to one chat; omitted keeps old subject-wide behaviour', () => {
+  const db = new DatabaseSync(':memory:')
+  try {
+    db.exec('CREATE TABLE recall_traces (id TEXT PRIMARY KEY, subject_id TEXT, session_id TEXT, created_at INTEGER, trace_json TEXT)')
+    const ins = db.prepare('INSERT INTO recall_traces (id, subject_id, session_id, created_at, trace_json) VALUES (?, ?, ?, ?, ?)')
+    ins.run('a', 'default', 'sess-a', 1000, JSON.stringify({ injected: [{ id: 'e1' }] }))
+    ins.run('b', 'default', 'sess-b', 2000, JSON.stringify({ injected: [{ id: 'e2' }] }))
+    // Same chat → the id is still cooled.
+    assert.deepEqual([...injectedWithinWindow(db, { subjectId: 'default', sessionId: 'sess-a', sinceMs: 500 })], ['e1'])
+    // A different chat is NOT cooled by another chat's trace.
+    assert.deepEqual([...injectedWithinWindow(db, { subjectId: 'default', sessionId: 'sess-b', sinceMs: 500 })], ['e2'])
+    assert.deepEqual([...injectedWithinWindow(db, { subjectId: 'default', sessionId: 'sess-c', sinceMs: 500 })], [],
+      'a new chat starts with no cooled ids')
+    // Backward compatible: no sessionId → the old subject-wide scan across chats.
+    assert.deepEqual([...injectedWithinWindow(db, { subjectId: 'default', sinceMs: 500 })].sort(), ['e1', 'e2'])
+  } finally { db.close() }
+})
+
 test('v2.19 correctedEpisodeIds + downweightCorrected: episodes only, score x0.5, tag corrected', () => {
   const db = new DatabaseSync(':memory:')
   try {

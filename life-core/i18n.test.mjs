@@ -290,3 +290,10 @@ test('every translate key literal used by ui.mjs exists in both dictionaries and
     assert.ok(Object.hasOwn(MESSAGES.en, key), `embedded key missing from en: ${key}`)
   }
 })
+
+test('v2.36 ui.1045 says the cooldown is per chat (same conversation)', () => {
+  assert.ok(MESSAGES.zh['ui.1045'].includes('同一条对话'), 'zh copy mentions the same chat')
+  assert.ok(MESSAGES.zh['ui.1045'].includes('换一条对话'), 'zh copy says a new chat starts fresh')
+  assert.ok(MESSAGES.en['ui.1045'].includes('same chat'), 'en copy mentions the same chat')
+  assert.ok(MESSAGES.en['ui.1045'].includes('new chat starts fresh'), 'en copy says a new chat starts fresh')
+})

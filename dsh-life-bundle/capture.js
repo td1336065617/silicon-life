@@ -2628,6 +2628,8 @@ export function apply(ctx, config = {}) {
         // v2.19.0 同 id 冷却：窗口内已经注入过的 id 不再注入（窗口看 ui-settings 的
         // recallCooldown.hours，env LIFE_RECALL_COOLDOWN_HOURS 可覆盖；0=关）。
         // 锚是墙钟窗口而不是「最近 K 轮」：跨重启稳定、不随聊天频率漂移。
+        // v2.36.0 窗口只在同一条对话（sessionId）内算：换一个窗口重新算，
+        // 不然 B 窗口没见过的「上一次回答」却把它的记忆挡住。
         let cooledIds = new Set()
         let cooldownHours = 0
         try {
@@ -2635,6 +2637,7 @@ export function apply(ctx, config = {}) {
           if (cooldownHours > 0) {
             cooledIds = injectedWithinWindow(store.db, {
               subjectId,
+              sessionId,
               sinceMs: clock() - cooldownHours * 3600 * 1000,
               excludeTraceId: `recall:${sessionId}:${String(turn ?? '')}`,
             })

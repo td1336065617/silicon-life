@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.36.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1396/1396；bundle 169/169）
+
+### 改动（召回冷却改成按「同一条对话」算）
+- 用户疑问「冷却窗口 这个是不是不大对 因为可能不同窗口」→ 核对确认：`injectedWithinWindow()` 只按 subject 查 `recall_traces`，跨所有 session 全局冷却；文案却说「上一次的回答还在对话里」——A 窗口注入过的记忆，24h 内 B 窗口永远抽不出来。**用户对，实现不符**。
+- `life-core/recall-governance.mjs`：`injectedWithinWindow(db, { subjectId, sessionId, sinceMs, excludeTraceId })` 加 `sessionId`；给了 → SQL `AND session_id = ?`；没给 → 保持旧行为（subject 全窗口，向后兼容）；注释改为「同一条对话内按墙钟算」。
+- `dsh-life-bundle/capture.js`：调用处传 `sessionId`；注释说明窗口只在同一条对话内算。
+- `life-core/i18n.mjs` ui.1045（zh+en）：改成「……在同一条对话里、下面这个窗口内不再重复抽；换一条对话会重新算。0 = 关。」/「…inside this window in the same chat; a new chat starts fresh. 0 = off.」
+- 测试：`recall-governance.test.mjs` +1（同 session 冷却 / 不同 session 不冷却 / 新 session 无冷却 / 无 sessionId 旧行为）；`injection-governance.test.mjs` +1（pre-step 会话 A 注入 → 会话 B 同 cue 仍注入）；`i18n.test.mjs` +1（ui.1045 文案）。
+- 反向验证：去掉 `session_id` 过滤 → 两条新用例红（5 pass / 2 fail）；文案改回旧版 → i18n 用例红（11 pass / 1 fail）；恢复后全绿。
+- 不改 live 契约（v14）；不动 people；不做群/私聊隔离。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.36.md》；白名单；README 2.36.0；两包 package.json 2.36.0；`systemctl --user restart life-ui` 验 ui.1045 页面文案。**capture.js / recall-governance 需 DSH 重启才生效**（lead 最后）。
+
+
 ## [2.35.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1394/1394；bundle 168/168）

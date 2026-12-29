@@ -52,21 +52,25 @@ export function resolveRecallCooldownHours(section = null, env = process.env) {
 
 /**
  * Ids injected inside the window (>= sinceMs), across recall traces of one
- * subject. Reads the stored trace (v5 `injected` stage); malformed rows are
- * skipped, never thrown.
+ * subject. v2.36.0: pass `sessionId` to scope the window to ONE conversation
+ * (the cool-down is "same chat" by wall clock); omitting it keeps the old
+ * subject-wide behaviour for callers that do not know their session. Reads the
+ * stored trace (v5 `injected` stage); malformed rows are skipped, never thrown.
  *
  * @param {import('node:sqlite').DatabaseSync | null} db
- * @param {{subjectId?: string|null, sinceMs?: number, excludeTraceId?: string|null}} options
+ * @param {{subjectId?: string|null, sessionId?: string|null, sinceMs?: number, excludeTraceId?: string|null}} options
  * @returns {Set<string>}
  */
-export function injectedWithinWindow(db, { subjectId = null, sinceMs, excludeTraceId = null } = {}) {
+export function injectedWithinWindow(db, { subjectId = null, sessionId = null, sinceMs, excludeTraceId = null } = {}) {
   const out = new Set()
   const since = Number(sinceMs)
   if (!db || !Number.isFinite(since)) return out
   try {
-    const rows = subjectId
-      ? db.prepare('SELECT id, trace_json FROM recall_traces WHERE created_at >= ? AND subject_id = ?').all(since, subjectId)
-      : db.prepare('SELECT id, trace_json FROM recall_traces WHERE created_at >= ?').all(since)
+    const clauses = ['created_at >= ?']
+    const params = [since]
+    if (subjectId) { clauses.push('subject_id = ?'); params.push(subjectId) }
+    if (sessionId) { clauses.push('session_id = ?'); params.push(sessionId) }
+    const rows = db.prepare(`SELECT id, trace_json FROM recall_traces WHERE ${clauses.join(' AND ')}`).all(...params)
     for (const row of rows) {
       if (excludeTraceId && row.id === excludeTraceId) continue
       let trace = null

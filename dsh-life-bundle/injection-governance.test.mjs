@@ -154,3 +154,57 @@ test('v2.19 pre-step: the same id is not injected twice inside the cooldown wind
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('v2.36 pre-step: the cooldown window is per chat — a different chat can still recall the same id', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-injection-cooldown-session-'))
+  const dbPath = join(dir, 'life.db')
+  const logPath = join(dir, 'events.ndjson')
+  try {
+    const seed = new LifeStore(dbPath, { backup: false })
+    try {
+      seed.addSubject('default', 'test')
+      seed.ensureLifecycle('default')
+      const t = Date.now() - 50000
+      seed.addSource({ id: 'src-cs', sourceKind: 'user_direct', trust: 'trusted_user', sensitivity: 'normal' })
+      seed.appendEpisode({
+        id: 'ev-cs', subjectId: 'default', sessionId: 'sess-cs', role: 'user', kind: 'turn_user',
+        content: '我买了一支护手霜', sourceId: 'src-cs', createdAt: t,
+      })
+      seed.insertMemoryEntry({
+        id: 'entry-cs', subject_id: 'default', kind: 'fact',
+        content: '青柠味的护手霜放在书桌第二格',
+        status: 'active', derivation: 'direct', injectable: 1,
+        confidence: 0.9, importance: 0.8, strength: 0.9,
+        evidence_refs_json: JSON.stringify([{ type: 'episode', id: 'ev-cs' }, { type: 'candidate', id: 'cand-cs' }]),
+        source_envelope_id: 'src-cs', created_at: t, updated_at: t, last_recalled_at: t,
+      })
+      seed.appendEpisode({
+        id: 'cur-cs-a', subjectId: 'default', sessionId: 'sess-cs-a', role: 'user', kind: 'turn_user',
+        content: '护手霜', sourceId: null, createdAt: t + 1000,
+      })
+    } finally { seed.close() }
+
+    const host = fakeHostCtx()
+    try {
+      apply(host.ctx, { root: dir, subjectId: 'default', logPath })
+      const first = await runPreStep(host.listeners, 'sess-cs-a', 1)
+      assert.ok(messageTexts(first).includes('青柠味的护手霜放在书桌第二格'), 'chat A turn 1 injects entry-cs')
+
+      // A different chat asks the same thing → its own window, so entry-cs is not cooled.
+      const again = new LifeStore(dbPath, { backup: false })
+      try {
+        again.appendEpisode({
+          id: 'cur-cs-b', subjectId: 'default', sessionId: 'sess-cs-b', role: 'user', kind: 'turn_user',
+          content: '护手霜', sourceId: null, createdAt: Date.now() - 1000,
+        })
+      } finally { again.close() }
+      const other = await runPreStep(host.listeners, 'sess-cs-b', 1)
+      assert.ok(messageTexts(other).includes('青柠味的护手霜放在书桌第二格'),
+        'a different chat is not cooled by chat A (v2.36 per-chat window)')
+    } finally {
+      await disposeAll(host.effects)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
