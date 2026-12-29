@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.36.0**（2026-12-29：召回冷却改成按「同一条对话」——`injectedWithinWindow` 加 `sessionId`，同 session 才算冷却、换窗口重算（不给 sessionId 保持旧全 subject 行为）；capture 调用传 sessionId；ui.1045 文案同步；life-core 1396/1396；bundle 169/169）
+> 版本 **2.37.0**（2026-12-28 起累加：人设进 DSH 系统提示词——注册 `life:persona` 系统提示词段（order 10150，读最新契约摘要 + 口吻指令 + 5 条安全条，参考原版人设卡 system_prompt 改写、不照搬）；pre-step 有系统段时不再重复 `<life-identity>`，cue 命中保留最小带图消息；`<life-identity-image>` 进噪音过滤；life-core 1396/1396；bundle 173/173）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -41,7 +41,7 @@
 # 1396 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
-# 169 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
+# 173 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
 cd dsh-life-bundle && npm ci && node --test
 ```
 
