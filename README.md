@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.49.1**（2026-12-29 「此刻的她」状态面板 + 图谱手写 SVG：概览 tab 顶部新增 card-now（名字/关系档位、她今天 badges、心情条不显示裸数字、owner 人物卡+最近事件、self-state、最近日记/反思、待确认主动消息），新只读 GET /api/mood；关联图谱手写 SVG（世界图力导向 7 类配色/节点大小按度数/hover 高亮/click 详情/类型 chips 过滤+搜索+图谱↔列表切换；我的关系中心径向）；空态引导 + 从最近经历抽取；i18n 1165–1199；只 UI + 只读 API，schema 仍 v14，契约仍 v15；v2.49.1 修客户端 T() 插值（模板字面量里反斜杠被吃））  
+> 版本 **2.50.0**（2026-12-29 回忆分层：原文 + 总结/经验（gist）——新表 `episode_gists`（schema v15）；有模型的 encode 产出 episode_summary 写成 gist；`recall-granularity.mjs` 按问句（原话/当时 → 原文；教训/经验/后来 → gist）选带哪层；导出/导入/恢复/删除四件套覆盖；测试 1486/181）  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
