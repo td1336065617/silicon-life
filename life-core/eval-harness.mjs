@@ -111,7 +111,9 @@ async function runCase(core, testCase, flags) {
   const options = { budget: 3, subjectId: 'default', ...flags }
   const got = await core.recall(testCase.query, options)
   const score = scoreCase(got, testCase)
-  return { score, ids: score.ids }
+  const chars = (Array.isArray(got) ? got : [])
+    .reduce((sum, item) => sum + (typeof item?.content === 'string' ? item.content.length : 0), 0)
+  return { score, ids: score.ids, chars }
 }
 
 /**
@@ -134,10 +136,15 @@ export async function runEval({ now = null, cases = null } = {}) {
         ? testCase.baselineFlags : {}
       const measured = await runCase(core, testCase, measuredFlags)
       const baseline = await runCase(core, testCase, { ...BASELINE_FLAGS, ...baselineFlags })
+      // v2.57.0 注入治理：同一 fixture 再用「工作模式」的预算（1 条）跑一遍，
+      // 看压到 1 条时还能不能命中（有/无注入对照的代价侧）。
+      const workMode = await runCase(core, testCase, { ...measuredFlags, budget: 1 })
       results.push({
         id: testCase.id, kind: testCase.kind, query: testCase.query,
         measured: measured.ids, measuredPass: measured.score.pass, missing: measured.score.missing, forbidden: measured.score.forbidden,
         baseline: baseline.ids, baselinePass: baseline.score.pass,
+        chars: measured.chars,
+        workMode: workMode.ids, workModePass: workMode.score.pass,
       })
     }
     const decay = {
@@ -153,8 +160,18 @@ export async function runEval({ now = null, cases = null } = {}) {
       total: results.length,
       measuredPass: results.filter((item) => item.measuredPass).length,
       baselinePass: results.filter((item) => item.baselinePass).length,
+      injectedChars: results.reduce((sum, item) => sum + (item.chars ?? 0), 0),
+      workModePass: results.filter((item) => item.workModePass).length,
     }
-    return { ok: true, now: at, corpus, decay, results, summary }
+    // v2.57.0 A/B：有注入（measured）vs 无注入（同一 corpus，recall 结果为空 → 无
+    // 记忆可用）。无注入一方定义上 0 命中，用来说明注入带来的收益；成本侧是
+    // 4 条查询实际注入的字数。
+    const ab = {
+      withInjection: { pass: summary.measuredPass, total: results.length, injectedChars: summary.injectedChars },
+      withoutInjection: { pass: 0, total: results.length, injectedChars: 0 },
+      workModeCap: { pass: summary.workModePass, total: results.length, maxItems: 1 },
+    }
+    return { ok: true, now: at, corpus, decay, results, summary, ab }
   } finally { store.close() }
 }
 

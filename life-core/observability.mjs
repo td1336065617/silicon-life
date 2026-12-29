@@ -14,7 +14,11 @@ import { randomBytes } from 'node:crypto'
 import { embeddingStatus, resolveEmbedConfig } from './embeddings.mjs'
 import { DEFAULT_SLEEP_POLICY, readSleepNoticeSeen, readSleepState, sanitizeSleepReceipt } from './sleep.mjs'
 import { estimateTokens, sanitizeContent } from './trust-gate.mjs'
-import { normalizeRecallCooldownHours, RECALL_COOLDOWN } from './recall-governance.mjs'
+import {
+  normalizeRecallCooldownHours, RECALL_COOLDOWN,
+  resolveRecallWorkModeEnabled, resolveRecallSessionBudgetChars, resolveRecallPullToolEnabled,
+  normalizeRecallSessionBudgetChars, RECALL_SESSION_BUDGET,
+} from './recall-governance.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
@@ -114,6 +118,11 @@ function normalizeSettings(raw) {
   // v2.53.0: 回忆条目「何时 · 在哪 · 在做什么」抬头开关（默认开；false 关）。
   if (typeof input.recallScene === 'boolean') out.recallScene = input.recallScene
   else if (isPlain(input.recallScene) && typeof input.recallScene.enabled === 'boolean') out.recallScene = { enabled: input.recallScene.enabled }
+  // v2.57.0: 注入治理 2.0 —— 工作模式（默认开）、每会话字数预算（默认 4000）、拉模式工具（默认关）。
+  if (typeof input.recallWorkMode === 'boolean') out.recallWorkMode = input.recallWorkMode
+  else if (isPlain(input.recallWorkMode) && typeof input.recallWorkMode.enabled === 'boolean') out.recallWorkMode = { enabled: input.recallWorkMode.enabled }
+  out.recallSessionBudgetChars = normalizeRecallSessionBudgetChars(input.recallSessionBudgetChars)
+  if (typeof input.recallPullTool === 'boolean') out.recallPullTool = input.recallPullTool
   if (Number.isFinite(Number(input.updatedAt))) out.updatedAt = Number(input.updatedAt)
   return out
 }
@@ -147,6 +156,12 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     ...(patch.recallScene !== undefined
       ? { recallScene: isPlain(patch.recallScene) ? { ...patch.recallScene } : patch.recallScene }
       : {}),
+    // v2.57.0: 注入治理三开关.
+    ...(patch.recallWorkMode !== undefined
+      ? { recallWorkMode: isPlain(patch.recallWorkMode) ? { ...patch.recallWorkMode } : patch.recallWorkMode }
+      : {}),
+    ...(patch.recallSessionBudgetChars !== undefined ? { recallSessionBudgetChars: patch.recallSessionBudgetChars } : {}),
+    ...(patch.recallPullTool !== undefined ? { recallPullTool: patch.recallPullTool } : {}),
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined
@@ -980,5 +995,12 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
     recallQuality: resolveRecallQualitySettings(settings.recallQuality ?? null, env),
     // v2.43.0: D5 emotion → memory boost (effective view; env override wins).
     emotionMemoryBoost: resolveEmotionMemoryBoost(settings, env),
+    // v2.57.0: 注入治理 2.0 —— 工作模式 / 每会话字数预算 / 拉模式工具（有效视图，env 优先）.
+    recallGovernance: {
+      workMode: resolveRecallWorkModeEnabled({ settings, env }),
+      sessionBudgetChars: resolveRecallSessionBudgetChars({ settings, env }),
+      windowHours: RECALL_SESSION_BUDGET.windowHours,
+      pullTool: resolveRecallPullToolEnabled({ settings, env }),
+    },
   }
 }

@@ -334,15 +334,22 @@ export function checkInjectionEligibility(envelopeInput, options = {}) {
 export function normalizeBudget(input) {
   let maxItems = null
   let maxTokens = null
+  let maxChars = null
   if (input !== null && input !== undefined) {
     if (typeof input === 'number' || typeof input === 'string') {
       maxItems = toCount(input)
     } else if (typeof input === 'object') {
       maxItems = toCount(input.maxItems ?? input.items ?? (typeof input.budget === 'number' ? input.budget : null))
       maxTokens = toCount(input.maxTokens ?? input.tokens)
+      maxChars = toCount(input.maxChars ?? input.chars)
     }
   }
-  return { maxItems, maxTokens, usedItems: 0, usedTokens: 0, remainingItems: maxItems, remainingTokens: maxTokens, exceeded: false }
+  return {
+    maxItems, maxTokens, maxChars,
+    usedItems: 0, usedTokens: 0, usedChars: 0,
+    remainingItems: maxItems, remainingTokens: maxTokens, remainingChars: maxChars,
+    exceeded: false,
+  }
 }
 
 function normalizeTimings(input, createdAt) {
@@ -506,6 +513,9 @@ export function normalizeEntry(entry, stage = 'checked') {
   if (Number.isFinite(score)) out.score = score
   const tokens = toCount(entry.tokens)
   if (tokens !== null) out.tokens = tokens
+  // v2.57.0: 注入字数（给每会话总量预算用；只记数字不记正文）。
+  const chars = toCount(entry.chars)
+  if (chars !== null) out.chars = chars
   const position = toCount(entry.position ?? entry.rank)
   if (position !== null) out.position = position
 
@@ -740,13 +750,17 @@ function refreshTrace(trace) {
 
   const usedItems = trace.injected.length
   const usedTokens = trace.injected.reduce((sum, entry) => sum + (entry.tokens ?? 0), 0)
+  const usedChars = trace.injected.reduce((sum, entry) => sum + (entry.chars ?? 0), 0)
   const budget = trace.budget ?? normalizeBudget(null)
   budget.usedItems = usedItems
   budget.usedTokens = usedTokens
+  budget.usedChars = usedChars
   budget.remainingItems = budget.maxItems === null ? null : Math.max(0, budget.maxItems - usedItems)
   budget.remainingTokens = budget.maxTokens === null ? null : Math.max(0, budget.maxTokens - usedTokens)
+  budget.remainingChars = budget.maxChars === null || budget.maxChars === undefined ? null : Math.max(0, budget.maxChars - usedChars)
   budget.exceeded = (budget.maxItems !== null && usedItems > budget.maxItems)
     || (budget.maxTokens !== null && usedTokens > budget.maxTokens)
+    || (budget.maxChars !== null && budget.maxChars !== undefined && usedChars > budget.maxChars)
   trace.budget = budget
 
   if (trace.reasonIsDerived !== false) {
@@ -848,6 +862,45 @@ export function normalizeTraceRecallScene(input) {
   return { enabled: input.enabled === true, used }
 }
 
+/**
+ * v2.57.0: 注入治理块 —— 工作模式/策略（mode + reason + signals + cap）与
+ * 每会话字数预算（sessionChars）以及注入槽位（injectionForm）。只记标签与
+ * 数字，绝不记正文。
+ */
+export function normalizeTraceGovernance(input) {
+  if (input === null || input === undefined) return null
+  if (typeof input !== 'object' || Array.isArray(input)) return null
+  const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : null)
+  const mode = input.mode === 'work' ? 'work' : 'chat'
+  const reason = clip(input.reason, 40) ?? null
+  const signals = input.signals && typeof input.signals === 'object'
+    ? {
+        toolMessages: count(input.signals.toolMessages) ?? 0,
+        codeCue: input.signals.codeCue === true,
+      }
+    : null
+  const cap = input.cap && typeof input.cap === 'object'
+    ? { items: count(input.cap.items), chars: count(input.cap.chars), tokens: count(input.cap.tokens) }
+    : null
+  const sessionChars = input.sessionChars && typeof input.sessionChars === 'object'
+    ? {
+        used: count(input.sessionChars.used) ?? 0,
+        budget: count(input.sessionChars.budget) ?? 0,
+        windowHours: count(input.sessionChars.windowHours) ?? 0,
+        skipped: input.sessionChars.skipped === true,
+      }
+    : null
+  return {
+    mode, reason,
+    work: input.work === true,
+    workModeEnabled: input.workModeEnabled === true,
+    ...(signals ? { signals } : {}),
+    ...(cap ? { cap } : {}),
+    ...(sessionChars ? { sessionChars } : {}),
+    injectionForm: clip(input.injectionForm, 24) ?? 'user',
+  }
+}
+
 /** v2.39.0: aliases of entities the query hit (names only, never content). */
 export function normalizeTraceEntityHits(input) {
   if (input === null || input === undefined) return []
@@ -938,6 +991,8 @@ export function createRecallTrace(input = {}, options = {}) {
     granularity: normalizeTraceGranularity(input.granularity ?? input.granularityInfo),
     // v2.53.0: 回忆场景/时间抬头开关 + 用到几条（不记正文）。
     recallScene: normalizeTraceRecallScene(input.recallScene),
+    // v2.57.0: 注入治理（工作模式 + 会话预算 + 注入槽位；不记正文）。
+    governance: normalizeTraceGovernance(input.governance),
     notes: dedupeStrings(input.notes, 50).map((note) => clip(note, MAX_NOTE)),
   }
 

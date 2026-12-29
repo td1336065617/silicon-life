@@ -16,7 +16,12 @@ import { assertStartupGovernanceIntegrity } from '../life-core/governance-legacy
 import { EgressCoverageGate } from '../life-core/egress-coverage.mjs'
 import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
-import { resolveRecallCooldownHours, injectedWithinWindow } from '../life-core/recall-governance.mjs'
+import {
+  resolveRecallCooldownHours, injectedWithinWindow,
+  resolveRecallWorkModeEnabled, detectWorkTurn, resolveRecallSessionBudgetChars,
+  sessionInjectedChars, resolveRecallPullToolEnabled, RECALL_WORK_MODE, RECALL_SESSION_BUDGET,
+} from '../life-core/recall-governance.mjs'
+import { createRecallTool } from './recall-tool.js'
 import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
 import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
@@ -1385,6 +1390,41 @@ export function apply(ctx, config = {}) {
   // Drives FR-08 sandbox reminders: due reminders become prospective items for
   // the wake scheduler, and surfaced/revoked ones are reconciled back to rows.
   const sandboxReminders = createSandboxReminderAdapter({ core, store, subjectId })
+  // v2.57.0 拉模式只读工具 life_recall：默认关；ui-settings recallPullTool
+  // 或 env LIFE_RECALL_PULL_TOOL=1 打开。这个 DSH 版本的 tools.register 没有
+  // 条件（when）参数，所以 apply 时注册一次，每个 pre-step 前再同步一次
+  // （3210 改了开关，下一回合生效）。开关关着时不注册 → 模型看不到这个工具。
+  let recallToolDisposer = null
+  const recallToolsRegistry = (() => {
+    try { return ctx?.tools ?? (typeof ctx?.get === 'function' ? ctx.get('tools') : null) ?? null } catch { return null }
+  })()
+  const syncRecallPullTool = () => {
+    try {
+      const enabled = resolveRecallPullToolEnabled({ settings: readUiSettings(root), env: process.env })
+      if (!recallToolsRegistry || typeof recallToolsRegistry.register !== 'function') return false
+      if (enabled && !recallToolDisposer) {
+        const tool = createRecallTool({ core, store, subjectId, now: () => Date.now(), tz: process.env.LIFE_TIMEZONE })
+        const disposer = recallToolsRegistry.register(tool)
+        recallToolDisposer = typeof disposer === 'function' ? disposer : () => {}
+        log('capture/recall-tool-registered', { tool: tool.name })
+      } else if (!enabled && recallToolDisposer) {
+        try { recallToolDisposer() } catch {}
+        recallToolDisposer = null
+        log('capture/recall-tool-unregistered', { tool: 'life_recall' })
+      }
+      return enabled
+    } catch (error) {
+      log('capture/recall-tool-sync-failed', { message: String(error?.message ?? error).slice(0, 200) })
+      return false
+    }
+  }
+  syncRecallPullTool()
+  if (typeof ctx?.effect === 'function') {
+    ctx.effect(() => () => {
+      try { if (recallToolDisposer) recallToolDisposer() } catch {}
+      recallToolDisposer = null
+    })
+  }
   const pending = new Map()
   const turnEvents = new Map()
   const recalledTurn = new Map()
@@ -2117,6 +2157,8 @@ export function apply(ctx, config = {}) {
     },
   })
   ctx.on('agent/pre-step', async (payload, next) => {
+    // v2.57.0：拉模式工具开关可能在 3210 里刚改过，每个 pre-step 前同步一次。
+    syncRecallPullTool()
     const decision = await next()
     if (decision?.kind !== 'enter') return decision
     const sessionId = payload.agent.session.id
@@ -2608,6 +2650,34 @@ export function apply(ctx, config = {}) {
       // v2.23.0 注入质量：cue 噪声闸 / uncertain 档 / 短 cue 门槛 / 近义去重。
       const recallQuality = resolveRecallQualitySettings(recallSettings?.recallQuality ?? null, process.env)
       const contextEnabled = resolveContextEnabled({ settings: recallSettings, env: process.env })
+      // v2.57.0 注入治理 2.0：干活回合降级 + 每会话字数预算。
+      // 工作模式信号：最近 12 条消息里有 tool 结果 / assistant tool-call，或
+      // 当前 cue 是编码/命令类长句。信号不够时保守当 chat（不误伤闲聊）。
+      const recallWorkModeEnabled = resolveRecallWorkModeEnabled({ settings: recallSettings, env: process.env })
+      let recallWorkInfo = { work: false, reason: 'none', signals: { toolMessages: 0, codeCue: false } }
+      if (current && recallWorkModeEnabled) {
+        let recentMessages = []
+        try {
+          const liveSession = payload?.agent?.session
+          if (liveSession && typeof liveSession.deriveMessages === 'function') recentMessages = liveSession.deriveMessages()
+        } catch { recentMessages = [] }
+        try { recallWorkInfo = detectWorkTurn({ messages: recentMessages, cue: current.content }) } catch { /* keep chat */ }
+      }
+      const recallMode = recallWorkModeEnabled && recallWorkInfo.work ? 'work' : 'chat'
+      const recallSessionBudgetChars = resolveRecallSessionBudgetChars({ settings: recallSettings, env: process.env })
+      const recallSessionWindowMs = RECALL_SESSION_BUDGET.windowHours * 3600 * 1000
+      let recallSessionUsedChars = 0
+      if (current && recallSessionBudgetChars > 0) {
+        try {
+          recallSessionUsedChars = sessionInjectedChars(store.db, {
+            subjectId, sessionId, sinceMs: clock() - recallSessionWindowMs,
+          })
+        } catch { recallSessionUsedChars = 0 }
+      }
+      const recallSessionBudgetLeft = recallSessionBudgetChars > 0
+        ? Math.max(0, recallSessionBudgetChars - recallSessionUsedChars)
+        : null
+      const sessionBudgetSkip = Boolean(current && recallSessionBudgetChars > 0 && recallSessionBudgetLeft !== null && recallSessionBudgetLeft <= 0)
       const recallStartedAt = current ? clock() : null
       const recallMonoStart = steadyNow()
       const emptyContextQuery = () => ({ topic: [], entity: [], scene: null, state: null, time_band: null })
@@ -2649,7 +2719,46 @@ export function apply(ctx, config = {}) {
           log('capture/recall-trace-error', { sessionId, turn, message: String(error).slice(0, 300) })
         }
       }
-      if (current && !cueSkip) {
+      // v2.57.0: 每会话注入总量预算用完 → 跳过注入，写一条 reason='session_budget' 的 trace。
+      if (current && !cueSkip && sessionBudgetSkip) {
+        log('capture/recall-skipped', {
+          sessionId, turn, reason: 'session_budget',
+          usedChars: recallSessionUsedChars, budgetChars: recallSessionBudgetChars,
+        })
+        try {
+          const skipTraceId = `recall:${sessionId}:${String(turn ?? '')}`
+          const skipAt = clock()
+          const skipped = await runLeased('capture.recall-trace', (lease) => {
+            return leasedCommit(lease, `recall-trace:${skipTraceId}`, () => recallTraceStore.save({
+              id: skipTraceId, subjectId, sessionId, turnId: String(turn ?? ''),
+              turnKey: `${sessionId}:${turn ?? ''}`, createdAt: skipAt, finishedAt: skipAt, latencyMs: 0,
+              cue: current.content, reason: 'session_budget',
+              governance: {
+                mode: recallMode, reason: 'session_budget', work: recallWorkInfo.work,
+                workModeEnabled: recallWorkModeEnabled, signals: recallWorkInfo.signals,
+                cap: { items: 0, chars: 0, tokens: 0 },
+                sessionChars: {
+                  used: recallSessionUsedChars, budget: recallSessionBudgetChars,
+                  windowHours: RECALL_SESSION_BUDGET.windowHours, skipped: true,
+                },
+                injectionForm: 'none',
+              },
+              budget: {
+                maxItems: RECALL_GATE_LIMITS.maxItems, maxTokens: RECALL_GATE_LIMITS.maxTokens,
+                usedItems: 0, usedTokens: 0, usedChars: 0,
+              },
+            }))
+          }, { waitMs: preStepLeaseWaitMs })
+          if (!skipped.ok) {
+            log('capture/recall-trace-skipped', {
+              sessionId, turn, reason: skipped.reason ?? 'lease', code: skipped.code ?? null,
+            })
+          }
+        } catch (error) {
+          log('capture/recall-trace-error', { sessionId, turn, message: String(error).slice(0, 300) })
+        }
+      }
+      if (current && !cueSkip && !sessionBudgetSkip) {
         if (!contextEnabled) {
           // fastPath = !LIFE_CONTEXT_ENABLED: the 0.9.1 chain, byte-identical.
           // fastPath = !LIFE_CONTEXT_ENABLED：0.9.1 链，字节一致（不传 v2.38 的多样性参数）
@@ -3059,6 +3168,8 @@ export function apply(ctx, config = {}) {
           return {
             id: item.id,
             source_kind: item.source_kind ?? ctxHit.source_kind,
+            // v2.57.0：注入字数（只记数字，用于每会话总量预算；不记正文）。
+            ...(typeof item.content === 'string' ? { chars: item.content.length } : {}),
             impression: item.impression ? { tier: item.impression.tier, label: item.impression.label } : undefined,
             sourceEnvelope: envelopeById.get(item.id),
             // v2.53.0：只记场景/时间标签（不记正文）
@@ -3080,13 +3191,23 @@ export function apply(ctx, config = {}) {
         }
         // FR-42: with context on, the gate only admits (minRelevance/budget) and
         // keeps the context order. With context off it keeps the legacy sort.
+        // v2.57.0 注入治理：工作模式收紧到 1 条/300 字/200 token；会话剩余
+        // 字数预算也作为上限（用完就不注入了，见上面的 sessionBudgetSkip）。
+        const recallGovCap = recallMode === 'work'
+          ? { items: RECALL_WORK_MODE.workMaxItems, chars: RECALL_WORK_MODE.workMaxChars, tokens: RECALL_WORK_MODE.workMaxTokens }
+          : { items: RECALL_GATE_LIMITS.maxItems, chars: RECALL_GATE_LIMITS.maxChars, tokens: RECALL_GATE_LIMITS.maxTokens }
+        const effectiveMaxItems = recallGovCap.items
+        const effectiveMaxChars = recallSessionBudgetLeft === null
+          ? recallGovCap.chars
+          : Math.max(1, Math.min(recallGovCap.chars, recallSessionBudgetLeft))
+        const effectiveMaxTokens = recallGovCap.tokens
         const gateOptions = {
           cue: current.content,
           scope: 'local',
           relationshipScope: 'owner',
-          maxItems: RECALL_GATE_LIMITS.maxItems,
-          maxChars: RECALL_GATE_LIMITS.maxChars,
-          maxTokens: RECALL_GATE_LIMITS.maxTokens,
+          maxItems: effectiveMaxItems,
+          maxChars: effectiveMaxChars,
+          maxTokens: effectiveMaxTokens,
           impressionTiers: true,
           // §9.1: same admission floor as the four-arm benchmark; v2.23.0 短 cue 抬高。
           minRelevance: cueFloor,
@@ -3256,6 +3377,22 @@ export function apply(ctx, config = {}) {
                 enabled: recallSceneEnabled,
                 used: injectedSelected.filter((item) => recallSceneByHit.has(String(item.id))).length,
               },
+              // v2.57.0: 注入治理（工作模式 + 策略上限 + 每会话字数预算 + 注入槽位）。
+              governance: {
+                mode: recallMode,
+                reason: recallWorkInfo.reason,
+                work: recallWorkInfo.work,
+                workModeEnabled: recallWorkModeEnabled,
+                signals: recallWorkInfo.signals,
+                cap: { items: effectiveMaxItems, chars: effectiveMaxChars, tokens: effectiveMaxTokens },
+                sessionChars: {
+                  used: recallSessionUsedChars,
+                  budget: recallSessionBudgetChars,
+                  windowHours: RECALL_SESSION_BUDGET.windowHours,
+                  skipped: sessionBudgetSkip,
+                },
+                injectionForm: 'recall',
+              },
               checked: perCandidate,
               suppressed: [...suppressedMap.values()],
               selected: gated.selected.map(traceEntry),
@@ -3265,7 +3402,11 @@ export function apply(ctx, config = {}) {
               // counter is touched here (R20: recordRecallStats owns that).
               referenced: injectedSelected.map(traceEntry),
               reason: gated.reason,
-              budget: { maxItems: RECALL_GATE_LIMITS.maxItems, maxTokens: RECALL_GATE_LIMITS.maxTokens, usedItems: injectedSelected.length, usedTokens: gated.budget?.usedTokens ?? 0 },
+              budget: {
+                maxItems: effectiveMaxItems, maxChars: effectiveMaxChars, maxTokens: effectiveMaxTokens,
+                usedItems: injectedSelected.length, usedTokens: gated.budget?.usedTokens ?? 0,
+                usedChars: injectedSelected.reduce((sum, item) => sum + (typeof item.content === 'string' ? item.content.length : 0), 0),
+              },
               })
               // FR-20 / batch 5: recall stats write-back for injected long-term
               // entries, in the SAME leased commit (best effort: a busy lease
@@ -3297,7 +3438,10 @@ export function apply(ctx, config = {}) {
             ? [RECALL_GIST_HINT_TAG] : []
           const shell = buildRecallShell({ text: injectionText, tags: [...tierTags, ...granularityTags], rule: RECALL_PROMPT_RULE })
           log('capture/recall-injected', { sessionId, turn, hits: hits.length, selected: injectedSelected.length })
-          extra.push({ id: randomUUID(), role: 'user', content: [{ type: 'text', text: shell }], source: { kind: 'runtime-context', form: 'snapshot' } })
+          // v2.57.0 注入槽位：DSH pre-step 只能进 user-role 消息（system 段只有
+          // systemPrompt section，按会话组装、不能按轮次换）；用 ContextForm 的
+          // `recall` 语义值标出这是回忆素材，和普通用户输入区分开。
+          extra.push({ id: randomUUID(), role: 'user', content: [{ type: 'text', text: shell }], source: { kind: 'runtime-context', form: 'recall' } })
         }
       }
       // A pause/archive/retire/delete (or epoch change) that landed while this

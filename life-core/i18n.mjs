@@ -1318,6 +1318,12 @@ export const MESSAGES = Object.freeze({
     "ui.1231": "感谢、道歉、分享……",
     "ui.1232": "此刻心情",
     "ui.1233": "没有就是平静",
+    "ui.1234": "注入治理",
+    "ui.1235": "干活的时候（最近有工具调用、改文件、长命令）回忆自动压到 1 条、300 字以内，免得上下文被旧事挤满；闲聊时照常。",
+    "ui.1236": "干活时少插回忆（工作模式）",
+    "ui.1237": "每会话回忆字数上限（0 = 关；窗口 2 小时）",
+    "ui.1238": "允许模型主动查回忆（life_recall 只读工具）",
+    "ui.1239": "打开后会多一个只读工具：模型需要时自己查，最多 3 条、带时间/场景抬头；默认仍由系统自动召回。",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2601,6 +2607,12 @@ export const MESSAGES = Object.freeze({
 "ui.1231": "Thanks, apologies, sharing…",
 "ui.1232": "Mood now",
 "ui.1233": "Calm when empty",
+    "ui.1234": "Recall governance",
+    "ui.1235": "During work turns (recent tool calls, file edits, long commands) automatic recall drops to 1 item and 300 chars so old context does not crowd the window; chat turns stay normal.",
+    "ui.1236": "Inject less while working (work mode)",
+    "ui.1237": "Per-session recall character budget (0 = off; 2-hour window)",
+    "ui.1238": "Let the model pull memories itself (read-only life_recall tool)",
+    "ui.1239": "When on, a read-only tool is registered: the model can look up up to 3 memories with time/scene headers when it needs them; automatic recall stays the default.",
   }),
 })
 

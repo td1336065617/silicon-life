@@ -2870,6 +2870,17 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <input type="number" id="recallShortCueChars" min="1" max="40" step="1" value="8" class="w-xs" onchange="saveRecallQuality()">
       </div>
     </div>
+    <div class="card" id="card-recall-governance">
+      <div class="card-head"><h2>${tr('ui.1234')}</h2></div>
+      <p class="hint">${tr('ui.1235')}</p>
+      <label class="check"><input type="checkbox" id="recallWorkMode" onchange="saveRecallGovernance()"> ${tr('ui.1236')}</label>
+      <div class="field-row">
+        <label class="field-label" for="recallSessionBudgetChars">${tr('ui.1237')}</label>
+        <input type="number" id="recallSessionBudgetChars" min="0" max="200000" step="100" value="4000" class="w-xs" onchange="saveRecallGovernance()">
+      </div>
+      <label class="check"><input type="checkbox" id="recallPullTool" onchange="saveRecallGovernance()"> ${tr('ui.1238')}</label>
+      <p class="hint">${tr('ui.1239')}</p>
+    </div>
     </div>
     <div class="settings-group" id="group-advanced">
     <h3 class="settings-group-title">${tr('ui.1032')}</h3>
@@ -4816,6 +4827,13 @@ async function refreshSettings() {
       if (rqRd) rqRd.checked = !data.recallQuality || data.recallQuality.recentDecay !== false;
       const embEl = document.getElementById('emotionMemoryBoost');
       if (embEl) embEl.checked = data.emotionMemoryBoost === true;
+      const recallGov = data.recallGovernance || {};
+      const rwmEl = document.getElementById('recallWorkMode');
+      if (rwmEl) rwmEl.checked = recallGov.workMode !== false;
+      const rsbEl = document.getElementById('recallSessionBudgetChars');
+      if (rsbEl) rsbEl.value = String(recallGov.sessionBudgetChars != null ? recallGov.sessionBudgetChars : 4000);
+      const rptEl = document.getElementById('recallPullTool');
+      if (rptEl) rptEl.checked = recallGov.pullTool === true;
       const hEl = document.getElementById('habitsEnabled');
       if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
@@ -4917,6 +4935,18 @@ async function saveRecallQuality() {
 async function saveEmotionMemoryBoost() {
   const el = document.getElementById('emotionMemoryBoost');
   await call('/api/settings/emotion-memory-boost', 'POST', { enabled: el ? el.checked : false });
+  refreshSettings();
+}
+/* v2.57.0 注入治理三开关：工作模式 / 每会话字数预算 / 拉模式只读工具 */
+async function saveRecallGovernance() {
+  const wm = document.getElementById('recallWorkMode');
+  const sb = document.getElementById('recallSessionBudgetChars');
+  const pt = document.getElementById('recallPullTool');
+  await call('/api/settings/recall-governance', 'POST', {
+    workMode: wm ? wm.checked : true,
+    sessionBudgetChars: sb ? Number(sb.value) : 4000,
+    pullTool: pt ? pt.checked : false,
+  });
   refreshSettings();
 }
 async function saveEmbedEnabled(enabled) {
@@ -8971,6 +9001,38 @@ async function loadDocProposals() {
         } catch { /* audit is best effort */ }
         const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
         return json(res, 200, { ok: true, emotionMemoryBoost: view.emotionMemoryBoost })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/settings/recall-governance') {
+        // v2.57.0 注入治理三开关：工作模式 / 每会话字数预算 / 拉模式只读工具。
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        writeContext(req, payload, 'ui.settings.recall_governance')
+        if (!sleepStateRoot) throw badRequest('settings need a file-backed store')
+        const patch = {}
+        if (payload.workMode !== undefined) {
+          if (typeof payload.workMode !== 'boolean') throw badRequest('workMode must be a boolean')
+          patch.recallWorkMode = payload.workMode
+        }
+        if (payload.sessionBudgetChars !== undefined) {
+          const n = Number(payload.sessionBudgetChars)
+          if (!Number.isFinite(n) || n < 0 || n > 200000) throw badRequest('sessionBudgetChars must be 0..200000')
+          patch.recallSessionBudgetChars = Math.round(n)
+        }
+        if (payload.pullTool !== undefined) {
+          if (typeof payload.pullTool !== 'boolean') throw badRequest('pullTool must be a boolean')
+          patch.recallPullTool = payload.pullTool
+        }
+        if (Object.keys(patch).length === 0) throw badRequest('nothing to update')
+        writeUiSettings(sleepStateRoot, patch)
+        const view = publicSettings(sleepStateRoot, { env: process.env, config: backgroundMainConfig })
+        try {
+          store.recordAudit(DEFAULT_SUBJECT, 'recall_governance_settings', {
+            workMode: view.recallGovernance?.workMode === true,
+            sessionBudgetChars: view.recallGovernance?.sessionBudgetChars ?? null,
+            pullTool: view.recallGovernance?.pullTool === true,
+          })
+        } catch { /* audit is best effort */ }
+        return json(res, 200, { ok: true, recallGovernance: view.recallGovernance })
       }
       if (req.method === 'POST' && url.pathname === '/api/settings/workspace') {
         // v2.1 §4.4 (FR-62 kill switch): workspace.enabled only. Non-boolean

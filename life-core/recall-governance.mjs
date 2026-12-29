@@ -129,3 +129,145 @@ export function downweightCorrected(ranked, correctedIds) {
   }
   return touched
 }
+
+/* ------------------------------------------------------------------ *
+ * v2.57.0 注入治理 2.0：
+ *   - 工作模式：干活回合把召回压到 0–1 条、更小预算（不污染上下文）。
+ *   - 每会话总量预算：注入字数超过窗口上限就跳过（trace: session_budget）。
+ *   - 拉模式工具开关：life_recall 只读工具（默认关）。
+ * Everything is best effort and deterministic (no clock / no network).
+ * ------------------------------------------------------------------ */
+
+export const RECALL_WORK_MODE = Object.freeze({
+  defaultEnabled: true,
+  envKey: 'LIFE_RECALL_WORK_MODE',
+  workMaxItems: 1,
+  workMaxChars: 300,
+  workMaxTokens: 200,
+  recentMessageWindow: 12,
+  codeCueMinChars: 60,
+})
+
+/**
+ * 编码/命令类长句的特征：代码围栏、命令行工具、代码关键字、文件后缀、
+ * 多级路径。短闲聊即使带上「git」这种词也不算（要 ≥ codeCueMinChars）。
+ */
+const CODE_CUE_RE = /```|\b(?:npm|pnpm|yarn|git|node|python3?|pip|pytest|systemctl|journalctl|grep|rg|sed|awk|curl|bash|tsc|vitest|jest|make|docker)\b|\b(?:function|const|let|class|import|export|async|await|return)\b|=>|\.(?:js|mjs|cjs|ts|tsx|jsx|py|json|yml|yaml|sh|sql|css|html)\b|(?:^|\s)[\w.-]+\/[\w./-]+/
+
+function envFlag(env, key, fallback) {
+  const raw = env?.[key]
+  if (raw === undefined || raw === null || String(raw).trim() === '') return fallback
+  const value = String(raw).trim().toLowerCase()
+  if (['1', 'true', 'on', 'yes'].includes(value)) return true
+  if (['0', 'false', 'off', 'no'].includes(value)) return false
+  return fallback
+}
+
+/** 工作模式开关：env 优先 → ui-settings.recallWorkMode（bool 或 {enabled}）→ 默认开。 */
+export function resolveRecallWorkModeEnabled({ settings = null, env = process.env } = {}) {
+  const section = settings && typeof settings === 'object' ? settings.recallWorkMode : undefined
+  let fromSettings = RECALL_WORK_MODE.defaultEnabled
+  if (typeof section === 'boolean') fromSettings = section
+  else if (section && typeof section === 'object' && typeof section.enabled === 'boolean') fromSettings = section.enabled
+  return envFlag(env, RECALL_WORK_MODE.envKey, fromSettings)
+}
+
+function messageHasToolCall(message) {
+  if (!message || typeof message !== 'object') return false
+  if (message.role === 'tool') return true
+  if (message.role !== 'assistant') return false
+  const content = message.content
+  if (Array.isArray(content)) {
+    for (const block of content) {
+      if (block && typeof block === 'object' && (block.type === 'tool-call' || block.type === 'tool_call')) return true
+    }
+  }
+  return Array.isArray(message.toolCalls) && message.toolCalls.length > 0
+}
+
+/**
+ * 判定这一轮是不是「干活回合」。
+ * - 最近 12 条消息里有 tool 结果 / assistant tool-call → work（recent_tool）
+ * - 当前 cue 是编码/命令类长句（≥60 字）→ work（cue_code）
+ * - 都没有 → chat（none）。信号不够时保守地当 chat（不误伤闲聊召回）。
+ *
+ * @param {{messages?: Array<object>, cue?: string}} input
+ * @returns {{work: boolean, reason: 'recent_tool'|'cue_code'|'none', signals: {toolMessages: number, codeCue: boolean}}}
+ */
+export function detectWorkTurn({ messages = [], cue = '' } = {}) {
+  const list = Array.isArray(messages) ? messages.slice(-RECALL_WORK_MODE.recentMessageWindow) : []
+  let toolMessages = 0
+  for (const message of list) {
+    if (messageHasToolCall(message)) toolMessages += 1
+  }
+  const text = String(cue ?? '')
+  const codeCue = text.length >= RECALL_WORK_MODE.codeCueMinChars && CODE_CUE_RE.test(text)
+  const work = toolMessages > 0 || codeCue
+  return {
+    work,
+    reason: toolMessages > 0 ? 'recent_tool' : (codeCue ? 'cue_code' : 'none'),
+    signals: { toolMessages, codeCue },
+  }
+}
+
+export const RECALL_SESSION_BUDGET = Object.freeze({
+  defaultChars: 4000,
+  maxChars: 200000,
+  windowHours: 2,
+  envKey: 'LIFE_RECALL_SESSION_BUDGET_CHARS',
+})
+
+/** 0..200000 字；非法/缺省 → 4000；0 = 关。 */
+export function normalizeRecallSessionBudgetChars(value) {
+  if (value === undefined || value === null || value === '') return RECALL_SESSION_BUDGET.defaultChars
+  const n = Number(value)
+  if (!Number.isFinite(n) || n < 0) return RECALL_SESSION_BUDGET.defaultChars
+  return Math.min(RECALL_SESSION_BUDGET.maxChars, Math.round(n))
+}
+
+/** env 优先 → ui-settings.recallSessionBudgetChars → 默认 4000 字 / 2 小时。 */
+export function resolveRecallSessionBudgetChars({ settings = null, env = process.env } = {}) {
+  const raw = env?.[RECALL_SESSION_BUDGET.envKey]
+  if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+    const n = Number(raw)
+    if (Number.isFinite(n) && n >= 0) return Math.min(RECALL_SESSION_BUDGET.maxChars, Math.round(n))
+  }
+  const section = settings && typeof settings === 'object' ? settings.recallSessionBudgetChars : undefined
+  return normalizeRecallSessionBudgetChars(section)
+}
+
+/**
+ * 一个会话在窗口内已经注入过多少字（sum of trace.budget.usedChars）。
+ * 老 trace 没有 usedChars 时按 injected[].chars 求和；再没有就按 0。
+ */
+export function sessionInjectedChars(db, { subjectId = null, sessionId = null, sinceMs } = {}) {
+  let total = 0
+  const since = Number(sinceMs)
+  if (!db || !Number.isFinite(since)) return 0
+  try {
+    const clauses = ['created_at >= ?']
+    const params = [since]
+    if (subjectId) { clauses.push('subject_id = ?'); params.push(subjectId) }
+    if (sessionId) { clauses.push('session_id = ?'); params.push(sessionId) }
+    const rows = db.prepare(`SELECT trace_json FROM recall_traces WHERE ${clauses.join(' AND ')}`).all(...params)
+    for (const row of rows) {
+      let trace = null
+      try { trace = JSON.parse(row.trace_json ?? 'null') } catch { continue }
+      const usedChars = Number(trace?.budget?.usedChars)
+      if (Number.isFinite(usedChars) && usedChars > 0) { total += usedChars; continue }
+      if (Array.isArray(trace?.injected)) {
+        for (const item of trace.injected) total += Number(item?.chars) || 0
+      }
+    }
+  } catch { /* partial schema */ }
+  return total
+}
+
+/** 拉模式只读工具 life_recall 的开关（默认关；env LIFE_RECALL_PULL_TOOL 可覆盖）。 */
+export function resolveRecallPullToolEnabled({ settings = null, env = process.env } = {}) {
+  const section = settings && typeof settings === 'object' ? settings.recallPullTool : undefined
+  let fromSettings = false
+  if (typeof section === 'boolean') fromSettings = section
+  else if (section && typeof section === 'object' && typeof section.enabled === 'boolean') fromSettings = section.enabled
+  return envFlag(env, 'LIFE_RECALL_PULL_TOOL', fromSettings)
+}
