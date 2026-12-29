@@ -65,7 +65,18 @@ export function resolveTurnTailMode(settings = {}, env = {}) {
 }
 
 function emptyTail(turnKey, traceId = null) {
-  return { visible: false, recalled: 0, injected: 0, encoded: 0, turnKey, traceId }
+  return { visible: false, recalled: 0, injected: 0, encoded: 0, suppressed: 0, suppressedReasons: {}, turnKey, traceId }
+}
+
+/** v2.24: count of suppressed entries + reason histogram (always an object). */
+function suppressedSummary(trace) {
+  const list = Array.isArray(trace?.suppressed) ? trace.suppressed : []
+  const reasons = {}
+  for (const entry of list) {
+    const reason = typeof entry?.reason === 'string' && entry.reason.length > 0 ? entry.reason : 'unspecified'
+    reasons[reason] = (reasons[reason] ?? 0) + 1
+  }
+  return { suppressed: list.length, suppressedReasons: reasons }
 }
 
 function findTrace(store, { sessionId, turn, turnKey }) {
@@ -127,6 +138,7 @@ export function buildTurnTail({ store, sessionId, turn, seq, subjectId = null } 
     recalled,
     injected,
     encoded: encodedCount(store, { sessionId: trace.sessionId, turn: trace.turnId, subjectId: trace.subjectId || subjectId }),
+    ...suppressedSummary(trace),
     turnKey: key,
     traceId: trace.id,
   }
@@ -222,10 +234,18 @@ export function turnTailDetail({ store, traceId, subjectId = null } = {}) {
       dims: Array.isArray(trace.context.dims) ? trace.context.dims : [],
     }
     : null
+  const suppressedList = Array.isArray(trace.suppressed) ? trace.suppressed : []
+  const suppressedCounts = {}
+  for (const entry of suppressedList) {
+    const reason = typeof entry?.reason === 'string' && entry.reason.length > 0 ? entry.reason : 'unspecified'
+    suppressedCounts[reason] = (suppressedCounts[reason] ?? 0) + 1
+  }
   return {
     ok: true, traceId: trace.id, total: items.length, items, context,
     reason: trace.reason ?? null,
-    suppressed: (Array.isArray(trace.suppressed) ? trace.suppressed : [])
+    suppressedCount: suppressedList.length,
+    suppressedReasons: suppressedCounts,
+    suppressed: suppressedList
       .filter((entry) => entry && entry.reason)
       .map((entry) => ({ id: entry.id ?? null, reason: entry.reason })),
   }

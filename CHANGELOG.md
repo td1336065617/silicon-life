@@ -1,5 +1,18 @@
 # 硅基生命 CHANGELOG
 
+## [2.24.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1363/1363；bundle 164/164）
+
+### 变更（turnTail 补齐 + 打开）
+- **`life-core/turn-tail.mjs`**：`buildTurnTail` 增 `suppressed`（计数）与 `suppressedReasons`（reason→count，缺 reason 计 `unspecified`）；`turnTailDetail` 增 `suppressedCount`/`suppressedReasons`（原 `suppressed` 数组保留）；`emptyTail` 同形。旧 6 字段不变。
+- **`dsh-life-bundle/client.js` · LifeTurnTail**：条上变「带入了 N 条旧记忆 · 写入 M · 挡下 K」（0 的项省略）；新增「打开记忆页」链接（`readBase()/#memories`，`target=_blank`）；展开详情加「没带入：最近带入过 2、把握不大 1」一行（理由标签 zh/en，未知 reason 原样）；字典新增 `turnTail.encodedPart/suppressedPart/openMemoryPage/suppressedReasonsPrefix/listSeparator/reason.*`。
+- **`life-core/ui.mjs`**：3210 页面支持 `#memories` 初始 tab（带 location 守卫）。
+- 测试：life-core **1363/1363**（+1）、bundle **164/164**（+2）；反向验证 2 处（去 suppressed 计数 → 2 红；去记忆页链接 → 2 红；恢复全绿）；旧「恰好 6 字段」断言同步为 8 字段。
+- live：`ui-settings.json` 的 `turnTail.mode` → **transparent**（POST /api/settings/turn-tail），`/api/settings` 与 `/api/turn-tail` 已验。
+- 生效：ui.mjs 改后已 `systemctl --user restart life-ui`；**client.js 需 DSH 重启**（lead 最后统一）。
+- 设计《硅基生命-设计-v2.24.md》。
+
 ## [2.23.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1362/1362；bundle 162/162）

@@ -489,6 +489,17 @@ window.__ModuleLoader__.load({
         'turnTail.contextLabel': '情境：',
         'turnTail.contextScoresPrefix': '最靠前的一条情境分 ',
         'turnTail.contextScoresMid': '；最多加到原分上的增量 ',
+        'turnTail.encodedPart': ' · 写入 {count}',
+        'turnTail.suppressedPart': ' · 挡下 {count}',
+        'turnTail.openMemoryPage': '打开记忆页',
+        'turnTail.suppressedReasonsPrefix': '没带入：',
+        'turnTail.listSeparator': '、',
+        'turnTail.reason.cooldown': '最近带入过',
+        'turnTail.reason.uncertain_tier': '把握不大',
+        'turnTail.reason.near_duplicate': '和别的重复',
+        'turnTail.reason.missing_envelope': '来源不明',
+        'turnTail.reason.guard': '你说了别提',
+        'turnTail.reason.unspecified': '其他',
         'msg.loadFailedRetrySuffix': '（切换分栏或点「刷新」重试）',
         'deleteReceipt.donePrefix': '删除回执已生成：status=',
         'deleteReceipt.doneSuffix': '（三栏：本地已删 / 物理清理状态 / 不可控副本；原始回执可在下方展开）。',
@@ -1000,6 +1011,17 @@ window.__ModuleLoader__.load({
         'turnTail.contextLabel': 'Context: ',
         'turnTail.contextScoresPrefix': 'Top context score ',
         'turnTail.contextScoresMid': '; max added to the original score ',
+        'turnTail.encodedPart': ' · wrote {count}',
+        'turnTail.suppressedPart': ' · held back {count}',
+        'turnTail.openMemoryPage': 'Open memories page',
+        'turnTail.suppressedReasonsPrefix': 'Not brought in: ',
+        'turnTail.listSeparator': ', ',
+        'turnTail.reason.cooldown': 'brought in recently',
+        'turnTail.reason.uncertain_tier': 'not sure enough',
+        'turnTail.reason.near_duplicate': 'duplicate of another',
+        'turnTail.reason.missing_envelope': 'unknown source',
+        'turnTail.reason.guard': 'you said not to',
+        'turnTail.reason.unspecified': 'other',
         'msg.loadFailedRetrySuffix': ' (switch tabs or click “Refresh” to retry)',
         'deleteReceipt.donePrefix': 'Delete receipt created: status=',
         'deleteReceipt.doneSuffix': ' (three columns: local deletions / physical cleanup state / copies outside our control; expand the raw receipt below).',
@@ -1679,6 +1701,37 @@ window.__ModuleLoader__.load({
     function docOriginLabel(origin) {
       return origin === 'user_direct' ? tr('ui.036') : (origin === 'agent_derived' ? tr('ui.037') : (origin === 'external_untrusted' ? tr('ui.038') : tr('docs.origin.other')));
     }
+    // v2.24: turn-tail suppression reasons (server aggregates by reason).
+    function suppressedReasonLabel(reason) {
+      const raw = String(reason === null || reason === undefined ? '' : reason);
+      const known = {
+        cooldown: tr('turnTail.reason.cooldown'),
+        uncertain_tier: tr('turnTail.reason.uncertain_tier'),
+        near_duplicate: tr('turnTail.reason.near_duplicate'),
+        missing_envelope: tr('turnTail.reason.missing_envelope'),
+        guard: tr('turnTail.reason.guard'),
+        unspecified: tr('turnTail.reason.unspecified'),
+      };
+      return Object.prototype.hasOwnProperty.call(known, raw) ? known[raw] : raw;
+    }
+    function suppressedReasonsText(detail) {
+      const counts = {};
+      if (detail && detail.suppressedReasons && typeof detail.suppressedReasons === 'object') {
+        Object.keys(detail.suppressedReasons).forEach(function (key) {
+          const n = Number(detail.suppressedReasons[key]);
+          if (n > 0) counts[key] = n;
+        });
+      } else if (detail && Array.isArray(detail.suppressed)) {
+        detail.suppressed.forEach(function (entry) {
+          const r = entry && entry.reason ? String(entry.reason) : 'unspecified';
+          counts[r] = (counts[r] || 0) + 1;
+        });
+      }
+      const keys = Object.keys(counts);
+      if (keys.length === 0) return '';
+      return tr('turnTail.suppressedReasonsPrefix')
+        + keys.map(function (key) { return suppressedReasonLabel(key) + ' ' + counts[key]; }).join(tr('turnTail.listSeparator'));
+    }
     function LifeTurnTail(props) {
       const turn = props && props.turn;
       const sessionId = props && props.sessionId;
@@ -1711,6 +1764,11 @@ window.__ModuleLoader__.load({
         return () => { alive = false; };
       }, [sessionId, seq, turnNumber]);
       if (mode !== 'transparent' || !tail || !tail.visible || Number(tail.injected || 0) <= 0) return null;
+      let barText = tr('turnTail.injectedPrefix') + Number(tail.injected || 0) + tr('turnTail.injectedSuffix');
+      const tailEncoded = Number(tail.encoded || 0);
+      const tailSuppressed = Number(tail.suppressed || 0);
+      if (tailEncoded > 0) barText += tr('turnTail.encodedPart', { count: tailEncoded });
+      if (tailSuppressed > 0) barText += tr('turnTail.suppressedPart', { count: tailSuppressed });
       const open = async () => {
         try {
           const data = await api(token, '/api/turn-tail/detail?traceId=' + encodeURIComponent(String(tail.traceId || '')));
@@ -1719,13 +1777,15 @@ window.__ModuleLoader__.load({
         } catch (error) { setDetailError(tr('ui.039')); }
       };
       return h('div', { 'data-dsh-part': 'life-turn-tail', style: { fontSize: 12, opacity: 0.78, marginTop: 4 } },
-        h('span', null, tr('turnTail.injectedPrefix') + Number(tail.injected || 0) + tr('turnTail.injectedSuffix')),
+        h('span', null, barText),
         h('button', { type: 'button', onClick: open, style: { marginLeft: 8, fontSize: 11, cursor: 'pointer' } }, tr('ui.040')),
+        h('a', { href: readBase() + '/#memories', target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: 8, fontSize: 11 } }, tr('turnTail.openMemoryPage')),
         detail && Array.isArray(detail.items) && detail.items.length > 0
           ? h('div', { style: { marginTop: 4 } }, detail.items.map((card, index) => h('div', { key: 'tt-' + index, style: { marginTop: 4 } },
             h('div', null, card.impression),
             h('div', { style: { opacity: 0.7 } }, card.tierLabel + ' · ' + card.sourceType))))
           : null,
+        detail && suppressedReasonsText(detail) ? h('div', { style: { marginTop: 4, opacity: 0.85 } }, suppressedReasonsText(detail)) : null,
         detail ? h('div', { style: { marginTop: 4, opacity: 0.8 } }, recallPlainLine(detail)) : null,
         detail && detail.context
           ? h('details', { style: { marginTop: 4 } },

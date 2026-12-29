@@ -4910,6 +4910,9 @@ document.querySelectorAll('.main-tabs [role="tab"]').forEach(function (tab) {
   tab.addEventListener('keydown', onTabKeydown);
 });
 
+// v2.24: deep link from the DSH turn-tail bar ("打开记忆页" → 3210/#memories).
+if (typeof location !== 'undefined' && String(location.hash || '') === '#memories') showTab('memories');
+
 async function changeLocale(locale) {
   try {
     const data = await call('/api/settings/locale', 'POST', { locale: locale });

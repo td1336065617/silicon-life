@@ -109,7 +109,7 @@ test('turn-tail endpoints: exact turn match, mismatch hidden, detail has no raw 
     const hit = await call('/api/turn-tail?sessionId=sess-1&turn=2&seq=77')
     assert.equal(hit.json.visible, true)
     assert.equal(hit.json.recalled, 1)
-    assert.deepEqual(Object.keys(hit.json).sort(), ['encoded', 'injected', 'recalled', 'traceId', 'turnKey', 'visible'])
+    assert.deepEqual(Object.keys(hit.json).sort(), ['encoded', 'injected', 'recalled', 'suppressed', 'suppressedReasons', 'traceId', 'turnKey', 'visible'])
     const miss = await call('/api/turn-tail?sessionId=sess-1&turn=3')
     assert.equal(miss.json.visible, false)
     assert.equal(miss.json.recalled, 0)

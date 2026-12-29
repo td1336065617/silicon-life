@@ -65,7 +65,7 @@ test('turnTailKey / resolveTurnTailMode: key is sessionId:turn, default silent',
 test('buildTurnTail: exact session:turn match returns exactly six fields and real counts', () => {
   const { store } = fixture()
   const tail = buildTurnTail({ store, sessionId: 's1', turn: 3, seq: 42 })
-  assert.deepEqual(Object.keys(tail).sort(), ['encoded', 'injected', 'recalled', 'traceId', 'turnKey', 'visible'])
+  assert.deepEqual(Object.keys(tail).sort(), ['encoded', 'injected', 'recalled', 'suppressed', 'suppressedReasons', 'traceId', 'turnKey', 'visible'])
   assert.equal(tail.visible, true)
   assert.equal(tail.turnKey, 's1:3')
   assert.equal(tail.traceId, 'recall:s1:3')
@@ -76,6 +76,33 @@ test('buildTurnTail: exact session:turn match returns exactly six fields and rea
   const otherSeq = buildTurnTail({ store, sessionId: 's1', turn: 3, seq: 9999 })
   assert.equal(otherSeq.visible, true)
   assert.equal(otherSeq.turnKey, 's1:3')
+})
+
+test('buildTurnTail/turnTailDetail: suppressed count + reason histogram (v2.24)', () => {
+  const { store } = fixture()
+  const traces = createRecallTraceStore(store, { enforcePolicy: false, enforceBudget: false })
+  traces.save({
+    id: 'recall:s1:3', sessionId: 's1', turnId: '3', turnKey: 's1:3', cue: '看展',
+    selected: [{ id: 'e1' }], injected: [{ id: 'e1' }], checked: [{ id: 'e1' }],
+    suppressed: [
+      { id: 'e2', reason: 'cooldown' },
+      { id: 'e3', reason: 'cooldown' },
+      { id: 'e4', reason: 'uncertain_tier' },
+      { id: 'e5' },
+    ],
+  })
+  const tail = buildTurnTail({ store, sessionId: 's1', turn: 3 })
+  assert.equal(tail.visible, true)
+  assert.equal(tail.suppressed, 4)
+  assert.deepEqual(tail.suppressedReasons, { cooldown: 2, uncertain_tier: 1, unspecified: 1 })
+  const detail = turnTailDetail({ store, traceId: tail.traceId })
+  assert.equal(detail.suppressedCount, 4)
+  assert.deepEqual(detail.suppressedReasons, { cooldown: 2, uncertain_tier: 1, unspecified: 1 })
+  assert.equal(detail.suppressed.length, 4, 'existing {id, reason} list stays complete (normalizer fills reason)')
+  // an old trace with no suppressed stage still reports zeros, never undefined
+  const empty = buildTurnTail({ store, sessionId: 's1', turn: 4 })
+  assert.equal(empty.suppressed, 0)
+  assert.deepEqual(empty.suppressedReasons, {})
 })
 
 test('buildTurnTail: turnKey mismatch / missing / v2 row without turn_key never leaks a tail', () => {

@@ -122,9 +122,9 @@ function loadPlugin() {
 }
 
 async function mount(options = {}) {
-  const { mode = 'silent', visible = false, recalled = 0, token = 'tkn', failTail = false, failSettings = false, detail = null, detailExtra = null, total = 2, propsOverride = null } = options
+  const { mode = 'silent', visible = false, recalled = 0, token = 'tkn', failTail = false, failSettings = false, detail = null, detailExtra = null, total = 2, propsOverride = null, suppressed = 0, suppressedReasons = null, encoded = 2 } = options
   const requests = []
-  const tail = { visible, recalled, injected: recalled, encoded: 2, turnKey: 'sess-1:7', traceId: visible ? 'recall:sess-1:7' : null }
+  const tail = { visible, recalled, injected: recalled, encoded, suppressed, suppressedReasons: suppressedReasons || {}, turnKey: 'sess-1:7', traceId: visible ? 'recall:sess-1:7' : null }
   const detailBody = { ok: true, traceId: 'recall:sess-1:7', total, items: detail || [
     { tier: 'stable', tierLabel: '稳定记得', tag: '[memory:tier=stable]', impression: '我记得……「我们约好周五去看展」', sourceType: '长期记忆', unavailable: false },
     { tier: 'assoc', tierLabel: '隐约联想', tag: '[memory:tier=assoc]', impression: '我隐约记得……「楼下的桂花开了」', sourceType: '原始片段', unavailable: false },
@@ -271,4 +271,35 @@ test('FR-43 trace 情境 section: applied vs not applied, score line, and 未记
   // Older trace rows carry no context block at all.
   const missing = await open({ context: null })
   assert.match(missing, /情境：未记录/)
+})
+
+
+test('v2.24: bar shows 写入 / 挡下 counts, memory-page link, and detail shows suppression reasons', async () => {
+  const m = await mount({ mode: 'transparent', visible: true, recalled: 2, suppressed: 3, suppressedReasons: { cooldown: 2, uncertain_tier: 1 }, detailExtra: { suppressedCount: 3, suppressedReasons: { cooldown: 2, uncertain_tier: 1 } } })
+  const text = textOf(m.tree)
+  assert.match(text, /带入了 2 条旧记忆/)
+  assert.match(text, /写入 2/)
+  assert.match(text, /挡下 3/)
+  const link = findNode(m.tree, (node) => node.type === 'a')
+  assert.ok(link, 'must show the memory-page link')
+  assert.match(String(link.props.href), /:3210\/#memories$/)
+  assert.equal(textOf(link), '打开记忆页')
+  assert.equal(link.props.target, '_blank')
+
+  const viewButton = findNode(m.tree, (node) => node.type === 'button' && textOf(node) === '查看')
+  await viewButton.props.onClick()
+  const expanded = textOf(await m.runtime.render(m.Component, m.props))
+  assert.match(expanded, /没带入：/)
+  assert.match(expanded, /最近带入过 2/)
+  assert.match(expanded, /把握不大 1/)
+  assert.equal(expanded.includes('cooldown'), false, 'raw reason keys are not exposed')
+})
+
+test('v2.24: zero 写入/挡下 counts are omitted from the bar', async () => {
+  const zero = await mount({ mode: 'transparent', visible: true, recalled: 1, suppressed: 0, encoded: 0 })
+  const text = textOf(zero.tree)
+  assert.match(text, /带入了 1 条旧记忆/)
+  assert.equal(text.includes('写入'), false)
+  assert.equal(text.includes('挡下'), false)
+  assert.ok(findNode(zero.tree, (node) => node.type === 'a'), 'memory-page link stays')
 })
