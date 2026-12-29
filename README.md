@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.40.1**（2026-12-29 累加：心情与亲密度 D1+D2+D3——关系六档 people-rules（0-9 路过…85-100 刻骨，tone/称呼/主动上限/decayFactor 0.55–2.4）+ `life:pinned` 此刻关系档位；weight 四维自动算（25/35/20/20、idle ≤15%、每日 cap ±1.5、sleep 重算）+ episode-decay band 倍率；`mood_states` core 120min/scene 30min（effective 0.35/0.65、递减合成 ≤3）+ `<life-tone>` 读 effective；schema v11；life-core 1432/1432；bundle 176/176；2.40.1 修 3210 人物卡档位名词典键）
+> 版本 **2.41.0**（2026-12-29 累加：D4 关系事件账本 + 归因——`relationship_events` 表（六类 thanks/apology/share_self/return_next_day/insult_joke/insult_real，去重 + 每日 cap ±6 + 真骂/玩笑规则，只落 evidence_ref）+ `affect_markers.target` + process-sentiment 记事件 + people-weight bond 改用正向事件数 + 3210 关系轨迹卡 & /api/relationship-events；D5 情绪→记忆权重（0.55+0.45×强度，默认关，env/settings）+ episode-decay emotionBoost + CLI；`<life-tone>` 档位+心情合成；schema v12；life-core 1441/1441；bundle 176/176）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1432 条；life-core 零第三方依赖，不需要 npm install
+# 1441 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
