@@ -70,7 +70,13 @@ function readTrace(dir, sessionId, turn) {
 }
 
 const RAW = '部署 复盘 当时 他 说 这次 上线 太 赶 了'
-const OLD = Date.now() - 2 * 86400000
+// v2.61.0：固定本地 20:00（两天前）——时段断言「晚上」不随跑测试的钟点变
+// （23 点后 timeBand 会变 late=深夜，旧写法会红）。
+const OLD = (() => {
+  const day = new Date(Date.now() - 2 * 86400000)
+  day.setHours(20, 0, 0, 0)
+  return day.getTime()
+})()
 
 function seed(dir, { disabled = false } = {}) {
   const store = new LifeStore(join(dir, 'life.db'), { backup: false })
