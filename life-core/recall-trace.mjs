@@ -525,6 +525,19 @@ export function normalizeEntry(entry, stage = 'checked') {
   }
   const entryTier = clip(entry.impression?.tier ?? entry.tier, 20)
   if (entryTier && TRACE_IMPRESSION_TIERS.includes(entryTier)) out.tier = entryTier
+  // v2.53.0: 回忆场景/时间抬头（只记标签/时间，不记正文）。
+  const entryScene = clip(entry.scene, 60)
+  if (entryScene) out.scene = entryScene
+  if (entry.time_ref && typeof entry.time_ref === 'object') {
+    const timeRef = {}
+    const relative = clip(entry.time_ref.relative, 40)
+    if (relative) timeRef.relative = relative
+    const date = clip(entry.time_ref.date, 20)
+    if (date) timeRef.date = date
+    const band = clip(entry.time_ref.band, 20)
+    if (band) timeRef.band = band
+    if (Object.keys(timeRef).length > 0) out.time_ref = timeRef
+  }
   if (typeof entry.trust === 'string') out.trust = clip(entry.trust, 40)
   const sourceKind = clip(entry.source_kind ?? entry.sourceKind, 40)
   if (sourceKind) out.source_kind = sourceKind
@@ -827,6 +840,14 @@ export function normalizeTraceGranularity(input) {
 
 const RECALL_GRANULARITY_VALUES = Object.freeze(['detail', 'gist', 'default'])
 
+/** v2.53.0: 回忆场景/时间抬头开关 + 用到几条（标签，不记正文）。 */
+export function normalizeTraceRecallScene(input) {
+  if (input === null || input === undefined) return null
+  if (typeof input !== 'object' || Array.isArray(input)) return null
+  const used = Number.isFinite(Number(input.used)) ? Math.max(0, Math.min(50, Math.trunc(Number(input.used)))) : 0
+  return { enabled: input.enabled === true, used }
+}
+
 /** v2.39.0: aliases of entities the query hit (names only, never content). */
 export function normalizeTraceEntityHits(input) {
   if (input === null || input === undefined) return []
@@ -915,6 +936,8 @@ export function createRecallTrace(input = {}, options = {}) {
     entityHits: normalizeTraceEntityHits(input.entityHits ?? input.entity_hits),
     // v2.50.0: recall granularity — 原文 or 总结/经验（detail|gist|default），只记计数不记正文。
     granularity: normalizeTraceGranularity(input.granularity ?? input.granularityInfo),
+    // v2.53.0: 回忆场景/时间抬头开关 + 用到几条（不记正文）。
+    recallScene: normalizeTraceRecallScene(input.recallScene),
     notes: dedupeStrings(input.notes, 50).map((note) => clip(note, MAX_NOTE)),
   }
 

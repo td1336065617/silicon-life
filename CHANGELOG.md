@@ -1,5 +1,24 @@
 # 硅基生命 CHANGELOG
 
+## [2.53.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1499/1499（*.test.mjs 口径；默认发现 1501）、bundle 187/187）
+
+### 新增（用户反馈：回忆只有正文没场景，相似标记容易混）
+- **每条召回条目带「何时 · 在哪 · 在做什么」短抬头**（≤ 64 字）：时间=相对（今天/昨天/前天/约 N 天前…）+ `MM-DD`（跨年带年）+ 时段；场景=context_tags 的 scene/topic/entity → 会话工作目录 basename → 会话首条用户消息摘要；「在做」= 该轮首条 user 消息摘要或 topic 标签；memory_entry 从 evidence_refs 的 `episode:<id>` 继承来源 episode 的时间与场景。
+- **RECALL_PROMPT_RULE 多一句**：条目前的〔……〕抬头是那时的时间/场景；数字、版本号、名字属于那个场景，别和别的场景混。
+- **开关 / trace / 预算**：`ui-settings.recallScene`（布尔或 {enabled}，#默认开）+ env `LIFE_RECALL_SCENE` 优先；trace 每条记 `scene` / `time_ref {relative,date,band}`、根上记 `recallScene {enabled,used}`（只记标签/时间，不记正文）；抬头放在质量去重之后、gate 之前（不让共同抬头触发 near_duplicate），计入 1200 字预算；借来的摘要若源 episode 被 guard 不写（guard 读失败 fail closed）；抬头文字也过 `scanRecallText`。
+- **复用 context_tags 场景**：pre-step 的 `autoTagPlan` / `buildContextQuery` 的 `sessionScene` 从 null 接到会话 cwd basename（以后新标的 episode 带 scene 标签）。
+- 新 `life-core/recall-scene.mjs`；`observability.mjs` 透传 recallScene；`recall-trace.mjs` 放行 scene/time_ref/recallScene。
+
+### 测试
+- life-core `node --test *.test.mjs` **1499/1499**（新 `recall-scene.test.mjs` 4 条）；默认发现 **1501/1501**；bundle **187/187**（新 `capture-recall-scene.test.mjs` 5 条）。
+- 反向验证 4 处：去抬头拼装 / 忽略开关 / 去 trace 记录 / 去 memory_entry 继承 → 各自测试红，恢复全绿。`capture-context` 的 0.9.1 golden 在显式 `recallScene:false` 下仍字节一致。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.53.md》；白名单加 v2.53；两包 package.json 2.53.0。
+- `capture.js` / `recall-reconstruct.mjs` / `recall-trace.mjs` 在 DSH 进程里 → **DSH 重启 lead 最后**；无 schema 变更（仍 v15）；不动 live 契约 v15、owner people 行。
+
 ## [2.52.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计；修复依据 = task-113 独立只读审计 v2.49–v2.51；P2×8，P2-1 tag 经 lead 核实为误报不改）· 可发布（life-core 1497/1497 默认发现；bundle 182/182）

@@ -111,6 +111,9 @@ function normalizeSettings(raw) {
   out.recallQuality = normalizeRecallQualitySettings(recallQuality)
   // v2.43.0: D5 emotion → memory boost (default off; only affects episode-decay).
   if (typeof input.emotionMemoryBoost === 'boolean') out.emotionMemoryBoost = input.emotionMemoryBoost
+  // v2.53.0: 回忆条目「何时 · 在哪 · 在做什么」抬头开关（默认开；false 关）。
+  if (typeof input.recallScene === 'boolean') out.recallScene = input.recallScene
+  else if (isPlain(input.recallScene) && typeof input.recallScene.enabled === 'boolean') out.recallScene = { enabled: input.recallScene.enabled }
   if (Number.isFinite(Number(input.updatedAt))) out.updatedAt = Number(input.updatedAt)
   return out
 }
@@ -140,6 +143,10 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     recallQuality: { ...current.recallQuality, ...(isPlain(patch.recallQuality) ? patch.recallQuality : {}) },
     // v2.43.0: D5 情绪→记忆权重开关（布尔；只在 episode-decay 生效）.
     ...(patch.emotionMemoryBoost !== undefined ? { emotionMemoryBoost: patch.emotionMemoryBoost } : {}),
+    // v2.53.0: 回忆场景/时间抬头开关（布尔或 {enabled}；默认开）.
+    ...(patch.recallScene !== undefined
+      ? { recallScene: isPlain(patch.recallScene) ? { ...patch.recallScene } : patch.recallScene }
+      : {}),
     // FR-56: the section is complete as sent (mode + provider/model/notice);
     // replacement keeps stale provider/model from leaking across mode changes.
     ...(patch.backgroundModel !== undefined

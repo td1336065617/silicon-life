@@ -170,6 +170,9 @@ async function legacyReference(dbPath) {
 
 test('golden: LIFE_CONTEXT_ENABLED=0 chain equals the 0.9.1 reference byte-for-byte; trace context = disabled', async (t) => {
   const { dir, dbPath } = setup(t, { context: false, episodes: 4 })
+  // v2.53.0：场景 + 时间抬头默认开会改动注入正文；这条 golden 锁的是 0.9.1
+  // 旧链的字节一致，所以在这里显式关掉抬头（抬头自身由 v2.53 用例覆盖）。
+  writeUiSettings(dir, { recallScene: false })
   // Freeze the wall clock: createEnvelope stamps captured_at with Date.now, so
   // a frozen clock makes the 0.9.1 reference deterministic and comparable.
   const realNow = Date.now

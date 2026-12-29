@@ -25,7 +25,7 @@ import {
   GATE_ADMISSION_V1,
 } from './trust-gate.mjs'
 
-export const RECALL_PROMPT_RULE = '这些是按印象给出的旧记忆；没给到的就是没想起来——不要说"我查了/记录显示"，可以直接说"这段我没印象"。'
+export const RECALL_PROMPT_RULE = '这些是按印象给出的旧记忆；没给到的就是没想起来——不要说"我查了/记录显示"，可以直接说"这段我没印象"。条目前的〔……〕抬头是那时的时间/场景；数字、版本号、名字属于那个场景，别和别的场景混。'
 export const RECALL_ABSENCE_SAMPLE = '这段我没印象。'
 /**
  * FR-35 / FR-43 (v1.0 batch 2): forbidden lookup claims AND internal

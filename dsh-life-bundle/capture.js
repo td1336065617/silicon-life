@@ -21,6 +21,10 @@ import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
 import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
 import {
+  resolveRecallSceneEnabled, sceneNameFromCwd, buildRecallSceneHeader,
+  recallSceneSnippet, recallSceneTraceMeta,
+} from '../life-core/recall-scene.mjs'
+import {
   resolveRecallQualitySettings, classifyCueNoise, relevanceFloorForCue,
   filterUncertainCandidates, dedupeNearDuplicates,
 } from '../life-core/recall-quality-gate.mjs'
@@ -2177,7 +2181,8 @@ export function apply(ctx, config = {}) {
                 tags: autoTagPlan({
                   entry: { content: episode.content, created_at: episode.created_at },
                   now: clock(), tz: process.env.LIFE_TIMEZONE, vocab, confirmedEntities,
-                  sessionScene: null, inferenceOn: false, noticeSeen: true, autotagEnabled: true,
+                  sessionScene: sceneNameFromCwd(payload?.agent?.session?.header?.cwd) || null,
+                  inferenceOn: false, noticeSeen: true, autotagEnabled: true,
                 }).tags.filter((tag) => tag.source === 'rule'
                   && !existingKeys.has(`${episode.id}\u0000${tag.dim}\u0000${tag.value}`)),
               })).filter((item) => item.tags.length > 0)
@@ -2710,7 +2715,8 @@ export function apply(ctx, config = {}) {
                   ? store.listConfirmedEntities(subjectId) : []
                 const query = buildContextQuery({
                   cue: current.content, now: nowForContext, tz: process.env.LIFE_TIMEZONE,
-                  confirmedEntities, affectMarkers, sessionScene: null, vocab,
+                  confirmedEntities, affectMarkers,
+                  sessionScene: sceneNameFromCwd(payload?.agent?.session?.header?.cwd) || null, vocab,
                 })
                 const owners = candidates.map((hit) => [
                   hit.source_kind === 'episode' ? 'episode' : 'memory_entry', hit.id,
@@ -2757,6 +2763,142 @@ export function apply(ctx, config = {}) {
       }
       const recallRetrievedAt = steadyNow()
       if (hits.length > 0) {
+        // v2.53.0 回忆场景 + 时间抬头：每条条目带一行短抬头（何时 · 在哪 · 在做什么），
+        // 避免相似标记（版本号/项目名）跨场景搞混。来源：context_tags 的
+        // scene/topic/entity → 会话工作目录 basename → 会话首条用户消息摘要；
+        // 「在做」= 该轮首条用户消息摘要或 topic 标签。memory_entry 继承来源
+        // episode 的时间与场景。可关：ui-settings recallScene=false /
+        // LIFE_RECALL_SCENE=0。trace 只记 scene/time_ref（标签，不记正文）。
+        const recallSceneEnabled = resolveRecallSceneEnabled({ settings: recallSettings, env: process.env })
+        const recallSceneByHit = new Map()
+        if (recallSceneEnabled) {
+          try {
+            const sceneNow = clock()
+            const sceneTz = process.env.LIFE_TIMEZONE
+            const currentSceneName = sceneNameFromCwd(payload?.agent?.session?.header?.cwd)
+            const episodeById = new Map()
+            const lookupEpisode = (id) => {
+              if (!episodeById.has(id)) {
+                let row = null
+                try { row = typeof store.getEpisode === 'function' ? store.getEpisode(id) : null } catch { row = null }
+                episodeById.set(id, row)
+              }
+              return episodeById.get(id)
+            }
+            let firstUserBySession = null
+            let firstUserByTurn = null
+            const loadUserSnippets = () => {
+              if (firstUserBySession) return
+              firstUserBySession = new Map()
+              firstUserByTurn = new Map()
+              let rows = []
+              try {
+                rows = store.db.prepare(
+                  "SELECT id, session_id, turn_id, content FROM episodes WHERE subject_id = ? AND role = 'user' AND deleted = 0 ORDER BY created_at",
+                ).all(subjectId)
+              } catch { rows = [] }
+              for (const row of rows) {
+                const sid = String(row.session_id ?? '')
+                const turnId = row.turn_id === null || row.turn_id === undefined ? '' : String(row.turn_id)
+                const turnKey = `${sid}\u0000${turnId}`
+                const snip = { text: recallSceneSnippet(row.content), episodeId: String(row.id ?? '') }
+                if (sid && !firstUserBySession.has(sid)) firstUserBySession.set(sid, snip)
+                if (turnId && !firstUserByTurn.has(turnKey)) firstUserByTurn.set(turnKey, snip)
+              }
+            }
+            // v2.53.0 安全：从别的 episode 借来的摘要（会话首条/该轮首条）如果那条
+            // 被 guard（never_mention/private），不往抬头里写；guard 读失败就不借。
+            const guardedEpisodeIds = new Set()
+            let guardReadOk = true
+            try {
+              for (const guard of readGuardsFresh(store, subjectId) ?? []) {
+                if (guard.target_kind === 'episode') guardedEpisodeIds.add(String(guard.target_id))
+              }
+            } catch { guardReadOk = false }
+            const unguardedSnip = (snip) => (guardReadOk && snip && snip.text && !guardedEpisodeIds.has(snip.episodeId) ? snip.text : '')
+            let entryRows = null
+            const entryRow = (id) => {
+              if (!entryRows) {
+                entryRows = new Map()
+                try {
+                  for (const row of store.db.prepare('SELECT id, evidence_refs_json FROM memory_entries WHERE subject_id = ?').all(subjectId)) entryRows.set(row.id, row)
+                } catch { /* best effort */ }
+              }
+              return entryRows.get(id) ?? null
+            }
+            // 第一遍：定每条命中的来源 episode（memory_entry 从 evidence_refs 的
+            // episode:<id> 继承时间与场景）。
+            const hitInfos = []
+            for (const hit of hits) {
+              if (!hit || hit.id === undefined || hit.id === null) continue
+              const ownerKind = hit?.source_kind === 'memory_entry' ? 'memory_entry' : 'episode'
+              let episode = null
+              if (ownerKind === 'episode') {
+                episode = lookupEpisode(hit.id)
+              } else {
+                try {
+                  const row = entryRow(hit.id)
+                  const refs = row?.evidence_refs_json ? JSON.parse(row.evidence_refs_json) : []
+                  const epRef = (Array.isArray(refs) ? refs : []).find((ref) => typeof ref === 'string' && ref.startsWith('episode:'))
+                  if (epRef) episode = lookupEpisode(epRef.slice('episode:'.length))
+                } catch { episode = null }
+              }
+              hitInfos.push({ hit, ownerKind, episode })
+            }
+            // 标签：命中的 owner + 它继承的 episode 一起查（memory_entry 用来源 episode 的标签）
+            const tagsByOwner = new Map()
+            try {
+              if (typeof store.listTagsForOwners === 'function') {
+                const owners = []
+                for (const info of hitInfos) {
+                  owners.push([info.ownerKind, info.hit.id])
+                  if (info.episode?.id) owners.push(['episode', info.episode.id])
+                }
+                for (const row of store.listTagsForOwners(subjectId, owners, { includeRetired: false }) ?? []) {
+                  const key = `${row.owner_kind ?? ''}\u0000${row.owner_id ?? ''}`
+                  const list = tagsByOwner.get(key) ?? []
+                  list.push(row)
+                  tagsByOwner.set(key, list)
+                }
+              }
+            } catch { /* best effort: header falls back to time only */ }
+            const pickTag = (rows, dim) => {
+              const hit = (rows ?? []).find((row) => row.dim === dim && typeof row.value === 'string' && row.value.trim().length > 0)
+              return hit ? hit.value.trim() : ''
+            }
+            for (const { hit, ownerKind, episode } of hitInfos) {
+              const ownerRows = tagsByOwner.get(`${ownerKind}\u0000${hit.id}`) ?? []
+              const episodeRows = episode ? (tagsByOwner.get(`episode\u0000${episode.id}`) ?? []) : []
+              const rowsForTags = ownerKind === 'memory_entry' ? (ownerRows.length > 0 ? ownerRows : episodeRows) : ownerRows
+              const createdAt = episode?.created_at ?? hit.created_at ?? null
+              const sessionKey = episode?.session_id ? String(episode.session_id) : ''
+              let scene = pickTag(rowsForTags, 'scene') || pickTag(rowsForTags, 'topic') || pickTag(rowsForTags, 'entity')
+              if (!scene && sessionKey) {
+                if (currentSceneName && sessionKey === sessionId) scene = `工作目录 ${currentSceneName}`
+                else {
+                  loadUserSnippets()
+                  const snip = unguardedSnip(firstUserBySession.get(sessionKey))
+                  if (snip) scene = `会话 ${snip}`
+                }
+              }
+              let doing = ''
+              const turnId = episode?.turn_id === null || episode?.turn_id === undefined ? '' : String(episode.turn_id)
+              if (sessionKey && turnId) {
+                loadUserSnippets()
+                doing = unguardedSnip(firstUserByTurn.get(`${sessionKey}\u0000${turnId}`))
+              }
+              if (!doing) doing = pickTag(rowsForTags, 'topic')
+              if (doing && scene && doing === scene.replace(/^会话\s*/, '')) doing = ''
+              const header = buildRecallSceneHeader({ createdAt, scene, doing, now: sceneNow, tz: sceneTz })
+              if (header && scanRecallText(header).ok) {
+                recallSceneByHit.set(String(hit.id), {
+                  header,
+                  trace: recallSceneTraceMeta({ createdAt, scene, now: sceneNow, tz: sceneTz }),
+                })
+              }
+            }
+          } catch { /* best effort: no header on failure */ }
+        }
         // v2.39.0 时间意图（trace 用；过滤本身在 core.recall 里做）。
         const timeIntentInfo = detectTimeIntent(current.content)
         const traceEntityHits = [...new Set(
@@ -2790,10 +2932,12 @@ export function apply(ctx, config = {}) {
               }
             }
           }
+          const recallSceneInfo = recallSceneByHit.get(String(hit.id)) ?? null
           return {
             id: hit.id,
             content,
             ...(recallGranularity ? { recallGranularity } : {}),
+            ...(recallSceneInfo ? { recallScene: recallSceneInfo.trace } : {}),
             // v0.8 batch 3 hybrid metadata: gate relevance = exact ? 1.0 :
             // max(lexical, semanticScore * 0.8); absent on the legacy path.
             source_kind: hit.source_kind,
@@ -2880,19 +3024,45 @@ export function apply(ctx, config = {}) {
         }
         // 短 cue 抬高 admission floor（默认 ≤8 字 → 0.62，否则 0.50）。
         const cueFloor = relevanceFloorForCue(current.content, recallQuality)
+        // v2.53.0：场景/时间抬头放在质量去重（uncertain/近义重复）之后、gate 之前——
+        // 共同抬头不该让不同条目被判成 near_duplicate；预算仍由 gate 算（抬头计入）。
+        const withRecallSceneHeader = (item) => {
+          const info = recallSceneByHit.get(String(item.id))
+          if (!info?.header) return item
+          const content = `${info.header}${item.content}`
+          const env = item.envelope ?? {}
+          return {
+            ...item,
+            content,
+            envelope: createEnvelope({
+              id: env.id ?? `recall:${item.id}`,
+              content_ref: item.id,
+              content,
+              origin_type: env.origin_type,
+              trust_level: env.trust_level,
+              sensitivity: env.sensitivity,
+              scope: env.scope ?? 'local',
+              relationship_scope: env.relationship_scope ?? 'owner',
+            }),
+          }
+        }
+        const gatedCandidates = qualityFiltered.map(withRecallSceneHeader)
         // The trace stores the C-10 envelope (hash/refs, never raw content) so
         // its injected/referenced stages can be re-validated; the gate already
         // enforced the same policy above.
-        const envelopeById = new Map(candidates.map((item) => [item.id, item.envelope]))
+        const envelopeById = new Map(gatedCandidates.map((item) => [item.id, item.envelope]))
         const hitById = new Map(hits.map((hit) => [hit.id, hit]))
         const rankById = new Map(hits.map((hit, index) => [hit.id, index + 1]))
         const traceEntry = (item) => {
           const ctxHit = hitById.get(item.id) ?? {}
+          const sceneMeta = recallSceneByHit.get(String(item.id))?.trace ?? null
           return {
             id: item.id,
             source_kind: item.source_kind ?? ctxHit.source_kind,
             impression: item.impression ? { tier: item.impression.tier, label: item.impression.label } : undefined,
             sourceEnvelope: envelopeById.get(item.id),
+            // v2.53.0：只记场景/时间标签（不记正文）
+            ...(sceneMeta ? { scene: sceneMeta.scene, time_ref: sceneMeta.time_ref } : {}),
             contextScore: ctxHit.contextScore ?? 0,
             dims: Array.isArray(ctxHit.dims) ? ctxHit.dims : [],
             originalRank: ctxHit.originalRank ?? rankById.get(item.id) ?? null,
@@ -2922,7 +3092,7 @@ export function apply(ctx, config = {}) {
           minRelevance: cueFloor,
           ...(contextEnabled ? { preserveOrder: true } : {}),
         }
-        let gated = gateCandidates(qualityFiltered, gateOptions)
+        let gated = gateCandidates(gatedCandidates, gateOptions)
         // FR-35: pre-injection forbidden-claim filter on the selected items
         // (fail closed: if anything is suppressed or the body still scans
         // dirty, the whole impression is skipped rather than injected).
@@ -2941,7 +3111,7 @@ export function apply(ctx, config = {}) {
           for (const item of post.suppressed) guardSuppressed.push(item)
           if (post.suppressed.length > 0) {
             const keptIds = new Set(post.kept.map((item) => item.id))
-            const rebuild = candidates.filter((item) => keptIds.has(item.id))
+            const rebuild = gatedCandidates.filter((item) => keptIds.has(item.id))
             if (rebuild.length === 0) {
               gated = { ...gated, selected: [], selectedIds: [], text: '', empty: true, reason: 'guard', count: 0, impressions: [], impression: null }
               injectedSelected = []
@@ -3080,6 +3250,11 @@ export function apply(ctx, config = {}) {
               granularity: {
                 intent: granularityInfo.intent, matched: granularityInfo.matched,
                 gistUsed: granularityStats.gistUsed, rawUsed: granularityStats.rawUsed,
+              },
+              // v2.53.0: 回忆场景/时间抬头（启用与否 + 注入里带了几条；不记正文）
+              recallScene: {
+                enabled: recallSceneEnabled,
+                used: injectedSelected.filter((item) => recallSceneByHit.has(String(item.id))).length,
               },
               checked: perCandidate,
               suppressed: [...suppressedMap.values()],
