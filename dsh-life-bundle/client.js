@@ -157,7 +157,6 @@ window.__ModuleLoader__.load({
         'ui.037': '来自提议（信任较低）',
         'ui.038': '导入（不可信）',
         'ui.039': '带入清单暂时不可用',
-        'ui.040': '查看',
         'ui.041': '参与了排序',
         'ui.042': '没有参与',
         'ui.043': '情境：未记录',
@@ -484,15 +483,14 @@ window.__ModuleLoader__.load({
         'msg.unreachableSuffix': ' 已启动，稍后点「刷新」重试。',
         'msg.badBasePrefix': '本地服务地址只接受本机回环地址，例如 ',
         'msg.baseSavedPrefix': '已保存本地服务地址：',
-        'turnTail.injectedPrefix': '带入了 ',
-        'turnTail.injectedSuffix': ' 条旧记忆',
+        'turnTail.barLabel': '本回合记忆',
+        'turnTail.recallMetric': '带入了 {count} 条旧记忆',
+        'turnTail.writeMetric': '写入 {count}',
+        'turnTail.suppressedMetric': '挡下 {count}',
         'turnTail.contextLabel': '情境：',
         'turnTail.contextScoresPrefix': '最靠前的一条情境分 ',
         'turnTail.contextScoresMid': '；最多加到原分上的增量 ',
-        'turnTail.encodedPart': ' · 写入 {count}',
-        'turnTail.suppressedPart': ' · 挡下 {count}',
         'turnTail.openMemoryPage': '打开记忆页',
-        'turnTail.hide': '收起',
         'turnTail.suppressedReasonsPrefix': '没带入：',
         'turnTail.listSeparator': '、',
         'turnTail.reason.cooldown': '最近带入过',
@@ -680,7 +678,6 @@ window.__ModuleLoader__.load({
         'ui.037': 'From a proposal (lower trust)',
         'ui.038': 'Imported (untrusted)',
         'ui.039': 'The injected list is temporarily unavailable',
-        'ui.040': 'View',
         'ui.041': 'Participated in ranking',
         'ui.042': 'Did not participate',
         'ui.043': 'Context: not recorded',
@@ -1007,15 +1004,14 @@ window.__ModuleLoader__.load({
         'msg.unreachableSuffix': ' is running, then click “Refresh” again.',
         'msg.badBasePrefix': 'The local service address only accepts loopback addresses, e.g. ',
         'msg.baseSavedPrefix': 'Local service address saved: ',
-        'turnTail.injectedPrefix': 'Brought in ',
-        'turnTail.injectedSuffix': ' old memories',
+        'turnTail.barLabel': 'Turn memory',
+        'turnTail.recallMetric': 'brought in {count} old memories',
+        'turnTail.writeMetric': 'wrote {count}',
+        'turnTail.suppressedMetric': 'held back {count}',
         'turnTail.contextLabel': 'Context: ',
         'turnTail.contextScoresPrefix': 'Top context score ',
         'turnTail.contextScoresMid': '; max added to the original score ',
-        'turnTail.encodedPart': ' · wrote {count}',
-        'turnTail.suppressedPart': ' · held back {count}',
         'turnTail.openMemoryPage': 'Open memories page',
-        'turnTail.hide': 'Hide',
         'turnTail.suppressedReasonsPrefix': 'Not brought in: ',
         'turnTail.listSeparator': ', ',
         'turnTail.reason.cooldown': 'brought in recently',
@@ -1734,6 +1730,43 @@ window.__ModuleLoader__.load({
       return tr('turnTail.suppressedReasonsPrefix')
         + keys.map(function (key) { return suppressedReasonLabel(key) + ' ' + counts[key]; }).join(tr('turnTail.listSeparator'));
     }
+    // v2.32: the turn-tail bar now matches the DSH-native look (mnemon style):
+    // the whole row is one button (mark + label + metrics + chevron) and a
+    // click toggles the detail; the memory page link sits at the row tail.
+    const TURN_TAIL_CSS = [
+      '.dsh-life-tt{min-width:0;margin:2px 0}',
+      '.dsh-life-tt-row{min-width:0;max-width:100%;height:24px;color:var(--dsw-alias-label-tertiary);display:flex;align-items:center;gap:6px;margin:2px 0;padding:0 6px;font-size:12px;line-height:18px}',
+      '.dsh-life-tt-bar{border-radius:var(--dsw-radius-sm);cursor:pointer;min-width:0;max-width:100%;height:24px;color:inherit;font:inherit;background:0 0;border:0;display:flex;align-items:center;gap:6px;padding:0 6px;font-size:12px;line-height:18px;transition:background-color .12s,color .12s}',
+      '.dsh-life-tt-bar:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary)}',
+      '.dsh-life-tt-bar:focus-visible{outline:var(--dsw-focus-ring-width,2px) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}',
+      '.dsh-life-tt-mark{flex:none;display:inline-flex}',
+      '.dsh-life-tt-label{flex:none;font-weight:500}',
+      '.dsh-life-tt-metrics{align-items:center;gap:8px;min-width:0;display:inline-flex;overflow:hidden}',
+      '.dsh-life-tt-metrics span{white-space:nowrap}',
+      '.dsh-life-tt-chevron{flex:none;margin-left:auto;transition:transform .12s}',
+      '.dsh-life-tt-chevron-open{transform:rotate(180deg)}',
+      '.dsh-life-tt-details{gap:4px;min-width:0;margin:2px 0 4px;padding:4px 6px;display:grid}',
+      '.dsh-life-tt-item{border-radius:var(--dsw-radius-sm);min-width:0;max-width:100%;color:var(--dsw-alias-label-secondary);font:inherit;text-align:left;background:0 0;border:0;padding:0 4px;font-size:12px;line-height:19px}',
+      '.dsh-life-tt-itemText{text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow:hidden}',
+      '.dsh-life-tt-itemMeta{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:19px;padding:0 4px}',
+      '.dsh-life-tt-meta{color:var(--dsw-alias-label-tertiary);font-size:12px;line-height:19px;padding:0 4px}',
+      '.dsh-life-tt-link{flex:none;margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:11px;white-space:nowrap;text-decoration:none}',
+      '.dsh-life-tt-link:hover{color:var(--dsw-alias-label-primary);text-decoration:underline}',
+      '.dsh-life-tt-context{min-width:0}',
+      '.dsh-life-tt-context summary{cursor:pointer;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:19px;padding:0 4px}',
+      '@media (prefers-reduced-motion:reduce){.dsh-life-tt-bar,.dsh-life-tt-chevron{transition:none}}',
+    ].join('');
+    function ensureTurnTailCss() {
+      try {
+        if (typeof document === 'undefined' || !document || !document.head) return;
+        const marker = 'dsh-life-bundle/turn-tail';
+        if (document.querySelector('style[data-plugin-css="' + marker + '"]')) return;
+        const el = document.createElement('style');
+        el.setAttribute('data-plugin-css', marker);
+        el.textContent = TURN_TAIL_CSS;
+        document.head.appendChild(el);
+      } catch (error) { /* css is cosmetic only */ }
+    }
     function LifeTurnTail(props) {
       const turn = props && props.turn;
       const sessionId = props && props.sessionId;
@@ -1766,12 +1799,16 @@ window.__ModuleLoader__.load({
         return () => { alive = false; };
       }, [sessionId, seq, turnNumber]);
       if (mode !== 'transparent' || !tail || !tail.visible || Number(tail.injected || 0) <= 0) return null;
-      let barText = tr('turnTail.injectedPrefix') + Number(tail.injected || 0) + tr('turnTail.injectedSuffix');
+      ensureTurnTailCss();
+      const injected = Number(tail.injected || 0);
       const tailEncoded = Number(tail.encoded || 0);
       const tailSuppressed = Number(tail.suppressed || 0);
-      if (tailEncoded > 0) barText += tr('turnTail.encodedPart', { count: tailEncoded });
-      if (tailSuppressed > 0) barText += tr('turnTail.suppressedPart', { count: tailSuppressed });
-      const open = async () => {
+      const metricText = [tr('turnTail.recallMetric', { count: injected })];
+      if (tailEncoded > 0) metricText.push(tr('turnTail.writeMetric', { count: tailEncoded }));
+      if (tailSuppressed > 0) metricText.push(tr('turnTail.suppressedMetric', { count: tailSuppressed }));
+      const open = !!detail;
+      const barAria = tr('turnTail.barLabel') + ' ' + metricText.join(tr('turnTail.listSeparator'));
+      const toggle = async () => {
         if (detail) { setDetail(null); setDetailError(null); return; }
         try {
           const data = await api(token, '/api/turn-tail/detail?traceId=' + encodeURIComponent(String(tail.traceId || '')));
@@ -1779,29 +1816,36 @@ window.__ModuleLoader__.load({
           setDetailError(null);
         } catch (error) { setDetailError(tr('ui.039')); }
       };
-      // v2.27: the button is a toggle — 查看 while closed, 收起 while the
-      // detail is open (both keys stay literal so the dead-key check sees them).
-      const toggleLabel = detail ? tr('turnTail.hide') : tr('ui.040');
-      return h('div', { 'data-dsh-part': 'life-turn-tail', style: { fontSize: 12, opacity: 0.78, marginTop: 4 } },
-        h('span', null, barText),
-        h('button', { type: 'button', onClick: open, style: { marginLeft: 8, fontSize: 11, cursor: 'pointer' } }, toggleLabel),
-        h('a', { href: readBase() + '/#memories', target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: 8, fontSize: 11 } }, tr('turnTail.openMemoryPage')),
-        detail && Array.isArray(detail.items) && detail.items.length > 0
-          ? h('div', { style: { marginTop: 4 } }, detail.items.map((card, index) => h('div', { key: 'tt-' + index, style: { marginTop: 4 } },
-            h('div', null, card.impression),
-            h('div', { style: { opacity: 0.7 } }, card.tierLabel + ' · ' + card.sourceType))))
-          : null,
-        detail && suppressedReasonsText(detail) ? h('div', { style: { marginTop: 4, opacity: 0.85 } }, suppressedReasonsText(detail)) : null,
-        detail ? h('div', { style: { marginTop: 4, opacity: 0.8 } }, recallPlainLine(detail)) : null,
-        detail && detail.context
-          ? h('details', { style: { marginTop: 4 } },
-            h('summary', null, tr('turnTail.contextLabel') + (detail.context.applied === true ? tr('ui.041') : tr('ui.042'))
-              + (detail.context.reason ? tr('punct.parenOpen') + contextReasonText(detail.context.reason) + tr('punct.parenClose') : '')),
-            h('div', { style: { opacity: 0.7 } },
-              tr('turnTail.contextScoresPrefix') + Number(detail.context.score || 0).toFixed(2)
-              + tr('turnTail.contextScoresMid') + (0.2 * Number(detail.context.score || 0)).toFixed(2)))
-          : (detail ? h('div', { style: { marginTop: 4, opacity: 0.7 } }, tr('ui.043')) : null),
-        detailError ? h('div', { style: { opacity: 0.7 } }, detailError) : null);
+      return h('div', { className: 'dsh-life-tt', 'data-dsh-part': 'life-turn-tail' },
+        h('div', { className: 'dsh-life-tt-row' },
+          h('button', { type: 'button', className: 'dsh-life-tt-bar', 'aria-expanded': open, 'aria-label': barAria, onClick: toggle },
+            h('span', { className: 'dsh-life-tt-mark' }, LifeSidebarIcon({ size: 14 })),
+            h('span', { className: 'dsh-life-tt-label' }, tr('turnTail.barLabel')),
+            h('span', { className: 'dsh-life-tt-metrics' }, metricText.map((item, index) => h('span', { key: 'tt-m-' + index }, item))),
+            h('svg', {
+              className: 'dsh-life-tt-chevron' + (open ? ' dsh-life-tt-chevron-open' : ''),
+              viewBox: '0 0 16 16', width: 12, height: 12, fill: 'none', stroke: 'currentColor',
+              strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
+            }, h('path', { d: 'M4 6l4 4 4-4' }))),
+          h('a', { className: 'dsh-life-tt-link', href: readBase() + '/#memories', target: '_blank', rel: 'noopener noreferrer' }, tr('turnTail.openMemoryPage'))),
+        detail ? h('div', { className: 'dsh-life-tt-details' },
+          Array.isArray(detail.items) && detail.items.length > 0
+            ? h('div', { className: 'dsh-life-tt-items' }, detail.items.map((card, index) => h('div', { key: 'tt-' + index, className: 'dsh-life-tt-item' },
+              h('div', { className: 'dsh-life-tt-itemText' }, card.impression),
+              h('div', { className: 'dsh-life-tt-itemMeta' }, card.tierLabel + ' · ' + card.sourceType))))
+            : null,
+          suppressedReasonsText(detail) ? h('div', { className: 'dsh-life-tt-meta' }, suppressedReasonsText(detail)) : null,
+          h('div', { className: 'dsh-life-tt-meta' }, recallPlainLine(detail)),
+          detail.context
+            ? h('details', { className: 'dsh-life-tt-context' },
+              h('summary', null, tr('turnTail.contextLabel') + (detail.context.applied === true ? tr('ui.041') : tr('ui.042'))
+                + (detail.context.reason ? tr('punct.parenOpen') + contextReasonText(detail.context.reason) + tr('punct.parenClose') : '')),
+              h('div', { className: 'dsh-life-tt-meta' },
+                tr('turnTail.contextScoresPrefix') + Number(detail.context.score || 0).toFixed(2)
+                + tr('turnTail.contextScoresMid') + (0.2 * Number(detail.context.score || 0)).toFixed(2)))
+            : h('div', { className: 'dsh-life-tt-meta' }, tr('ui.043')))
+        : null,
+        detailError ? h('div', { className: 'dsh-life-tt-meta' }, detailError) : null);
     }
 
     function LifePage() {

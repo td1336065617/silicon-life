@@ -1,5 +1,19 @@
 # 硅基生命 CHANGELOG
 
+## [2.32.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1380/1380；bundle 168/168）
+
+### 改动（turnTail 回合条按 mnemon 风重做）
+- 用户：「插入记忆的 查看按钮 有点违和 可以参考一下 之前的记忆插件的UI设计」。对齐 dsh-mnemon 的 `MnemonTurnTail`：整条是一个按钮 `<button aria-expanded>` = 14px mark 图标 + label「本回合记忆」+ 指标 span（带入了 N 条旧记忆 / 写入 N / 挡下 N，0 省略）+ 12px chevron（展开 rotate 180°）；删掉单独的「查看」按钮。
+- `dsh-life-bundle/client.js`：`LifeTurnTail` 重写（root/row/bar/mark/label/metrics/chevron/details/item/meta/link 全是 `dsh-life-tt-*` class + `--dsw-alias-*` / `--dsw-focus-ring-*` / `--dsw-radius-sm` token；`TURN_TAIL_CSS` 一次注入 `<style data-plugin-css="dsh-life-bundle/turn-tail">`，`typeof document` 守卫）；保留 v2.27 toggle（有 detail 再点收起、不 fetch）、保留「打开记忆页」链接（挪到条尾）、保留详情（items / suppressed 理由 / recallPlainLine / context / detailError）。
+- i18n 新增 `turnTail.barLabel` / `recallMetric` / `writeMetric` / `suppressedMetric`（zh+en）；删掉不再用的 `ui.040`、`turnTail.hide`、`turnTail.injectedPrefix` / `injectedSuffix` / `encodedPart` / `suppressedPart`。
+- 测试 `turn-tail-ui.test.mjs` 更新 + 新增 v2.32 用例；反向验证 2 处（aria-expanded 固定 false → 2 红；chevron 类去掉 → 1 红）。
+- 只改 client.js → 需 DSH 重启（lead 最后）；3210 / live 未动。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.32.md》；白名单；README 2.32.0；两包 package.json 2.32.0。
+
 ## [2.31.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1382/1382；bundle 167/167）
