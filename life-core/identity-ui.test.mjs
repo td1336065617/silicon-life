@@ -4,7 +4,7 @@
  */
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from './index.mjs'
@@ -139,5 +139,92 @@ test('v2.25: appearance + avatar round-trip; avatar route serves the file and is
       body: { voiceAndName: { appearance: 'x', avatar: '../secret.jpg' } },
     })
     assert.equal(bad.status, 400)
+  })
+})
+
+test('v2.26: POST /api/identity/avatar uploads a PNG, bumps the contract, serves it, degrades recognition', async () => {
+  const prev = process.env.LIFE_VISION_ENABLED
+  process.env.LIFE_VISION_ENABLED = '0' // no real vision call in tests
+  try {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
+    const dataUrl = 'data:image/png;base64,' + png.toString('base64')
+    await withServer(async ({ call, raw, dir, store }) => {
+      const up = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl } })
+      assert.equal(up.status, 200, JSON.stringify(up.json))
+      assert.equal(up.json.avatar, 'identity-avatar.png')
+      assert.equal(up.json.appearance, null)
+      assert.equal(up.json.appearanceError, 'vision_disabled')
+      assert.ok(existsSync(join(dir, 'identity-avatar.png')), 'file saved in the state root')
+      assert.equal(store.getIdentityContract('default').voice_and_name.avatar, 'identity-avatar.png')
+      assert.ok(store.getIdentityContract('default').version >= 2, 'a new contract version records the avatar filename')
+      const got = await raw('/api/identity/avatar')
+      assert.equal(got.status, 200)
+      assert.match(got.headers.get('content-type') || '', /image\/png/)
+      const bytes = Buffer.from(await got.arrayBuffer())
+      assert.deepEqual(bytes, png)
+      const audit = store.db.prepare("SELECT event FROM audit_log WHERE event = 'identity_avatar_updated'").get()
+      assert.ok(audit, 'identity_avatar_updated audit row is written')
+
+      const badData = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl: 'nope' } })
+      assert.equal(badData.status, 400)
+      const badMagic = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl: 'data:image/png;base64,' + Buffer.from('hello').toString('base64') } })
+      assert.equal(badMagic.status, 400)
+      const noToken = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl }, token: null })
+      assert.equal(noToken.status, 401)
+    })
+  } finally {
+    if (prev === undefined) delete process.env.LIFE_VISION_ENABLED
+    else process.env.LIFE_VISION_ENABLED = prev
+  }
+})
+
+test('v2.26: upload route calls the vision channel and returns appearance text', async () => {
+  const http = await import('node:http')
+  let seenBody = null
+  const stub = http.createServer((req, res) => {
+    let raw = ''
+    req.on('data', (c) => { raw += c })
+    req.on('end', () => {
+      seenBody = JSON.parse(raw)
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify({ choices: [{ message: { content: '蓝发大鲸尾' } }] }))
+    })
+  })
+  await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
+  const port = stub.address().port
+  const prev = { url: process.env.LIFE_VISION_URL, key: process.env.LIFE_VISION_KEY, enabled: process.env.LIFE_VISION_ENABLED }
+  process.env.LIFE_VISION_URL = `http://127.0.0.1:${port}/v1/chat/completions`
+  process.env.LIFE_VISION_KEY = 'test-vision-key'
+  delete process.env.LIFE_VISION_ENABLED
+  try {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 5, 6])
+    const up = await withServer(async ({ call }) => call('/api/identity/avatar', {
+      method: 'POST', body: { dataUrl: 'data:image/png;base64,' + png.toString('base64') },
+    }))
+    assert.equal(up.status, 200, JSON.stringify(up.json))
+    assert.equal(up.json.appearance, '蓝发大鲸尾')
+    assert.equal(up.json.appearanceError, null)
+    assert.ok(seenBody, 'vision endpoint was called')
+    const part = seenBody.messages[0].content[1]
+    assert.equal(part.type, 'image_url')
+    assert.match(part.image_url.url, /^data:image\/png;base64,/)
+  } finally {
+    for (const [k, v] of Object.entries({ LIFE_VISION_URL: prev.url, LIFE_VISION_KEY: prev.key, LIFE_VISION_ENABLED: prev.enabled })) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v
+    }
+    await new Promise((resolve) => stub.close(resolve))
+  }
+})
+
+test('v2.26: 3210 page allows blob: images, has the picture upload control, and says 形象图', async () => {
+  await withServer(async ({ raw }) => {
+    const res = await raw('/')
+    const html = await res.text()
+    const csp = res.headers.get('content-security-policy') || ''
+    assert.match(csp, /img-src 'self' data: blob:/, 'blob: object URLs must be allowed (root cause fix)')
+    assert.match(html, /id="identityAvatarFile"/)
+    assert.match(html, /它的形象图/)
+    assert.ok(html.includes('.identity-avatar[hidden]{display:none}'), 'hidden must beat display:block')
+    assert.ok(!html.includes("'content-type': 'image/*'"), 'bogus fetch header removed')
   })
 })

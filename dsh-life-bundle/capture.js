@@ -30,6 +30,7 @@ import { createSandboxReminderAdapter } from '../life-core/sandbox-reminder-adap
 import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
+import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
 import { listRelationshipTerms, relationshipLines } from '../life-core/relationship-recall.mjs'
@@ -2208,15 +2209,42 @@ export function apply(ctx, config = {}) {
         const contract = typeof store.getIdentityContract === 'function' ? store.getIdentityContract(subjectId) : null
         const summary = contract ? buildIdentitySummary(contract) : null
         if (summary && summary.text) {
+          const identityContent = [{ type: 'text', text: `<life-identity>\n${summary.text}\n</life-identity>` }]
           extra.push({
             id: randomUUID(), role: 'user',
-            content: [{ type: 'text', text: `<life-identity>\n${summary.text}\n</life-identity>` }],
+            content: identityContent,
             source: { kind: 'runtime-context', form: 'snapshot' },
           })
           log('capture/identity', {
             sessionId, turn, version: contract.version ?? null,
             chars: summary.text.length, truncated: summary.truncated === true,
           })
+          // v2.26.0 按需视觉注入：只有用户这轮问到长相/形象（cue 命中）时，才把
+          // 契约里的形象图作为 ImageBlock 附在同一条 <life-identity> 消息里；
+          // 每轮不注入。读不到图 / 没有 attachments store → 静默降级为纯文字。
+          try {
+            const cueText = String(current?.content ?? '')
+            if (isIdentityImageCue(cueText)) {
+              const image = loadIdentityImage({ root, name: contract?.voice_and_name?.avatar })
+              if (image) {
+                const attachmentStore = typeof ctx.get === 'function' ? ctx.get('attachments') : null
+                if (attachmentStore && typeof attachmentStore.saveImages === 'function') {
+                  const refs = await attachmentStore.saveImages([{ data: image.data, mediaType: image.mediaType, name: image.name }])
+                  const ref = Array.isArray(refs) ? refs[0] : refs
+                  if (ref && ref.attachmentId) {
+                    identityContent.push({ type: 'image', attachment: ref })
+                    log('capture/identity-image', { sessionId, turn, mediaType: image.mediaType, bytes: image.data.length })
+                  } else {
+                    log('capture/identity-image-error', { sessionId, turn, message: 'no_attachment_ref' })
+                  }
+                } else {
+                  log('capture/identity-image-unavailable', { sessionId, turn, reason: 'no_attachment_store' })
+                }
+              }
+            }
+          } catch (imageError) {
+            log('capture/identity-image-error', { sessionId, turn, message: String(imageError).slice(0, 300) })
+          }
         }
       } catch (error) {
         log('capture/identity-error', { sessionId, turn, message: String(error).slice(0, 300) })
