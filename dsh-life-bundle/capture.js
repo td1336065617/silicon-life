@@ -2772,7 +2772,6 @@ export function apply(ctx, config = {}) {
             .map((hit) => String(hit.id))
           if (episodeIds.length > 0) gistByEpisode = bestGistsForEpisodes(store.db, { subjectId, episodeIds })
         } catch { gistByEpisode = new Map() }
-        const granularityStats = { gistUsed: 0, rawUsed: 0 }
         const candidates = hits.map((hit) => {
           // Sensitivity/trust are inherited from the episode's stored
           // source_envelopes row; a missing envelope is conservative
@@ -2789,8 +2788,6 @@ export function apply(ctx, config = {}) {
                 used: pick.usedGist ? 'gist' : 'raw', label: pick.label, gistKind: gist.kind,
                 intent: granularityInfo.intent,
               }
-              if (pick.usedGist) granularityStats.gistUsed += 1
-              else granularityStats.rawUsed += 1
             }
           }
           return {
@@ -2970,6 +2967,17 @@ export function apply(ctx, config = {}) {
         // clock while the epoch fields stay on the injected clock. Before this,
         // the v4 save overwrote the legacy row without latency/timings, which
         // left every capture-written `latency_ms` NULL.
+        // v2.52.0 审计 P2-5：粒度统计挂在「最终注入的集合」上（gate/guard/质量过滤之后），
+        // 这样 trace 的 granularity 与「想听原话可以问」提示都和实际注入一致。
+        // gateCandidates 的 selected 是重建过的对象，不带 recallGranularity——
+        // 按 id 回查 candidates 里的粒度标记。
+        const candidateById = new Map(candidates.map((item) => [item.id, item]))
+        const granularityStats = injectedSelected.reduce((acc, item) => {
+          const used = candidateById.get(item.id)?.recallGranularity?.used
+          if (used === 'gist') acc.gistUsed += 1
+          else if (used === 'raw') acc.rawUsed += 1
+          return acc
+        }, { gistUsed: 0, rawUsed: 0 })
         const recallMonoDone = steadyNow()
         const retrievalMs = Math.max(0, Math.round(recallRetrievedAt - recallMonoStart))
         const gateMs = Math.max(0, Math.round(recallMonoDone - recallRetrievedAt))

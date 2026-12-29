@@ -73,7 +73,7 @@ test('v2.50 schema v15 + episode_gists：每 episode 最多 2 种 kind，同名�
   // 没有这件事的 gist 不硬造；不知道的 episode 直接拒绝。
   assert.equal(recordEpisodeGist(store.db, { subjectId: 's1', episodeId: 'nope', kind: 'summary', text: 'xx' }).reason, 'episode_not_found')
   assert.equal(recordEpisodeGist(store.db, { subjectId: 's1', episodeId: 'e1', kind: 'summary', text: ' ' }).ok, false)
-  // 长文本截断到上限
+  // 空文本拒绝（ok:false）
   const long = recordEpisodeGist(store.db, { subjectId: 's1', episodeId: 'e1', kind: 'other', text: '' })
   assert.equal(long.ok, false)
   assert.deepEqual(EPISODE_GIST_KINDS, ['summary', 'lesson', 'other'])

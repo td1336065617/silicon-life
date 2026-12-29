@@ -6647,7 +6647,7 @@ loadNow()
 loadReconcile()
 /* ---- v1.0 batch 3: 3210「资料」tab (FR-47; C-23) — owner only, no recall ---- */
 let docEditId = null;
-function docSnippetText(text) { return String(text || '').replace(/\s+/g, ' ').trim().slice(0, 120) }
+function docSnippetText(text) { return String(text || '').replace(/\\s+/g, ' ').trim().slice(0, 120) }
 function docAuthorLabel(author) { return author === 'owner' ? T('ui.781') : (author === 'agent_proposal' ? T('ui.782') : (author === 'import' ? T('ui.374') : String(author || ''))) }
 function docStatusLabel(status) { return status === 'archived' ? T('ui.783') : (status === 'draft' ? T('ui.784') : T('ui.339')) }
 function docOriginLabel(origin) { return origin === 'user_direct' ? T('ui.785') : (origin === 'agent_derived' ? T('ui.786') : (origin === 'external_untrusted' ? T('ui.787') : String(origin || ''))) }

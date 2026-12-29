@@ -16,6 +16,7 @@ import { mergeGuards, normalizeGuard } from './recall-guard.mjs'
 import { assertDeleteAuthorization, DeleteInventoryError } from './delete-inventory.mjs'
 import { Ledger } from './ledger.mjs'
 import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
+import { deleteEpisodeGistsForEpisode } from './episode-gists.mjs'
 import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker, ensurePersonForSpeaker, prunePeople } from './people.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
@@ -1571,6 +1572,11 @@ export class LifeStore {
           this.recordAudit(row.subject_id, 'habit_evidence_detached', { count: detached.count, state: detached.state })
         }
       } catch { /* habit table absent on an older database */ }
+      // v2.52.0 审计 P2-4：episode 的回忆分层 gist 跟着软删一起清掉，
+      // 别让已删内容还从 gist 渠道留在库里或被导出。
+      try {
+        deleteEpisodeGistsForEpisode(this.db, { subjectId: row.subject_id, episodeId: id })
+      } catch { /* pre-v15 database has no episode_gists table */ }
     })
     return true
   }
@@ -2091,7 +2097,11 @@ export class LifeStore {
       // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）也进导出面。
       relationshipEvents: safeAll('SELECT * FROM relationship_events WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       // v2.50.0 回忆分层：episode_gists（原文之外的总结/经验层）也进导出面。
-      episodeGists: safeAll('SELECT * FROM episode_gists WHERE subject_id = ? ORDER BY created_at, id', subjectId),
+      // v2.52.0 审计 P2-4：只导出属于未删 episode 的 gist。
+      episodeGists: safeAll(`SELECT g.* FROM episode_gists g
+        JOIN episodes e ON e.id = g.episode_id AND e.subject_id = g.subject_id
+        WHERE g.subject_id = ? AND (e.deleted IS NULL OR e.deleted = 0)
+        ORDER BY g.created_at, g.id`, subjectId),
       habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
         .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,

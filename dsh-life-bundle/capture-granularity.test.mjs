@@ -127,3 +127,29 @@ test('v2.50 capture: 「当时原话」问句带原文（（原文）），trace
   assert.equal(trace?.granularity?.intent, 'detail')
   assert.equal(trace?.granularity?.rawUsed, 1)
 })
+
+test('v2.52.0 capture: 粒度统计按最终注入集合（冷却掉的 gist 不算）', async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-capture-gran-cooled-'))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  seed(dir)
+  const first = await runCue(dir, 'sess-cool', '部署 复盘 教训 是什么')
+  assert.ok(first.includes(GIST), 'first turn injects the gist')
+  const store = new LifeStore(join(dir, 'life.db'), { backup: false })
+  try {
+    store.appendEpisode({
+      id: 'cur-sess-cool-2', subjectId: 'default', sessionId: 'sess-cool', role: 'user', kind: 'turn_user',
+      content: '部署 复盘 教训 是什么', sourceId: null, createdAt: Date.now(),
+    })
+  } finally { store.close() }
+  const host = fakeHostCtx()
+  try {
+    apply(host.ctx, { root: dir, subjectId: 'default', logPath: join(dir, 'events.ndjson') })
+    const preStep = host.listeners.get('agent/pre-step')?.[0]
+    const decision = await preStep({ agent: { session: { id: 'sess-cool' } }, turn: 2 }, async () => ({ kind: 'enter', messages: [] }))
+    const text = messageTexts(decision)
+    assert.ok(!text.includes(GIST), 'cooled gist must not be injected again')
+    const trace = readTrace(dir, 'sess-cool', 2)
+    assert.equal(trace?.granularity?.gistUsed, 0, 'granularity counts reflect the injected set only')
+    assert.equal((trace?.injected ?? []).some((x) => x.id === 'ep-g1'), false, 'ep-g1 should be cooled')
+  } finally { await disposeAll(host.effects) }
+})

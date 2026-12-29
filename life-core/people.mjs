@@ -163,7 +163,8 @@ export function ensurePersonForSpeaker(db, {
  *   - weight 不是 NULL 且 < lowWeightMax（路过/认识档；NULL = 交还自动、默认档 = 亲近，不算）；
  *   - 没有任何具体信息：alias / relation / note / static_note / dynamic_note 全空；
  *   - 没有 relationship_events；没有关联的 memory_entries（evidence_refs_json 含这个人，或活跃记忆内容里出现他的名字/别名）；
- *   - 久未见：路过 30 天 / 认识 90 天（锚点 max(last_seen_at, updated_at, created_at)；updated_at 只由手动修改/建档写，权重重算不写）。
+ *   - 久未见：路过 30 天 / 认识 90 天（锚点 last_seen_at || created_at；不拿 updated_at 兜底——
+ *     内部 UPDATE 会刷它；手动编辑由 upsertPerson 刷新 last_seen_at，初遇建档写 last_seen_at/created_at）。
  * 硬删 + 返回被忘掉的人（调用方写 audit person_forgotten）。
  */
 export function prunePeople(db, { subjectId = 'default', now = Date.now(), thresholds = {} } = {}) {

@@ -2,7 +2,7 @@
  * v2.51.0 — 修 v2.43–v2.48 独立审计（task-108）：
  *   P1-1 权重重算不再刷 updated_at（4b3 → 4b5 同跑时遗忘能触发）
  *   P2-1「有记忆 → 保留」按名字/别名匹配活跃 memory_entries 内容（不再只靠恒 0 的 evidence_refs）
- *   P2-2 手动编辑刷新锚点（updated_at）→ 刚改完的卡不会被忘
+ *   P2-2 手动编辑刷新锚点（last_seen_at）→ 刚改完的卡不会被忘
  *   P2-3 v13 → v14 重建 entities 表的迁移回归锁（数据/别名/关系保留、thing 可写、幂等、导出导入往返）
  *   P2-4/8 /api/self-relations 与 /api/graph 真端点 + token 门；待确认徽章不在 confirmed 分支渲染
  *   P2-6 物品卡匹配最少 2 字（1 字不误连）

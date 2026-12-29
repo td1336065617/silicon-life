@@ -1,5 +1,27 @@
 # 硅基生命 CHANGELOG
 
+## [2.52.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计；修复依据 = task-113 独立只读审计 v2.49–v2.51；P2×8，P2-1 tag 经 lead 核实为误报不改）· 可发布（life-core 1497/1497 默认发现；bundle 182/182）
+
+### 修复（v2.49–v2.51 独立审计 P2，task-114）
+- **P2-2 页面模板里 `docSnippetText` 的单反斜杠正则**：`ui.mjs` 的 `replace(/\s+/g, ' ')` 双写成 `replace(/\\s+/g, ' ')`，服务出去的页面才保留 `\s`（之前成了 `/s+/g`）；模板内其它反斜杠已全量扫过。断言：served 页面有 `replace(/\s+/g`、没有 `replace(/s+/g`。
+- **P2-3 遗忘锚点注释 / 测试标题 / 设计口径**：`people.mjs` 注释改成与代码一致（锚点 `last_seen_at || created_at`，不拿 `updated_at` 兜底）；v251 测试标题的 updated_at → last_seen_at；设计 v2.51 写明 `updated_at` 只由手动编辑/建档/初遇必录写。
+- **P2-4 episode 软删不清理 gist / 导出带出已删 gist**：`deleteEpisode` 事务里调 `deleteEpisodeGistsForEpisode`；`exportSubject.episodeGists` 改成 JOIN episodes 并过滤 deleted。新用例覆盖软删与「直接 UPDATE deleted」两条路径。
+- **P2-5 粒度计数/hint 在门控前统计**：`capture.js` 改成按最终 `injectedSelected` 回查 candidates 的 `recallGranularity` 计数（gate 的 selected 不带该字段）；trace.granularity 与「想听原话可以问」hint 都和实际注入一致。用例：同 session 第二回合同 cue，ep-g1 冷却后 trace `gistUsed=0`。
+- **P2-6 moodPanelView 两道过滤未分别锁住**：新增两条独立用例——live<0.05（12h 前 0.06，未过期）与 expires_at 到期（强度 0.9 但过期）各自不进；回退任一过滤都会红。
+- **P2-7 mood 单条 LIMIT 80 跨层饿死 scene**：`moodPanelView` 改成每层各一条查询（core / scene 各 LIMIT 60）；用例：90 条 core + 1 条更早的 scene → scene 仍返回。
+- **P2-8 小口径**：v250 测试注释「长文本截断到上限」→「空文本拒绝（ok:false）」；设计 v2.49 §5 i18n 键范围改成 `ui.1165–1201`（ui.1200 未用）。
+- **P2-1（tag）**：经 lead 核实为误报（远端 v2.50.0 / v2.51.0 tag 都在，本地已 fetch），不改。
+
+### 测试
+- life-core `node --test` 默认发现 **1497/1497**（新 `v252-audit-fixes.test.mjs` 3 条；`v249-ui-now` 补 2 条断言）；bundle **182/182**（`capture-granularity.test.mjs` +1）。
+- 反向验证 7 处：P2-2、P2-4（清 gist / 导出过滤各一次）、P2-5、P2-6（expires / live 各一次）、P2-7 各自回退 → 各 1 红；恢复全绿。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.52.md》；白名单加 v2.52；两包 package.json 2.52.0。
+- 改了 `ui.mjs` → life-ui 需 restart 验；`index.mjs` / `mood.mjs` / `capture.js` 在 DSH 进程里 → **DSH 重启 lead 最后**；无 schema 变更（仍 v15）；不动 live 契约 v15、owner people 行。
+
 ## [2.51.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计；修复依据 = task-108 独立只读审计 v2.43–v2.48）· 可发布（life-core 1494/1494（默认发现 = 根文件 1492 + test.mjs 2）；bundle 181/181）

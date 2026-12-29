@@ -193,9 +193,14 @@ export function moodPanelView(db, { subjectId = 'default', now = Date.now() } = 
   const scene = []
   try {
     if (db && typeof db.prepare === 'function') {
-      const rows = db.prepare(`SELECT id, layer, kind, intensity, half_life_min, session_id, created_at, expires_at
-        FROM mood_states WHERE subject_id = ? AND (expires_at IS NULL OR expires_at > ?)
-        ORDER BY created_at DESC LIMIT 80`).all(subjectId, nowMs)
+      // v2.52.0 审计 P2-6/P2-7：每层各自 LIMIT，避免单条跨层 LIMIT 80 被一层吃满、饿死另一层。
+      const layerQuery = `SELECT id, layer, kind, intensity, half_life_min, session_id, created_at, expires_at
+        FROM mood_states WHERE subject_id = ? AND layer = ? AND (expires_at IS NULL OR expires_at > ?)
+        ORDER BY created_at DESC LIMIT ?`
+      const rows = [
+        ...db.prepare(layerQuery).all(subjectId, 'core', nowMs, 60),
+        ...db.prepare(layerQuery).all(subjectId, 'scene', nowMs, 60),
+      ]
       for (const row of Array.isArray(rows) ? rows : []) {
         if (!row || !row.kind) continue
         const live = Math.round(decayedMoodIntensity(row, nowMs) * 1000) / 1000
