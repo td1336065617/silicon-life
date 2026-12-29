@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.28.0**（2026-12-29：3210 身份卡形象图放大到 320px 不裁剪、点图看原图，hint 文案） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
+> 版本 **2.29.0**（2026-12-29：形象图上传上限 2MB → 5MB，i18n 同步；life-core 1378/1378） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 

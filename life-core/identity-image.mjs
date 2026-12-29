@@ -12,7 +12,7 @@
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const IDENTITY_IMAGE_MAX_BYTES = 2 * 1024 * 1024
+export const IDENTITY_IMAGE_MAX_BYTES = 5 * 1024 * 1024
 
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/
 

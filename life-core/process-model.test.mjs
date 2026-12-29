@@ -318,7 +318,7 @@ test('v2.1.1 probe: fixed constant prompt (no user data), one call, output disca
 })
 
 function budgetPhaseUsed(_store, dir) {
-  return new ModelBudget({ root: dir, env: {} }).usage(NOW).byPhase.process_model ?? 0
+  return new ModelBudget({ root: dir, env: {}, now: () => NOW }).usage(NOW).byPhase.process_model ?? 0
 }
 
 /* 9 ---------------------------------------------------------------------- */

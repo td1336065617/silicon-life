@@ -246,3 +246,29 @@ test('v2.28: identity picture is enlarged (320px, max-width 100%, no crop) and c
     assert.ok(html.includes('img.onclick = function () { openIdentityAvatarOriginal(img); }'), 'img wired to the click handler')
   })
 })
+
+test('v2.29: avatar upload limit is 5MB (3MB accepted, over 5MB rejected) and the page says 5MB', async () => {
+  const prev = process.env.LIFE_VISION_ENABLED
+  process.env.LIFE_VISION_ENABLED = '0'
+  try {
+    const pngMagic = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    const big = Buffer.alloc(3 * 1024 * 1024)
+    pngMagic.copy(big)
+    const over = Buffer.alloc(5 * 1024 * 1024 + 1)
+    pngMagic.copy(over)
+    await withServer(async ({ call, raw }) => {
+      const up = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl: 'data:image/png;base64,' + big.toString('base64') } })
+      assert.equal(up.status, 200, JSON.stringify(up.json).slice(0, 200))
+      assert.equal(up.json.ok, true)
+      const tooBig = await call('/api/identity/avatar', { method: 'POST', body: { dataUrl: 'data:image/png;base64,' + over.toString('base64') } })
+      assert.equal(tooBig.status, 400)
+      assert.equal(tooBig.json.error, 'avatar_too_large')
+      const html = await (await raw('/')).text()
+      assert.ok(html.includes('≤5MB'), 'page copy says 5MB')
+      assert.ok(html.includes('file.size > 5242880'), 'client-side limit is the 5MB constant')
+    })
+  } finally {
+    if (prev === undefined) delete process.env.LIFE_VISION_ENABLED
+    else process.env.LIFE_VISION_ENABLED = prev
+  }
+})

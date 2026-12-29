@@ -93,6 +93,7 @@ import { computeObservability, readUiSettings, writeUiSettings, publicSettings, 
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary, isSafeAvatarName } from './identity-summary.mjs'
 import { describeIdentityAppearance } from './identity-vision.mjs'
+import { IDENTITY_IMAGE_MAX_BYTES } from './identity-image.mjs'
 import { listInitiatives, createInitiative, decideInitiative, generateInitiatives } from './initiative.mjs'
 import { reconcileMemories } from './memory-reconcile.mjs'
 import { latestReconcileReportView } from './reconcile-report.mjs'
@@ -4227,7 +4228,7 @@ async function uploadIdentityAvatar() {
   const st = document.getElementById('identityAvatarStatus');
   const file = input && input.files && input.files[0];
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { if (st) st.textContent = T('ui.1076'); return; }
+  if (file.size > ${IDENTITY_IMAGE_MAX_BYTES}) { if (st) st.textContent = T('ui.1076'); return; }
   if (st) st.textContent = T('ui.1075');
   try {
     const dataUrl = await new Promise(function (resolve, reject) {
@@ -6082,7 +6083,7 @@ async function loadDocProposals() {
         if (!match) throw badRequest('avatar_data_invalid')
         const mediaType = match[1]
         const data = Buffer.from(match[2].replace(/\s+/g, ''), 'base64')
-        if (data.length === 0 || data.length > 2 * 1024 * 1024) throw badRequest('avatar_too_large')
+        if (data.length === 0 || data.length > IDENTITY_IMAGE_MAX_BYTES) throw badRequest('avatar_too_large')
         const ext = mediaType === 'image/png' ? 'png' : (mediaType === 'image/webp' ? 'webp' : 'jpg')
         const magicOk = ext === 'png'
           ? (data[0] === 0x89 && data[1] === 0x50 && data[2] === 0x4e && data[3] === 0x47)

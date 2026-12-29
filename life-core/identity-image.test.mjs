@@ -42,3 +42,15 @@ test('loadIdentityImage: reads a jpg from the root with its media type; path-ish
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test('v2.29: loadIdentityImage accepts a 3MB image (guard is 5MB)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'life-id-image-big-'))
+  try {
+    writeFileSync(join(dir, 'big.jpg'), Buffer.alloc(3 * 1024 * 1024, 1))
+    const out = loadIdentityImage({ root: dir, name: 'big.jpg' })
+    assert.ok(out, '3MB image is under the 5MB guard')
+    assert.equal(out.data.length, 3 * 1024 * 1024)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

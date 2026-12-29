@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.29.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1378/1378；bundle 167/167）
+
+### 修改（形象图上传上限）
+- 上传上限 2MB → **5MB**：`life-core/identity-image.mjs` 的 `IDENTITY_IMAGE_MAX_BYTES` 改 5×1024×1024 并导出；`ui.mjs` 前端 `file.size > ${IDENTITY_IMAGE_MAX_BYTES}`（模板插值 → `file.size > 5242880`）、服务端 `POST /api/identity/avatar` 的 `data.length > IDENTITY_IMAGE_MAX_BYTES`（超 → 400 `avatar_too_large`）用同一常量。
+- i18n：`ui.1073`「换一张形象图（PNG / JPEG / WebP，≤5MB）」、`ui.1076`「图片太大（上限 5MB）」；en 同步。
+- 顺手修：`life-core/process-model.test.mjs` 的 `budgetPhaseUsed` 给 `ModelBudget` 传 `now: () => NOW`（原用例固定 `NOW` 但 `_load()` 用真实时钟 prune，过 12-29 12:00 后恒红；与 v2.29 无关的预存在时间炸弹）。
+
+### 测试
+- `identity-ui.test.mjs` 新增 v2.29 用例：3MB PNG 上传 200、5MB+1 拒绝 400 `avatar_too_large`、页面含 `≤5MB` / `file.size > 5242880`；`identity-image.test.mjs` 新增 3MB 读图成功。
+- 反向验证：常量改回 2MB → 2 fail；恢复 → 绿。
+- life-core **1378/1378**（原 1376，+2）；bundle **167/167** 不变。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.29.md》；ui/i18n 需 `systemctl --user restart life-ui`；`identity-image.mjs`（按需视觉注入的 5MB 守卫）需 **DSH 重启**才生效（lead 最后统一）；不动 live 契约 / 形象图。
+
 ## [2.28.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1376/1376；bundle 167/167）
