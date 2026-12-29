@@ -492,6 +492,7 @@ window.__ModuleLoader__.load({
         'turnTail.encodedPart': ' · 写入 {count}',
         'turnTail.suppressedPart': ' · 挡下 {count}',
         'turnTail.openMemoryPage': '打开记忆页',
+        'turnTail.hide': '收起',
         'turnTail.suppressedReasonsPrefix': '没带入：',
         'turnTail.listSeparator': '、',
         'turnTail.reason.cooldown': '最近带入过',
@@ -1014,6 +1015,7 @@ window.__ModuleLoader__.load({
         'turnTail.encodedPart': ' · wrote {count}',
         'turnTail.suppressedPart': ' · held back {count}',
         'turnTail.openMemoryPage': 'Open memories page',
+        'turnTail.hide': 'Hide',
         'turnTail.suppressedReasonsPrefix': 'Not brought in: ',
         'turnTail.listSeparator': ', ',
         'turnTail.reason.cooldown': 'brought in recently',
@@ -1770,15 +1772,19 @@ window.__ModuleLoader__.load({
       if (tailEncoded > 0) barText += tr('turnTail.encodedPart', { count: tailEncoded });
       if (tailSuppressed > 0) barText += tr('turnTail.suppressedPart', { count: tailSuppressed });
       const open = async () => {
+        if (detail) { setDetail(null); setDetailError(null); return; }
         try {
           const data = await api(token, '/api/turn-tail/detail?traceId=' + encodeURIComponent(String(tail.traceId || '')));
           setDetail(data);
           setDetailError(null);
         } catch (error) { setDetailError(tr('ui.039')); }
       };
+      // v2.27: the button is a toggle — 查看 while closed, 收起 while the
+      // detail is open (both keys stay literal so the dead-key check sees them).
+      const toggleLabel = detail ? tr('turnTail.hide') : tr('ui.040');
       return h('div', { 'data-dsh-part': 'life-turn-tail', style: { fontSize: 12, opacity: 0.78, marginTop: 4 } },
         h('span', null, barText),
-        h('button', { type: 'button', onClick: open, style: { marginLeft: 8, fontSize: 11, cursor: 'pointer' } }, tr('ui.040')),
+        h('button', { type: 'button', onClick: open, style: { marginLeft: 8, fontSize: 11, cursor: 'pointer' } }, toggleLabel),
         h('a', { href: readBase() + '/#memories', target: '_blank', rel: 'noopener noreferrer', style: { marginLeft: 8, fontSize: 11 } }, tr('turnTail.openMemoryPage')),
         detail && Array.isArray(detail.items) && detail.items.length > 0
           ? h('div', { style: { marginTop: 4 } }, detail.items.map((card, index) => h('div', { key: 'tt-' + index, style: { marginTop: 4 } },

@@ -209,6 +209,29 @@ test('transparent with a visible tail: shows count, no encoded/待整理 copy, d
   assert.equal(expandedText.includes('[memory:tier='), false)
 })
 
+test('v2.27: 查看 toggles — 收起 collapses the detail without fetching again', async () => {
+  const m = await mount({ mode: 'transparent', visible: true, recalled: 2 })
+  const detailRequests = () => m.requests.filter((url) => url.includes('/api/turn-tail/detail')).length
+  const findButton = (tree, label) => findNode(tree, (node) => node.type === 'button' && textOf(node) === label)
+  const viewButton = findButton(m.tree, '查看')
+  assert.ok(viewButton, 'must start with 查看')
+  await viewButton.props.onClick()
+  const expanded = await m.runtime.render(m.Component, m.props)
+  assert.equal(detailRequests(), 1, 'first 查看 fetches the detail')
+  const hideButton = findButton(expanded, '收起')
+  assert.ok(hideButton, 'detail open → button reads 收起')
+  await hideButton.props.onClick()
+  const collapsed = await m.runtime.render(m.Component, m.props)
+  assert.equal(detailRequests(), 1, '收起 must not fetch the detail again')
+  assert.equal(textOf(collapsed).includes('我们约好周五去看展'), false, 'detail is collapsed')
+  const viewAgain = findButton(collapsed, '查看')
+  assert.ok(viewAgain, 'button returns to 查看 after collapsing')
+  await viewAgain.props.onClick()
+  const reopened = await m.runtime.render(m.Component, m.props)
+  assert.equal(detailRequests(), 2, 're-opening fetches once more')
+  assert.ok(textOf(reopened).includes('我们约好周五去看展'))
+})
+
 test('transparent without recall (visible:false) / offline / no token: hides silently', async () => {
   const hidden = await mount({ mode: 'transparent', visible: false, recalled: 0 })
   assert.equal(hidden.tree, null)

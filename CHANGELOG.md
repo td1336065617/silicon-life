@@ -1,5 +1,15 @@
 # 硅基生命 CHANGELOG
 
+## [2.27.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1375/1375；bundle 167/167）
+
+### 修复（turnTail 回合条）
+- `dsh-life-bundle/client.js` · LifeTurnTail 的「查看」改成 **toggle**：已有 detail 时再点 → 收起（`setDetail(null)` + `setDetailError(null)`，不发请求）；没有时照旧拉 `/api/turn-tail/detail`。
+- 按钮文字随状态变：展开时「收起」（`turnTail.hide`，zh「收起」/ en「Hide」，两本字典都加）；收起后回到「查看」；收起后 detail 区块不再渲染，再点照旧重新拉取。
+- 测试：bundle **167/167**（+1：`turn-tail-ui.test.mjs` v2.27 toggle 用例）；反向验证（撤掉 toggle → 新用例红 8/9；恢复 → 9/9 绿）。
+- 设计《硅基生命-设计-v2.27.md》。**client.js 需 DSH 重启生效**（lead 最后统一）。
+
 ## [2.26.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1375/1375；bundle 166/166）
