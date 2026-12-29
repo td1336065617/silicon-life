@@ -1173,6 +1173,8 @@ export const MESSAGES = Object.freeze({
     "ui.1079": "自动识别不可用，请手工填写外观",
     "ui.1080": "上传失败",
     "ui.1081": "点形象图可看原图（新标签打开）",
+    "ui.1082": "性格与说话方式（它平时什么样、怎么说话）",
+    "ui.1083": "写性格、口癖、称呼、喜欢和讨厌的东西，最多 600 字。长相写在上面的外观描述里，不用在这里写背景故事。",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2311,6 +2313,8 @@ export const MESSAGES = Object.freeze({
     "ui.1079": "Auto-recognition unavailable; please fill in Appearance by hand",
     "ui.1080": "Upload failed",
     "ui.1081": "Click the picture to view the original (opens in a new tab)",
+    "ui.1082": "Personality and way of speaking",
+    "ui.1083": "Personality, speech habits, how it addresses you, likes and dislikes: max 600 chars. Looks go in Appearance above; no backstory needed here.",
   }),
 })
 

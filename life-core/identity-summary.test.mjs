@@ -57,7 +57,7 @@ test('normalize: fills defaults from latest, rejects bad shapes and lengths', ()
   }
   const ok = normalizeIdentityInput({ voiceAndName: { name: '小满', selfName: '我', tone: '克制' } }, latest)
   assert.equal(ok.ok, true)
-  assert.deepEqual(ok.value.voiceAndName, { name: '小满', selfName: '我', tone: '克制', appearance: '', avatar: '' })
+  assert.deepEqual(ok.value.voiceAndName, { name: '小满', selfName: '我', tone: '克制', appearance: '', persona: '', avatar: '' })
   assert.deepEqual(ok.value.constitutionCore, ['安全'])
   assert.deepEqual(ok.value.mustKeep, [])
   assert.deepEqual(ok.value.mayChange, ['diary'])
@@ -89,4 +89,29 @@ test('v2.25: appearance goes into the summary as 样子, avatar stays a filename
   assert.equal(normalizeIdentityInput({ voiceAndName: { avatar: 'a/b.jpg' } }, null).ok, false)
   assert.equal(normalizeIdentityInput({ voiceAndName: { avatar: 'ok.png' } }, null).ok, true)
   assert.ok(IDENTITY_SUMMARY_MAX_CHARS >= 260, 'summary budget raised for appearance')
+})
+
+test('v2.34: persona joins the summary as 性格与说话, max 600 chars, summary budget >= 800', () => {
+  const c = {
+    voice_and_name: { name: '蓝色大肥鱼', selfName: '我', tone: '软糯慢半拍', appearance: '蓝发少女',
+      persona: '安静内省、谦逊温柔；说话软软的。', avatar: 'identity-avatar.jpg' },
+    constitution_core: ['诚实'], must_keep: ['不编造'], may_change: ['diary'],
+  }
+  const s = buildIdentitySummary(c)
+  assert.match(s.text, /性格与说话：安静内省、谦逊温柔；说话软软的。/)
+  assert.ok(s.text.indexOf('性格与说话：') > s.text.indexOf('样子：'))
+  const ok = normalizeIdentityInput({ voiceAndName: { persona: 'x'.repeat(600) } }, null)
+  assert.equal(ok.ok, true)
+  assert.equal(normalizeIdentityInput({ voiceAndName: { persona: 'x'.repeat(601) } }, null).ok, false)
+  assert.ok(IDENTITY_SUMMARY_MAX_CHARS >= 800, 'summary budget raised for persona')
+  // A v12-sized contract (the live shape) must fit without truncation.
+  const full = {
+    voice_and_name: { name: '蓝色大肥鱼', selfName: '我', tone: '软糯慢半拍'.repeat(9).slice(0, 45),
+      appearance: '蓝'.repeat(70), persona: '性'.repeat(335), avatar: 'identity-avatar.jpg' },
+    constitution_core: Array.from({ length: 8 }, (_, i) => ('核' + i).padEnd(12, '字')),
+    must_keep: Array.from({ length: 8 }, (_, i) => ('必' + i).padEnd(30, '字')),
+    may_change: ['diary', 'selfState', '口吻细节'],
+  }
+  const sum = buildIdentitySummary(full)
+  assert.equal(sum.truncated, false, 'the v12-sized contract (persona plus all lists) fits under the summary limit')
 })

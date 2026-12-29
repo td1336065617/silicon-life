@@ -320,3 +320,24 @@ test('v2.30: upload writes the recognised appearance into the same contract vers
     await new Promise((resolve) => stub.close(resolve))
   }
 })
+
+test('v2.34: persona textarea on the settings card + POST /api/identity round-trip + summary line', async () => {
+  await withServer(async ({ call, raw }) => {
+    const html = await (await raw('/')).text()
+    assert.ok(html.includes('id="identityPersona"'), 'persona textarea present')
+    assert.ok(html.includes('maxlength="600"'), 'persona textarea is capped at 600')
+    assert.ok(html.includes('性格与说话方式'), 'zh label for the persona field')
+    const res = await call('/api/identity', {
+      method: 'POST',
+      body: {
+        voiceAndName: { name: '蓝色大肥鱼', selfName: '我', tone: '软糯慢半拍', appearance: '蓝发少女', persona: '安静内省、谦逊温柔；说话软软的。' },
+        constitutionCore: ['诚实'], mustKeep: ['不编造'], mayChange: ['diary'],
+      },
+    })
+    assert.equal(res.status, 200, JSON.stringify(res.json).slice(0, 200))
+    assert.equal(res.json.identity.voiceAndName.persona, '安静内省、谦逊温柔；说话软软的。')
+    assert.match(res.json.identity.summary, /性格与说话：安静内省、谦逊温柔；说话软软的。/)
+    const tooLong = await call('/api/identity', { method: 'POST', body: { voiceAndName: { persona: 'x'.repeat(601) } } })
+    assert.equal(tooLong.status, 400)
+  })
+})

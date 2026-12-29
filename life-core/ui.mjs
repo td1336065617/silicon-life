@@ -2366,6 +2366,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <div class="field"><label class="field-label" for="identitySelfName">${tr('ui.973')}</label><input id="identitySelfName" maxlength="40"></div>
         <div class="field span-2"><label class="field-label" for="identityTone">${tr('ui.974')}</label><input id="identityTone" maxlength="60"></div>
         <div class="field span-2"><label class="field-label" for="identityAppearance">${tr('ui.1070')}</label><textarea id="identityAppearance" rows="2" maxlength="120"></textarea></div>
+        <div class="field span-2"><label class="field-label" for="identityPersona">${tr('ui.1082')}</label><textarea id="identityPersona" rows="6" maxlength="600"></textarea><div class="hint">${tr('ui.1083')}</div></div>
         <div class="field span-2"><label class="field-label" for="identityCore">${tr('ui.975')}</label><textarea id="identityCore" rows="3" maxlength="400"></textarea></div>
         <div class="field span-2"><label class="field-label" for="identityMustKeep">${tr('ui.976')}</label><textarea id="identityMustKeep" rows="3" maxlength="600"></textarea></div>
         <div class="field span-2"><label class="field-label" for="identityMayChange">${tr('ui.977')}</label><textarea id="identityMayChange" rows="2" maxlength="300"></textarea></div>
@@ -4188,6 +4189,7 @@ async function refreshIdentityCard() {
   setVal('identitySelfName', v.selfName);
   setVal('identityTone', v.tone);
   setVal('identityAppearance', v.appearance);
+  setVal('identityPersona', v.persona);
   identityAvatarName = v.avatar || '';
   loadIdentityAvatar(identityAvatarName);
   setVal('identityCore', (id.constitutionCore || []).join('\\n'));
@@ -4271,7 +4273,7 @@ async function saveIdentity() {
   if (st) st.textContent = T('ui.983');
   const payload = {
     voiceAndName: { name: value('identityName'), selfName: value('identitySelfName'), tone: value('identityTone'),
-      appearance: value('identityAppearance'), avatar: identityAvatarName },
+      appearance: value('identityAppearance'), persona: value('identityPersona'), avatar: identityAvatarName },
     constitutionCore: identityLines('identityCore'),
     mustKeep: identityLines('identityMustKeep'),
     mayChange: identityLines('identityMayChange')

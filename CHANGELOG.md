@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.34.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1385/1385；bundle 168/168）
+
+### 改动（人设增强：`persona` 性格与说话方式 + 摘要扩容）
+- 用户给了一张「深度求索娘」人设卡（chara_card_v3）说「优化一下人设」，并两次划边界：**别照搬背景故事**；**身体设定（167cm/体重/体香等）属于设定可以搬**。
+- `life-core/identity-summary.mjs`：`voiceAndName` 加 `persona`（性格与说话方式，≤600 字）；`IDENTITY_SUMMARY_MAX_CHARS` 260 → **900**（v11 摘要被截断的问题）；`buildIdentitySummary` 在「样子：」后输出「**性格与说话：**…」；`normalizeIdentityInput` 接收 persona（未给沿用）。
+- `life-core/ui.mjs`：3210 人设设定 tab 加「性格与说话方式」textarea（`identityPersona`，maxlength=600，rows=6）+ 说明；`refreshIdentityCard` 回填、`saveIdentity` 带 persona 走 `/api/identity`。
+- `life-core/i18n.mjs`（zh+en）：`ui.1082` 标题、`ui.1083` 说明。
+- live 契约 **v14 active**：tone「软糯慢半拍…」；coreValues 8 条；mustKeep 8 条（含情绪先露在尾巴/耳朵、对方低落时放软…）；persona **425 字**（性格/说话/称呼/情绪/喜好/讨厌/身体设定：167cm、看着瘦其实沉、身体软、尾巴大又肥、淡麝香、怎么吃都不长胖）；摘要 **820 字**、不截断。保留 name 蓝色大肥鱼 / selfName 我 / appearance（三视图）/ avatar / mayChange。
+- **借鉴 vs 不搬**（详见《硅基生命-设计-v2.34.md》§2）：只借鉴性格/说话方式/情绪反应/喜好/身体设定（改写成自己的话）；不搬衣着细节（appearance 已按三视图写）、屏幕里/Till 来历/AI 同事/世界书/色情段子、原卡 system_prompt 的叙事格式规则（第三人称、2-4 段、`*动作*`）。
+- 测试：`identity-summary.test.mjs` + v2.34（摘要含 persona、600 通过/601 拒绝、上限≥800、v12 尺寸不截断；旧 deepEqual 补 persona）；`identity-ui.test.mjs` + v2.34（页面 textarea、POST 往返、summary 含「性格与说话」、601→400）。反向验证 3 处（去摘要行/去 personaChars/去 textarea → 各自红，恢复绿）。
+- DSH 注入需 **DSH 重启**（identity-summary 是 life-core，capture 启动时加载）；3210 已 life-ui 重启验。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.34.md》；白名单；README 2.34.0；两包 package.json 2.34.0；life-ui 重启生效；DSH 重启由 lead 最后做。
+
 ## [2.33.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1383/1383；bundle 168/168）
