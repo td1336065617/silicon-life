@@ -34,6 +34,17 @@ export const RECALL_QUALITY_DEFAULTS = Object.freeze({
   mmr: true,
   mmrLambda: 0.7,
   recentDecay: true,
+  // v2.66.0 相关性门：
+  // - semanticOnlyFloor：lexicalScore=0 时要求 semanticScore ≥ 该值（0=关）
+  // - relativeGate：默认关（0）；启用如 0.70：存活池最高分 < 比例×过滤前最高分 → 不注入
+  // - relativeGateLexExempt：存活项 lexicalScore ≥ 该值视为有词面支撑，不挡
+  // - cooldownHighSimOverride：默认关；开则 sem≥0.85 或 lex≥0.3 的冷却条目可跨 24h 复注一次
+  semanticOnlyFloor: 0.82,
+  relativeGate: 0,
+  relativeGateLexExempt: 0.3,
+  cooldownHighSimOverride: false,
+  cooldownHighSimSemFloor: 0.85,
+  cooldownHighSimLexFloor: 0.3,
 })
 
 export const RECALL_QUALITY_LIMITS = Object.freeze({
@@ -55,6 +66,12 @@ export const RECALL_QUALITY_ENV = Object.freeze({
   shortCueFloor: 'LIFE_RECALL_SHORT_CUE_FLOOR',
   mmr: 'LIFE_RECALL_MMR',
   recentDecay: 'LIFE_RECALL_RECENT_DECAY',
+  semanticOnlyFloor: 'LIFE_RECALL_SEMANTIC_ONLY_FLOOR',
+  relativeGate: 'LIFE_RECALL_RELATIVE_GATE',
+  relativeGateLexExempt: 'LIFE_RECALL_RELATIVE_GATE_LEX_EXEMPT',
+  cooldownHighSimOverride: 'LIFE_RECALL_COOLDOWN_HIGH_SIM_OVERRIDE',
+  cooldownHighSimSemFloor: 'LIFE_RECALL_COOLDOWN_HIGH_SIM_SEM_FLOOR',
+  cooldownHighSimLexFloor: 'LIFE_RECALL_COOLDOWN_HIGH_SIM_LEX_FLOOR',
 })
 
 /**
@@ -115,6 +132,22 @@ export function normalizeRecallQualitySettings(input = {}) {
       RECALL_QUALITY_DEFAULTS.mmrLambda,
     ),
     recentDecay: boolOr(source.recentDecay, RECALL_QUALITY_DEFAULTS.recentDecay),
+    semanticOnlyFloor: numberInRange(
+      source.semanticOnlyFloor, 0, 1, RECALL_QUALITY_DEFAULTS.semanticOnlyFloor,
+    ),
+    relativeGate: numberInRange(source.relativeGate, 0, 1, RECALL_QUALITY_DEFAULTS.relativeGate),
+    relativeGateLexExempt: numberInRange(
+      source.relativeGateLexExempt, 0, 1, RECALL_QUALITY_DEFAULTS.relativeGateLexExempt,
+    ),
+    cooldownHighSimOverride: boolOr(
+      source.cooldownHighSimOverride, RECALL_QUALITY_DEFAULTS.cooldownHighSimOverride,
+    ),
+    cooldownHighSimSemFloor: numberInRange(
+      source.cooldownHighSimSemFloor, 0, 1, RECALL_QUALITY_DEFAULTS.cooldownHighSimSemFloor,
+    ),
+    cooldownHighSimLexFloor: numberInRange(
+      source.cooldownHighSimLexFloor, 0, 1, RECALL_QUALITY_DEFAULTS.cooldownHighSimLexFloor,
+    ),
   }
 }
 
@@ -160,6 +193,34 @@ export function resolveRecallQualitySettings(section = null, env = process.env) 
     next.shortCueFloor = numberInRange(
       shortCueFloor, RECALL_QUALITY_LIMITS.shortCueFloorMin, RECALL_QUALITY_LIMITS.shortCueFloorMax,
       RECALL_QUALITY_DEFAULTS.shortCueFloor,
+    )
+  }
+  const semanticOnlyFloor = envNumber(env, RECALL_QUALITY_ENV.semanticOnlyFloor)
+  if (semanticOnlyFloor !== undefined) {
+    next.semanticOnlyFloor = numberInRange(semanticOnlyFloor, 0, 1, RECALL_QUALITY_DEFAULTS.semanticOnlyFloor)
+  }
+  const relativeGate = envNumber(env, RECALL_QUALITY_ENV.relativeGate)
+  if (relativeGate !== undefined) {
+    next.relativeGate = numberInRange(relativeGate, 0, 1, RECALL_QUALITY_DEFAULTS.relativeGate)
+  }
+  const relativeGateLexExempt = envNumber(env, RECALL_QUALITY_ENV.relativeGateLexExempt)
+  if (relativeGateLexExempt !== undefined) {
+    next.relativeGateLexExempt = numberInRange(
+      relativeGateLexExempt, 0, 1, RECALL_QUALITY_DEFAULTS.relativeGateLexExempt,
+    )
+  }
+  const cooldownHighSimOverride = envBool(env, RECALL_QUALITY_ENV.cooldownHighSimOverride)
+  if (cooldownHighSimOverride !== undefined) next.cooldownHighSimOverride = cooldownHighSimOverride
+  const cooldownHighSimSemFloor = envNumber(env, RECALL_QUALITY_ENV.cooldownHighSimSemFloor)
+  if (cooldownHighSimSemFloor !== undefined) {
+    next.cooldownHighSimSemFloor = numberInRange(
+      cooldownHighSimSemFloor, 0, 1, RECALL_QUALITY_DEFAULTS.cooldownHighSimSemFloor,
+    )
+  }
+  const cooldownHighSimLexFloor = envNumber(env, RECALL_QUALITY_ENV.cooldownHighSimLexFloor)
+  if (cooldownHighSimLexFloor !== undefined) {
+    next.cooldownHighSimLexFloor = numberInRange(
+      cooldownHighSimLexFloor, 0, 1, RECALL_QUALITY_DEFAULTS.cooldownHighSimLexFloor,
     )
   }
   return next
@@ -261,4 +322,75 @@ export function dedupeNearDuplicates(candidates, {
     keptTokens.push(tokens)
   }
   return { kept, suppressed }
+}
+
+/**
+ * v2.66.0 语义单独弱相关门：lexicalScore === 0 时要求 semanticScore ≥ floor。
+ * - exact 命中永不挡；缺 semanticScore（只用 FTS 的老候选）不挡；
+ * - floor ≤ 0 / 非数字 → 关闭，原样返回；
+ * - 返回 { kept, suppressed: [{ id, reason: 'semantic_only_weak' }] }。
+ */
+export function filterSemanticOnlyWeak(candidates, { floor = RECALL_QUALITY_DEFAULTS.semanticOnlyFloor } = {}) {
+  const list = Array.isArray(candidates) ? candidates : []
+  const threshold = Number(floor)
+  if (!Number.isFinite(threshold) || threshold <= 0) return { kept: list.slice(), suppressed: [] }
+  const kept = []
+  const suppressed = []
+  for (const item of list) {
+    if (!item) continue
+    if (item.exact === true) { kept.push(item); continue }
+    const semRaw = item.semanticScore
+    const lexRaw = item.lexicalScore
+    const sem = semRaw === null || semRaw === undefined || semRaw === '' ? NaN : Number(semRaw)
+    const lex = lexRaw === null || lexRaw === undefined || lexRaw === '' ? 0 : Number(lexRaw)
+    const hasSem = Number.isFinite(sem)
+    const hasLex = Number.isFinite(lex)
+    if (hasSem && (!hasLex || lex <= 0) && sem < threshold) {
+      suppressed.push({ id: String(item.id ?? ''), reason: 'semantic_only_weak' })
+      continue
+    }
+    kept.push(item)
+  }
+  return { kept, suppressed }
+}
+
+/**
+ * v2.66.0 冷却高相似覆盖：该条目是否够「高相似」（sem≥0.85 或 lex≥0.3），
+ * 够的话可在 24h 冷却内跨窗复注一次（maxRepeats=1，由 capture 的计数把关）。
+ */
+export function isHighSimCooldownOverride(candidate, settings = {}) {
+  const semFloor = Number.isFinite(Number(settings.cooldownHighSimSemFloor))
+    ? Number(settings.cooldownHighSimSemFloor)
+    : RECALL_QUALITY_DEFAULTS.cooldownHighSimSemFloor
+  const lexFloor = Number.isFinite(Number(settings.cooldownHighSimLexFloor))
+    ? Number(settings.cooldownHighSimLexFloor)
+    : RECALL_QUALITY_DEFAULTS.cooldownHighSimLexFloor
+  const c = candidate ?? {}
+  const sem = Number(c.semanticScore)
+  const lex = Number(c.lexicalScore)
+  if (Number.isFinite(sem) && sem >= semFloor) return true
+  if (Number.isFinite(lex) && lex >= lexFloor) return true
+  return false
+}
+
+/**
+ * v2.66.0 相对门（默认关，settings.relativeGate=0）：
+ * 冷却/质量/语义门之后存活池最高分 < ratio × 过滤前最高分 → 本轮不注入（宁缺毋滥）。
+ * 例外：存活项 lexicalScore ≥ relativeGateLexExempt（默认 0.3）视为有词面支撑，不挡。
+ */
+export function shouldBlockWeakAfterCooldown({
+  survivorTopScore, preFilterTopScore, survivorLexicalScore, settings = {},
+} = {}) {
+  const ratio = Number(settings.relativeGate)
+  if (!Number.isFinite(ratio) || ratio <= 0) return false
+  const pre = Number(preFilterTopScore)
+  const post = Number(survivorTopScore)
+  if (!Number.isFinite(pre) || pre <= 0) return false
+  if (!Number.isFinite(post) || post <= 0) return false
+  const exempt = Number.isFinite(Number(settings.relativeGateLexExempt))
+    ? Number(settings.relativeGateLexExempt)
+    : RECALL_QUALITY_DEFAULTS.relativeGateLexExempt
+  const lex = Number(survivorLexicalScore)
+  if (Number.isFinite(lex) && lex >= exempt) return false
+  return post < ratio * pre
 }

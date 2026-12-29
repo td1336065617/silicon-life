@@ -2889,6 +2889,13 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
         <label class="field-label" for="recallShortCueChars">${tr('ui.1069')}</label>
         <input type="number" id="recallShortCueChars" min="1" max="40" step="1" value="8" class="w-xs" onchange="saveRecallQuality()">
       </div>
+      <div class="field-row">
+        <label class="field-label" for="recallSemanticOnlyFloor">${tr('ui.1261')}</label>
+        <input type="number" id="recallSemanticOnlyFloor" min="0" max="1" step="0.01" value="0.82" class="w-xs" onchange="saveRecallQuality()">
+        <label class="field-label" for="recallRelativeGate">${tr('ui.1262')}</label>
+        <input type="number" id="recallRelativeGate" min="0" max="1" step="0.01" value="0" class="w-xs" onchange="saveRecallQuality()">
+      </div>
+      <label class="check"><input type="checkbox" id="recallCooldownHighSimOverride" onchange="saveRecallQuality()"> ${tr('ui.1263')}</label>
     </div>
     <div class="card" id="card-recall-governance">
       <div class="card-head"><h2>${tr('ui.1234')}</h2></div>
@@ -4868,6 +4875,12 @@ async function refreshSettings() {
       if (rqMmr) rqMmr.checked = !data.recallQuality || data.recallQuality.mmr !== false;
       const rqRd = document.getElementById('recallRecentDecay');
       if (rqRd) rqRd.checked = !data.recallQuality || data.recallQuality.recentDecay !== false;
+      const rqSem = document.getElementById('recallSemanticOnlyFloor');
+      if (rqSem) rqSem.value = String((data.recallQuality && data.recallQuality.semanticOnlyFloor != null) ? data.recallQuality.semanticOnlyFloor : 0.82);
+      const rqRg = document.getElementById('recallRelativeGate');
+      if (rqRg) rqRg.value = String((data.recallQuality && data.recallQuality.relativeGate != null) ? data.recallQuality.relativeGate : 0);
+      const rqCo = document.getElementById('recallCooldownHighSimOverride');
+      if (rqCo) rqCo.checked = !!(data.recallQuality && data.recallQuality.cooldownHighSimOverride === true);
       const embEl = document.getElementById('emotionMemoryBoost');
       if (embEl) embEl.checked = data.emotionMemoryBoost === true;
       const recallGov = data.recallGovernance || {};
@@ -4965,6 +4978,9 @@ async function saveRecallQuality() {
   const sc = document.getElementById('recallShortCueChars');
   const mm = document.getElementById('recallMmr');
   const rd = document.getElementById('recallRecentDecay');
+  const sem = document.getElementById('recallSemanticOnlyFloor');
+  const rg = document.getElementById('recallRelativeGate');
+  const co = document.getElementById('recallCooldownHighSimOverride');
   await call('/api/settings/recall-quality', 'POST', {
     noiseGate: ng ? ng.checked : true,
     allowUncertain: au ? au.checked : false,
@@ -4972,6 +4988,9 @@ async function saveRecallQuality() {
     shortCueChars: sc ? Number(sc.value) : 8,
     mmr: mm ? mm.checked : true,
     recentDecay: rd ? rd.checked : true,
+    semanticOnlyFloor: sem ? Number(sem.value) : 0.82,
+    relativeGate: rg ? Number(rg.value) : 0,
+    cooldownHighSimOverride: co ? co.checked : false,
   });
   refreshSettings();
 }

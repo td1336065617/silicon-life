@@ -84,6 +84,34 @@ export function injectedWithinWindow(db, { subjectId = null, sessionId = null, s
 }
 
 /**
+ * v2.66.0 冷却高相似覆盖用：同窗口内每个 id 被注入过的 trace 次数
+ * （`excludeTraceId` 排除当前 trace）。返回 Map<id, count>；读失败退回空 Map。
+ */
+export function injectedCountsWithinWindow(db, { subjectId = null, sessionId = null, sinceMs, excludeTraceId = null } = {}) {
+  const out = new Map()
+  const since = Number(sinceMs)
+  if (!db || !Number.isFinite(since)) return out
+  try {
+    const clauses = ['created_at >= ?']
+    const params = [since]
+    if (subjectId) { clauses.push('subject_id = ?'); params.push(subjectId) }
+    if (sessionId) { clauses.push('session_id = ?'); params.push(sessionId) }
+    const rows = db.prepare(`SELECT id, trace_json FROM recall_traces WHERE ${clauses.join(' AND ')}`).all(...params)
+    for (const row of rows) {
+      if (excludeTraceId && row.id === excludeTraceId) continue
+      let trace = null
+      try { trace = JSON.parse(row.trace_json ?? 'null') } catch { continue }
+      for (const item of Array.isArray(trace?.injected) ? trace.injected : []) {
+        if (item && typeof item.id === 'string' && item.id.length > 0) {
+          out.set(item.id, (out.get(item.id) ?? 0) + 1)
+        }
+      }
+    }
+  } catch { /* partial schema */ }
+  return out
+}
+
+/**
  * v2.38.0 最近注入软衰减用：同一个 subject 内、**别的对话窗口**（session）最近
  * 注入过的 id 集合（= 全 subject 窗口 − 当前 session 窗口）。当前 session 的
  * 冷却由 v2.36 的 injectedWithinWindow(sessionId) 硬拦；这里只给别的窗口的

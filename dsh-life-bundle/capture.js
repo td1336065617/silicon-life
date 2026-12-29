@@ -17,7 +17,7 @@ import { EgressCoverageGate } from '../life-core/egress-coverage.mjs'
 import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
 import {
-  resolveRecallCooldownHours, injectedWithinWindow,
+  resolveRecallCooldownHours, injectedWithinWindow, injectedCountsWithinWindow,
   resolveRecallWorkModeEnabled, detectWorkTurn, resolveRecallSessionBudgetChars,
   sessionInjectedChars, resolveRecallPullToolEnabled, RECALL_WORK_MODE, RECALL_SESSION_BUDGET,
 } from '../life-core/recall-governance.mjs'
@@ -36,6 +36,7 @@ import {
 import {
   resolveRecallQualitySettings, classifyCueNoise, relevanceFloorForCue,
   filterUncertainCandidates, dedupeNearDuplicates,
+  filterSemanticOnlyWeak, isHighSimCooldownOverride, shouldBlockWeakAfterCooldown,
 } from '../life-core/recall-quality-gate.mjs'
 import {
   RECALL_PROMPT_RULE, RECALL_ABSENCE_SAMPLE, RECALL_GATE_LIMITS,
@@ -949,16 +950,16 @@ export function speakerNameFromMessageMeta(meta) {
 // 只解析身份（id/name），不碰正文内容。
 const TURN_META_SENDER_RE = /发送者[:：]\s*([^\n（(]*?)\s*[（(]QQ\s+([^\s）)]+)[）)]/u
 const TURN_META_SENDER_ID_ONLY_RE = /发送者[:：]\s*QQ\s+([^\s）)]+)/u
-const GROUP_SENDER_TAG_RE = /^\s*(?:\[Quoted message begins\][\s\S]*?\[Current message\]\s*)?\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
-// v2.65.0: 群聊带历史时（inbound.js buildAgentBody）正文是
-//   [Chat history begins]…[Chat history ends]\n[Current message]\n[昵称 (openid)] 正文
-// 历史里每一行也带 `[昵称 (openid)]`，所以必须只看最后一个 `[Current message]`
-// 之后的那一块（引用段里也有一个 `[Current message]`），不能拿历史标签当本轮说话人。
+// v2.66.0（修 v2.65 审计 P1-1）：群聊正文结构是
+//   [可选 Chat history begins…ends][可选 Quoted message begins…ends][Current message 行]
+//   [昵称 (openid)] 正文
+// 只按「行」跳过开头的这些结构块，然后只认剩余第一行行首这一个标签；标签之后的
+// 正文一律不看（正文里伪造的 `[Current message]` / `[昵称 (id)]` 不认）。
 const CURRENT_MESSAGE_MARKER = '[Current message]'
-const GROUP_SENDER_TAG_AFTER_MARKER_RE = /^\s*\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]\s*/
-// v2.65.0（审计 P1-1）：发送者 id 只允许字母数字下划线连字符（openid 是 32 位
-// hex），带空格/括号/奇怪字符的一律不认——防止用正文冒充身份。
-const SPEAKER_ID_RE = /^[A-Za-z0-9_-]{1,80}$/
+const GROUP_SENDER_TAG_LINE_RE = /^\[([^\[\]\n]{1,80}?)\s*\(([^()\s]{1,120})\)\]/
+// v2.66.0（审计 P3）：允许 `channel:123` 这类带冒号的来源 id（openid 仍是字母数字），
+// 仍拒绝空白/括号/方括号/换行——防止用正文冒充身份。
+const SPEAKER_ID_RE = /^[A-Za-z0-9_-][A-Za-z0-9_:-]{0,119}$/
 
 /** v2.65.0（审计 P1-1）：发送者 id 字符集校验。 */
 export function isSafeSpeakerId(value) {
@@ -982,23 +983,51 @@ export function parseTurnMetaSender(text) {
 
 /**
  * Parse the group-chat message prefix `[昵称 (openid)] 正文` → { id, name } | null.
- * v2.65.0: when a `[Current message]` marker exists, only the text after the LAST
- * marker is scanned (history/quote sections carry their own sender tags); with no
- * marker the original anchored pattern is used (plain group message).
+ * v2.66.0（修 v2.65 审计 P1-1）：不再对全文 lastIndexOf 找 `[Current message]`
+ * （正文里写一个假 marker 就能把说话人换成别人）。按 qqbot 的行结构：
+ * 跳过开头的 Chat history / Quoted message 块与 `[Current message]` 行，然后只取
+ * 剩余第一行行首的第一个标签；标签之后的内容不看；解析不出 → null（不回退全文正则）。
  */
 export function parseGroupSenderTag(text) {
   const value = String(text ?? '')
   if (!value) return null
-  const markerAt = value.lastIndexOf(CURRENT_MESSAGE_MARKER)
-  if (markerAt >= 0) {
-    const scoped = value.slice(markerAt + CURRENT_MESSAGE_MARKER.length)
-    const taggedNow = scoped.match(GROUP_SENDER_TAG_AFTER_MARKER_RE)
-    if (!taggedNow) return null
-    const id = String(taggedNow[2] ?? '').trim()
-    if (!isSafeSpeakerId(id)) return null
-    return { id, name: String(taggedNow[1] ?? '').trim() }
+  const lines = value.split(/\r?\n/).map((raw) => raw.trim())
+  const nextNonEmpty = (from) => {
+    for (let j = from; j < lines.length; j++) if (lines[j]) return lines[j]
+    return null
   }
-  const tagged = value.match(GROUP_SENDER_TAG_RE)
+  let block = null
+  let firstLine = null
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    if (block) {
+      // v2.66.0（审计复审）：块内正文可以伪造「[Chat history ends]」行；只有
+      // 整行精确匹配、且下一非空行就是 [Current message] 时才算真结束（qqbot 的
+      // buildAgentBody / buildQuotePart 固定这么拼）。否则当成块内正文继续跳过。
+      const endMarker = block === 'history' ? '[Chat history ends]' : '[Quoted message ends]'
+      if (line === endMarker && nextNonEmpty(i + 1) === CURRENT_MESSAGE_MARKER) block = null
+      continue
+    }
+    if (!line) continue
+    if (line.startsWith('[Chat history begins]')) {
+      if (!line.includes('[Chat history ends]')) block = 'history'
+      continue
+    }
+    if (line.startsWith('[Quoted message begins]')) {
+      if (!line.includes('[Quoted message ends]')) block = 'quote'
+      continue
+    }
+    if (line.startsWith(CURRENT_MESSAGE_MARKER)) {
+      const rest = line.slice(CURRENT_MESSAGE_MARKER.length).trim()
+      if (!rest) continue
+      firstLine = rest
+      break
+    }
+    firstLine = line
+    break
+  }
+  if (firstLine === null) return null
+  const tagged = firstLine.match(GROUP_SENDER_TAG_LINE_RE)
   if (!tagged) return null
   const id = String(tagged[2] ?? '').trim()
   if (!isSafeSpeakerId(id)) return null
@@ -2791,7 +2820,11 @@ export function apply(ctx, config = {}) {
         const speaker = await resolveTurnSpeaker(payload, ctx)
         if (speaker && speaker.id) {
           const known = resolvePersonBySpeaker(store.db, { subjectId, speakerId: speaker.id })
-          const outcome = known ? (known.isOwner ? 'owner' : 'person') : 'new'
+          // v2.66.0（修 v2.65 审计 P1-1）：群聊正文标签可能被伪造/冒充，message-tag
+          // 即使命中 owner 也只当普通 person（owner 只认 message-source / turn-meta /
+          // qqbot-prefs-c2c 这些来源）。
+          const ownerTrusted = speaker.source !== 'message-tag'
+          const outcome = known ? (known.isOwner && ownerTrusted ? 'owner' : 'person') : 'new'
           sessionSpeakers.set(sessionId, { id: speaker.id, name: speaker.name || '', source: speaker.source })
           speakerPersonInfo = { outcome, source: speaker.source }
           log('capture/speaker-detected', {
@@ -3281,6 +3314,25 @@ export function apply(ctx, config = {}) {
               sinceMs: clock() - cooldownHours * 3600 * 1000,
               excludeTraceId: `recall:${sessionId}:${String(turn ?? '')}`,
             })
+            // v2.66.0 冷却高相似覆盖（默认关）：sem≥0.85 或 lex≥0.3 的冷却条目
+            // 允许跨 24h 冷却复注一次（窗口内被注入过 1 次才放行，再注入过就收手）。
+            if (recallQuality.cooldownHighSimOverride && cooledIds.size > 0) {
+              try {
+                const counts = injectedCountsWithinWindow(store.db, {
+                  subjectId,
+                  sessionId,
+                  sinceMs: clock() - cooldownHours * 3600 * 1000,
+                  excludeTraceId: `recall:${sessionId}:${String(turn ?? '')}`,
+                })
+                const byId = new Map(candidates.map((item) => [String(item.id), item]))
+                for (const id of [...cooledIds]) {
+                  const item = byId.get(String(id))
+                  if (!item) continue
+                  if (!isHighSimCooldownOverride(item, recallQuality)) continue
+                  if ((counts.get(String(id)) ?? 0) <= 1) cooledIds.delete(id)
+                }
+              } catch { /* override is best effort */ }
+            }
           }
         } catch { cooledIds = new Set() }
         cooledSuppressed = cooledIds.size > 0
@@ -3308,11 +3360,40 @@ export function apply(ctx, config = {}) {
           qualitySuppressed.push(...deduped.suppressed)
           qualityFiltered = deduped.kept
         }
+        // v2.66.0 语义单独弱相关门（默认开 semanticOnlyFloor=0.82）：
+        // lexicalScore=0 时要求 semanticScore ≥ 阈值；exact 命中与缺语义分的候选不挡。
+        if (Number(recallQuality.semanticOnlyFloor) > 0 && qualityFiltered.length > 0) {
+          const semOnly = filterSemanticOnlyWeak(qualityFiltered, { floor: recallQuality.semanticOnlyFloor })
+          qualitySuppressed.push(...semOnly.suppressed)
+          qualityFiltered = semOnly.kept
+        }
+        const semanticOnlyWeakCount = qualitySuppressed.filter((item) => item.reason === 'semantic_only_weak').length
         if (qualitySuppressed.length > 0) {
           log('capture/recall-quality-filtered', {
             sessionId, turn,
             uncertain: qualitySuppressed.filter((item) => item.reason === 'uncertain_tier').length,
             nearDuplicate: qualitySuppressed.filter((item) => item.reason === 'near_duplicate').length,
+            semanticOnlyWeak: semanticOnlyWeakCount,
+          })
+        }
+        // v2.66.0 相对门（默认关，relativeGate=0）：冷却/质量/语义门之后存活池最高分
+        // < relativeGate × 过滤前最高分 → 本轮不注入（宁缺毋滥）；存活项 lexicalScore
+        // ≥ relativeGateLexExempt（默认 0.3）视为有词面支撑，不挡。
+        const scoreById = new Map(hits.map((hit) => [String(hit.id), Number(hit.score) || 0]))
+        const preFilterTopScore = hits.reduce((best, hit) => Math.max(best, Number(hit.score) || 0), 0)
+        let relativeGateBlocked = false
+        if (Number(recallQuality.relativeGate) > 0 && qualityFiltered.length > 0 && preFilterTopScore > 0) {
+          let survivorTopScore = 0
+          let survivorLexicalScore = 0
+          for (const item of qualityFiltered) {
+            const s = scoreById.get(String(item.id)) ?? 0
+            if (s > survivorTopScore) {
+              survivorTopScore = s
+              survivorLexicalScore = Number(item.lexicalScore) || 0
+            }
+          }
+          relativeGateBlocked = shouldBlockWeakAfterCooldown({
+            survivorTopScore, preFilterTopScore, survivorLexicalScore, settings: recallQuality,
           })
         }
         // 短 cue 抬高 admission floor（默认 ≤8 字 → 0.62，否则 0.50）。
@@ -3398,6 +3479,19 @@ export function apply(ctx, config = {}) {
           ...(contextEnabled ? { preserveOrder: true } : {}),
         }
         let gated = gateCandidates(gatedCandidates, gateOptions)
+        // v2.66.0：语义门把候选池清空时 trace 给明确原因 semantic_only_weak；
+        // 相对门（默认关）命中时本轮不注入，reason=weak_after_cooldown。
+        if (gated.empty && qualityFiltered.length === 0 && semanticOnlyWeakCount > 0) {
+          gated = { ...gated, reason: 'semantic_only_weak' }
+        }
+        if (relativeGateBlocked && !gated.empty) {
+          gated = {
+            ...gated,
+            selected: [], selectedIds: [], text: '', empty: true,
+            reason: 'weak_after_cooldown', count: 0, impressions: [], impression: null,
+            budget: { ...(gated.budget ?? {}), usedChars: 0, usedTokens: 0, usedItems: 0, selected: 0 },
+          }
+        }
         // FR-35: pre-injection forbidden-claim filter on the selected items
         // (fail closed: if anything is suppressed or the body still scans
         // dirty, the whole impression is skipped rather than injected).
@@ -3615,7 +3709,13 @@ export function apply(ctx, config = {}) {
         if (gated.empty || !gated.text || injectionText.length === 0 || injectedSelected.length === 0) {
           log('capture/recall-suppressed', {
             sessionId, turn,
-            reason: guardFailed ? 'guard_read_failed' : (injectionText.length > 0 ? gated.reason : 'forbidden_claim'),
+            // v2.66.0（审计复审）：gated.reason 非 ok 时优先用它（semantic_only_weak /
+            // weak_after_cooldown 等），别一律记成 forbidden_claim。
+            reason: guardFailed
+              ? 'guard_read_failed'
+              : (gated.reason && gated.reason !== 'ok'
+                ? gated.reason
+                : (injectionText.length > 0 ? gated.reason : 'forbidden_claim')),
             rejected: gated.rejected?.length ?? 0, blockedCandidates,
           })
         } else {
