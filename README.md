@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.33.0**（2026-12-29：3210 控制台文案——tab 直白命名（它→人设设定、时间线→日记时间线…）+ 说人话的 lead；life-core 1383/1383） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
+> 版本 **2.34.0**（2026-12-29：人设增强——`persona` 性格与说话方式 ≤600 字进身份摘要「性格与说话：…」；摘要上限 260→900；3210 人设设定 tab 加 persona textarea；live 契约 v14 425 字；life-core 1385/1385） · 实现：ESM JavaScript（Node.js ≥ 24，用内置 `node:sqlite`） · 宿主：DeepSeek Harness（DSH）0.3.0-rc.4  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
