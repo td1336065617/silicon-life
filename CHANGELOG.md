@@ -1,5 +1,15 @@
 # 硅基生命 CHANGELOG
 
+## [2.22.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1357/1357；bundle 158/158）
+
+### 新增
+- **语义层优先召回**：`memory-tiers.mjs` —— memory_entry hybridScore +0.06（`semanticLayer`），72h 内 episode +0.02（`recentEpisode`）；`hybridRank` 带出 createdAt；排序链：关系 → 分层 → 纠正 ×0.5；trace entry.flags 记 `semantic_layer` / `recent_episode`；episode 不被踢出。
+- **episode 衰减/归档 TTL**：`episode-decay.mjs` + `cli.mjs episode-decay --dry-run|--apply [--days n]` —— >N 天（默认 30）且从未被用过 → 软删 + audit `episodes_decayed`；「用过」= recall_traces injected/selected、diary refs、memory_entries evidence、episode_corrections、relationship_evidence/relation_evidence、encoding_candidates.source_ref、context_tags。
+- 测试：`memory-tiers.test.mjs`、`episode-decay.test.mjs`（+4）。
+- live dry-run（12-29，--days 30）：active 332 / eligible 0 / keptRecent 332 / used 411（未 apply，默认不动 live）。
+
 ## [2.21.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1352/1352；bundle 158/158）

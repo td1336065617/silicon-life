@@ -2605,6 +2605,15 @@ export function apply(ctx, config = {}) {
             dims: Array.isArray(ctxHit.dims) ? ctxHit.dims : [],
             originalRank: ctxHit.originalRank ?? rankById.get(item.id) ?? null,
             newRank: ctxHit.newRank ?? rankById.get(item.id) ?? null,
+            // v2.22.0 记忆分层：语义层优先 / 近期情景 的标记（trace 里可看出）
+            ...(ctxHit.semanticLayer || ctxHit.recentEpisode
+              ? {
+                  flags: [
+                    ...(ctxHit.semanticLayer ? ['semantic_layer'] : []),
+                    ...(ctxHit.recentEpisode ? ['recent_episode'] : []),
+                  ],
+                }
+              : {}),
           }
         }
         // FR-42: with context on, the gate only admits (minRelevance/budget) and

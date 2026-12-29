@@ -337,6 +337,8 @@ export function hybridRank({
     const exact = Boolean(ftsRank !== null && exactSet.has(key))
     const relNorm = exact ? 1 : (baseNorm.get(key) ?? 0)
     const meta = metaOf(key) ?? {}
+    // v2.22.0 记忆分层：把 created_at 带出来（memory-tiers 的「近期 episode」窗口要用）
+    const createdAt = finiteNumber(meta.created_at ?? meta.createdAt, null)
     const recency = recencyFrom(meta, now, halfLifeDays)
     const importance = clamp01(meta.importance ?? DEFAULT_HYBRID_IMPORTANCE)
     const trust = trustValue(meta.trust ?? meta.trust_level ?? meta.trustLevel)
@@ -356,6 +358,7 @@ export function hybridRank({
       owner_type: parsed?.owner_type ?? 'episode',
       owner_id: parsed?.owner_id ?? key,
       source_kind: parsed?.owner_type === 'memory_entry' ? 'memory_entry' : 'episode',
+      createdAt,
       relNorm,
       semanticScore,
       lexicalScore,

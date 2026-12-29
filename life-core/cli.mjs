@@ -16,6 +16,7 @@ import { Ledger } from './ledger.mjs'
 import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-noise.mjs'
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
+import { planEpisodeDecay, applyEpisodeDecay } from './episode-decay.mjs'
 import {
   planCandidateAutoReview, runCandidateAutoReview, undoCandidateAutoPromotion,
   normalizeCandidateAutoReviewLevel,
@@ -95,6 +96,7 @@ const usage = `usage:
   node cli.mjs agent-noise <life.db> --dry-run | --apply [--subject <id>]
   node cli.mjs diary-backfill <life.db> --dry-run | --drain [--max n] [--prune-refs] [--model-url URL] [--model-key KEY] [--model-name NAME]
   node cli.mjs candidate-auto-review <life.db> --level off|A|AB [--apply] [--undo <candidateId>] [--subject id] [--now ms]
+  node cli.mjs episode-decay <life.db> --dry-run | --apply [--days n] [--subject <id>] [--now ms]
       v2.17.0: today-first plan + backlog drain; --drain needs a diary model (or LIFE_DIARY_MODEL_URL/KEY/NAME).
       clean subagent-session capture noise: sessions whose first episode starts with
       "Agent lead sent a message" or is a tool message get their episodes soft-deleted
@@ -237,6 +239,14 @@ const OPTION_SPECS = {
     '--apply': { key: 'apply', kind: 'flag' },
     '--dry-run': { key: 'dryRun', kind: 'flag' },
     '--undo': { key: 'undo', kind: 'single' },
+    '--subject': { key: 'subjectId', kind: 'single' },
+    '--now': { key: 'now', kind: 'single' },
+    '--backup-dir': { key: 'backupDir', kind: 'single' },
+  },
+  'episode-decay': {
+    '--dry-run': { key: 'dryRun', kind: 'flag' },
+    '--apply': { key: 'apply', kind: 'flag' },
+    '--days': { key: 'days', kind: 'single' },
     '--subject': { key: 'subjectId', kind: 'single' },
     '--now': { key: 'now', kind: 'single' },
     '--backup-dir': { key: 'backupDir', kind: 'single' },
@@ -1335,6 +1345,49 @@ async function handleMemoryHygiene(args) {
   console.log(JSON.stringify(result))
 }
 
+async function handleEpisodeDecay(args) {
+  const { positionals, options } = parseCommandArgs('episode-decay', args)
+  const [dbPath] = positionals
+  if (!dbPath) throw new CliError('CLI_MISSING_ARGS', 'episode-decay requires <life.db> --dry-run | --apply')
+  if (Boolean(options.dryRun) === Boolean(options.apply)) {
+    throw new CliError('CLI_USAGE', 'episode-decay requires exactly one of --dry-run or --apply', 2)
+  }
+  if (!existsSync(dbPath)) throw new CliError('DB_MISSING', `database not found: ${dbPath}`, 1)
+  const subjectId = options.subjectId ?? 'default'
+  const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
+  const days = Number.isFinite(Number(options.days)) && Number(options.days) > 0 ? Number(options.days) : undefined
+  if (options.dryRun === true) {
+    const db = new DatabaseSync(dbPath, { readOnly: true })
+    try {
+      const plan = planEpisodeDecay(db, { subjectId, now, ...(days ? { days } : {}) })
+      console.log(JSON.stringify({
+        ok: true, mode: 'dry-run', subjectId, days: plan.days, cutoff: plan.cutoff,
+        counts: plan.counts, sample: plan.sample,
+      }))
+    } finally { db.close() }
+    return
+  }
+  const backupDir = options.backupDir ?? process.env.LIFE_BACKUP_DIR ?? join(dirname(dbPath), 'backups')
+  const stamp = new Date(now).toISOString().replace(/[-:.TZ]/g, '').slice(0, 14)
+  const backupPath = join(backupDir, `life-pre-episode-decay-${stamp}.db`)
+  if (existsSync(backupPath)) throw new CliError('BACKUP_EXISTS', `backup already exists: ${backupPath}`, 1)
+  mkdirSync(backupDir, { recursive: true })
+  const result = await withWriterLease({ targetPath: dbPath, label: 'episode-decay' }, async () => {
+    const store = new LifeStore(dbPath, { backup: false })
+    try {
+      const backup = store.backupTo(backupPath)
+      store.writeBackupManifest(backupPath)
+      const applied = applyEpisodeDecay(store, { subjectId, now, ...(days ? { days } : {}) })
+      const remaining = planEpisodeDecay(store.db, { subjectId, now, ...(days ? { days } : {}) })
+      return {
+        ok: true, mode: 'apply', subjectId, backupPath: backup.destination, backupHash: backup.hash,
+        ...applied, remaining: remaining.counts,
+      }
+    } finally { store.close() }
+  })
+  console.log(JSON.stringify(result))
+}
+
 async function handleCandidateAutoReview(args) {
   const { positionals, options } = parseCommandArgs('candidate-auto-review', args)
   const [dbPath] = positionals
@@ -1500,6 +1553,8 @@ async function main() {
     await handleHabitsNoise(args)
   } else if (cmd === 'memory-hygiene') {
     await handleMemoryHygiene(args)
+  } else if (cmd === 'episode-decay') {
+    await handleEpisodeDecay(args)
   } else if (cmd === 'diary-backfill') {
     await handleDiaryBackfill(args)
   } else if (cmd === 'candidate-auto-review') {

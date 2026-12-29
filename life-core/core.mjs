@@ -15,6 +15,7 @@ import {
 } from './hybrid-retrieval.mjs'
 import { relationshipRecallFor } from './relationship-recall.mjs'
 import { correctedEpisodeIds, downweightCorrected } from './recall-governance.mjs'
+import { applyMemoryTierPriority } from './memory-tiers.mjs'
 
 const RECALL_TRUST_LEVELS = new Set(['trusted_user', 'derived', 'untrusted'])
 
@@ -782,6 +783,16 @@ export class LifeCore {
       }
     } catch { relationshipMatched = null }
 
+    // v2.22.0 记忆分层：语义层（memory_entry）+0.06；72h 内 episode +0.02（近期原文入口）。
+    // 只调排序；范围/内容/证据都不动，episode 不会被踢出去。
+    try {
+      if (applyMemoryTierPriority(ranked, { now: scoringNow }) > 0) {
+        ranked.sort((a, b) => Number(b.hybridScore) - Number(a.hybridScore)
+          || Number(b.relNorm) - Number(a.relNorm)
+          || String(a.key).localeCompare(String(b.key)))
+      }
+    } catch { /* 分层加权 best effort，不挡召回 */ }
+
     // v2.19.0 纠正后降权：被纠正过的 episode 乘 0.5 分并标 corrected（trust-gate 会判 uncertain）。
     // 仍然可召回（纠正记录是重新读它的方式），但排后、语气变「模糊可能记混」。
     try {
@@ -834,6 +845,8 @@ export class LifeCore {
         source_kind: candidate.source_kind,
         ...(candidate.relationshipTarget ? { relationshipTarget: candidate.relationshipTarget } : {}),
         ...(candidate.corrected ? { corrected: true } : {}),
+        ...(candidate.semanticLayer ? { semanticLayer: true } : {}),
+        ...(candidate.recentEpisode ? { recentEpisode: true } : {}),
         score: candidate.hybridScore,
         relNorm: candidate.relNorm,
         semanticScore: candidate.semanticScore,
