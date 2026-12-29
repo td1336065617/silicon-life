@@ -66,6 +66,8 @@ export function recordMoodState(db, {
   subjectId = 'default', layer, kind, intensity, sessionId = null, evidenceRefs = [], now = Date.now(),
 } = {}) {
   if (!db || (layer !== 'core' && layer !== 'scene')) return null
+  // v2.42.0 审计 P2-3: scene 必须有 session_id；缺了就不写（不能变成跨会话可见的心情）。
+  if (layer === 'scene' && !sessionId) return null
   const type = String(kind ?? '').trim()
   if (!type) return null
   const iv = clamp01(intensity)
@@ -107,7 +109,7 @@ export function effectiveMood(db, { subjectId = 'default', sessionId = null, now
     if (!db || typeof db.prepare !== 'function') return { intensity: 0, kind: null, kinds: [], layers: { core: 0, scene: 0 } }
     rows = sessionId
       ? db.prepare(`SELECT * FROM mood_states WHERE subject_id = ? AND (expires_at IS NULL OR expires_at > ?)
-          AND (layer = 'core' OR session_id IS NULL OR session_id = ?)`).all(subjectId, nowMs, sessionId)
+          AND (layer = 'core' OR session_id = ?)`).all(subjectId, nowMs, sessionId)
       : db.prepare("SELECT * FROM mood_states WHERE subject_id = ? AND (expires_at IS NULL OR expires_at > ?) AND layer = 'core'")
         .all(subjectId, nowMs)
   } catch { rows = [] }
@@ -116,6 +118,7 @@ export function effectiveMood(db, { subjectId = 'default', sessionId = null, now
   let coreMax = 0
   let sceneMax = 0
   for (const row of Array.isArray(rows) ? rows : []) {
+    if (row.layer === 'scene' && (!sessionId || row.session_id !== sessionId)) continue
     const live = decayedMoodIntensity(row, nowMs)
     if (live < 0.05) continue
     const kind = String(row.kind ?? '')
@@ -156,4 +159,18 @@ export function moodToneLine({ store = null, db = null, subjectId = 'default', s
     intensity: eff.intensity,
     source: 'mood',
   }
+}
+
+/**
+ * v2.42.0 审计 P2-4: 清掉过期的 mood_states 行（expires_at <= now）。
+ * 只删过期行；不删审计、不改历史记录。返回 { pruned }。
+ */
+export function pruneExpiredMoodStates(db, { subjectId = 'default', now = Date.now() } = {}) {
+  if (!db || typeof db.prepare !== 'function') return { pruned: 0 }
+  const at = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  try {
+    const result = db.prepare('DELETE FROM mood_states WHERE subject_id = ? AND expires_at IS NOT NULL AND expires_at <= ?')
+      .run(subjectId, at)
+    return { pruned: Number(result.changes) || 0 }
+  } catch { return { pruned: 0 } }
 }

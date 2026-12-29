@@ -192,7 +192,7 @@ test('v2.40.0 D1: pinned 置顶块的 owner 行带「此刻关系档位」；wei
   assert.ok(dflt.includes('此刻关系档位：亲近'), dflt)
 })
 
-test('v2.40.0 D2: episode-decay 乘 owner 档位倍率（路过 0.55 快 / 刻骨 2.4 慢）', (t) => {
+test('v2.40.0 D2: episode-decay 乘 owner 档位倍率（v2.42.0 P1-2 保底 1.2 / 刻骨 2.4 慢）', (t) => {
   const now = 1_800_000_000_000
   const make = (t2, weight) => {
     const store = new LifeStore(':memory:')
@@ -206,11 +206,11 @@ test('v2.40.0 D2: episode-decay 乘 owner 档位倍率（路过 0.55 快 / 刻�
   // 无 owner → 倍率 1 → 20 天 < 30 天 → 不 eligible
   const noOwner = make(t, null)
   assert.equal(planEpisodeDecay(noOwner.db, { subjectId: 'default', now, days: 30 }).counts.eligible, 0)
-  // owner 轻 0 → 路过 ×0.55 → 16.5 天 → 20 天已过期 → eligible
+  // v2.42.0 审计 P1-2: owner 轻 0 也保底亲近 ×1.2（不再掉到路过 0.55）→ 36 天 → 20 天不 eligible
   const light = make(t, 0)
   const planLight = planEpisodeDecay(light.db, { subjectId: 'default', now, days: 30 })
-  assert.equal(planLight.decayFactor, 0.55)
-  assert.equal(planLight.counts.eligible, 1)
+  assert.equal(planLight.decayFactor, 1.2)
+  assert.equal(planLight.counts.eligible, 0)
   // owner 刻骨 90 → ×2.4 → 72 天 → 20 天仍是 recent
   const heavy = make(t, 90)
   const planHeavy = planEpisodeDecay(heavy.db, { subjectId: 'default', now, days: 30 })

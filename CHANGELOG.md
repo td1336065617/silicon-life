@@ -1,5 +1,32 @@
 # 硅基生命 CHANGELOG
 
+## [2.42.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1450/1450；bundle 176/176）
+
+### 修复（2026-12-29 独立审计 P1-1…P1-4 + P2 六条）
+- 依据《硅基生命-独立审计-2026-12-29.md》（task-98）：无 S1、P1×5、P2×6；P1-5（tag 缺失）为误报（远端 tag 在），不改。
+- **P1-1 导出/导入/恢复覆盖 people + mood_states**：`exportSubject` 加 `people`/`moodStates`（group 导出清空、private keep 规则）；`importSubject` 两段导入 + `skippedV11` + 审计/返回计数；`import-preview` 的 `IMPORT_EXPORT_KEYS` 与计数加两键；`restore-package` 的 `FILTER_RULES` 加两张表 + 导出 `RESTORE_FILTER_TABLES`；3210 导入标签 `ui.1126/1127`；`table-inventory.test` 门禁 + export→import 往返用例。
+- **P1-2 owner 不参与 auto weight**：`recomputePersonWeights` 跳过 `is_owner=1`（旧 auto weight 清回 NULL → 默认档 50 亲近）；`decayFactorForSubject` owner 倍率 `Math.max(1.2, …)`；v240 旧用例改为断言保底 1.2。
+- **P1-3 D1 阶段规则接线**：`pinned-snapshot` owner 行加「相处：称呼可用…；可以开玩笑/追问/提旧事；每天主动关心 ≤N 条」（maxOwnerChars 240→300、maxChars 520→600）；`initiative.mjs` 自动提案预算 `min(旧上限, proactiveCareLimit)`（路过/认识=0、熟人=1、亲近+=2）。
+- **P1-4 `expired` 进 `MEMORY_ENTRY_STATUSES`**：到期条目再 `updateMemoryEntryUnsafe` 不再抛 INVALID_MEMORY_ENTRY（回归用例）。
+- **P2-1 bond 按人**：v2.41 的 `positiveRelationshipEventCount` 已按 `person_id` 过滤，补用例锁住。
+- **P2-2 idle 锚点**：`computePersonWeight` 的 anchor 改「最近 episode 时间 / created_at」，不再用 `updatedAt`。
+- **P2-3 mood scene 需 session_id**：`recordMoodState` scene 无 session → null；`effectiveMood` scene 查询只认本会话（无 session 只读 core）。
+- **P2-4 mood 清理**：新 `pruneExpiredMoodStates`（sleep 4b4，`applied.moodPruned`）。
+- **P2-5 文档如实性**：v2.40 已知限制修订（三条标注已修）+ 测试计数口径（1432=1430+test.mjs 2；176=173+core 3）。
+- **P2-6**：`_recallSync` 默认 `timeWindow/entityBoost=true` 按 v2.39 设计保留，文档说明（不改默认）。
+- 不改 live 契约 v15、不动 owner people 行、不新增 schema 迁移（仍 v12）。
+
+### 测试
+- life-core **1450/1450**（+9：`v242-audit-fixes.test.mjs` 8 + `table-inventory.test.mjs` 1）、bundle **176/176**。
+- 反向验证 8 处均先红后绿：去 export `people`（2 红）；去 owner skip（1 红）；去 proactiveCareLimit 上限（1 红）；去 `expired` 枚举（1 红）；去 bond `person_id` 过滤（1 红）；恢复 idle `updatedAt` 锚点（1 红）；恢复 mood `session_id IS NULL`（1 红）；prune 清 0 行（1 红）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.42.md》；白名单；README 2.42.0；两包 package.json 2.42.0。
+- 需 `systemctl --user restart life-ui`（ui.mjs 改标签/字典）；DSH 侧没有必须重启的新逻辑（life-core 改了 export/import/mood 等，capture 不用重启也能跑，但建议 lead 统一做）。
+
+
 ## [2.41.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1441/1441；bundle 176/176）

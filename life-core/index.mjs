@@ -2083,6 +2083,9 @@ export class LifeStore {
         polarity, excerpt_hash, observed_at, state, created_at FROM relationship_evidence WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
       affectMarkers: this.db.prepare(`SELECT id, subject_id, kind, intensity, half_life_hours, evidence_refs_json, state,
         created_at, expires_at FROM affect_markers WHERE subject_id = ? ORDER BY created_at`).all(subjectId),
+      // v2.42.0 审计 P1-1: people / mood_states 也进导出面（导入与恢复同步覆盖）。
+      people: safeAll('SELECT * FROM people WHERE subject_id = ? ORDER BY created_at, id', subjectId),
+      moodStates: safeAll('SELECT * FROM mood_states WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
         .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,
@@ -2154,6 +2157,8 @@ export class LifeStore {
       out.relationships = []
       out.relationshipEvidence = []
       out.affectMarkers = []
+      out.people = []
+      out.moodStates = []
       out.habitPatterns = []
       out.processRuns = []
       out.processQueue = []
@@ -2212,6 +2217,8 @@ export class LifeStore {
         && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
       keep('relationshipEvidence', (row) => !isPriv(row.id) && !isPriv(String(row.evidence_ref ?? '').split('#')[0]))
       keep('affectMarkers', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
+      keep('people', (row) => !isPriv(row.id))
+      keep('moodStates', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
       keep('habitPatterns', (row) => !isPriv(row.id))
       keep('contextTags', (row) => !isPriv(row.id) && !isPriv(row.owner_id))
       keep('groups', (row) => !isPriv(row.id))
@@ -2274,6 +2281,8 @@ export class LifeStore {
       relationships: 0, relationshipEvidence: 0, affectMarkers: 0, habitPatterns: 0,
       processRuns: 0, processQueue: 0, processStates: 0,
     }
+    // v2.42.0 审计 P1-1: people / mood_states 的跳过计数。
+    const skippedV11 = { people: 0, moodStates: 0 }
     // v1.0 (NFR-23): the 15 v6 tables, in the same export key names.
     const V6_KEYS = ['contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
       'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -2291,6 +2300,7 @@ export class LifeStore {
     this.addSubject(subjectId, 'imported')
     let episodes = 0, candidates = 0, diary = 0, reflections = 0, selfStates = 0, memoryEntries = 0
     let relationships = 0, relationshipEvidence = 0, affectMarkers = 0, habitPatterns = 0
+    let people = 0, moodStates = 0
     let processRuns = 0, processQueue = 0, processStates = 0
     let contextTags = 0, contextVocab = 0, groups = 0, itemGroups = 0, recallGuards = 0
     let documents = 0, documentVersions = 0, documentsFts = 0, documentProposals = 0
@@ -2399,6 +2409,37 @@ export class LifeStore {
         createdAt: row.created_at, expiresAt: row.expires_at,
       })
       if (result.inserted) affectMarkers += 1
+    }
+    // v2.42.0 审计 P1-1: people（人物卡：owner/称呼/关系/分量/两段备注）与 mood_states（心情分层）。
+    for (const row of data?.people ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+      if (tombstones.has(row.id) || (typeof row.external_id === 'string' && tombstones.has(row.external_id))) {
+        skippedV11.people += 1
+        continue
+      }
+      const result = this.db.prepare(`INSERT OR IGNORE INTO people
+        (id, subject_id, external_id, display_name, alias, relation, weight, note, is_owner, created_at, updated_at,
+         static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        row.id, subjectId, row.external_id ?? null, row.display_name ?? '', row.alias ?? null, row.relation ?? null,
+        row.weight === null || row.weight === undefined ? null : Number(row.weight), row.note ?? null,
+        Number(row.is_owner) || 0, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now(),
+        row.static_note ?? null, row.dynamic_note ?? null, row.weight_source ?? null,
+        row.weight_parts_json ?? null, row.weight_updated_at ?? null)
+      if (result.changes === 1) people += 1
+    }
+    for (const row of data?.moodStates ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+      const refs = parseJsonArrayField(row.evidence_refs_json)
+      if (subjectTombstoned || tombstones.has(row.id) || refs.some(refTombstoned)) { skippedV11.moodStates += 1; continue }
+      const result = this.db.prepare(`INSERT OR IGNORE INTO mood_states
+        (id, subject_id, layer, kind, intensity, half_life_min, session_id, evidence_refs_json, created_at, updated_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        row.id, subjectId, row.layer === 'core' ? 'core' : 'scene', row.kind ?? '', Number(row.intensity) || 0,
+        Number(row.half_life_min) || 0, row.session_id ?? null,
+        jsonText(row.evidence_refs_json, '[]'), Number(row.created_at) || Date.now(),
+        Number(row.updated_at) || Date.now(), row.expires_at ?? null)
+      if (result.changes === 1) moodStates += 1
     }
     for (const row of data?.habitPatterns ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
@@ -2705,19 +2746,23 @@ export class LifeStore {
     this.recordAudit(subjectId, 'subject_imported', {
       episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
+      people, moodStates,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,
       skippedTombstoned, skippedV5, skippedV6, skippedPurged, skippedPurgedV6,
+      skippedV11,
       ...(purgeBefore !== null ? { purgeBefore } : {}),
     })
     return {
       subjectId, episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
+      people, moodStates,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,
       skippedTombstoned, skippedV5, skippedV6, skippedPurged, skippedPurgedV6,
+      skippedV11,
       ...(purgeBefore !== null ? { purgeBefore } : {}),
     }
   }

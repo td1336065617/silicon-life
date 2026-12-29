@@ -730,7 +730,13 @@ const FILTER_RULES = Object.freeze([
     derived: (row) => expandRefVariants([row.run_id, ...parseJsonArray(row.evidence_refs_json)]),
   },
   { table: 'graph_extraction_runs', derived: (row) => [row.run_key] },
+  // v2.42.0 审计 P1-1: people / mood_states 也走恢复合并的墓碑过滤。
+  { table: 'people', derived: (row) => expandRefVariants([row.id, `person:${row.id}`]) },
+  { table: 'mood_states', derived: (row) => expandRefVariants(parseJsonArray(row.evidence_refs_json)) },
 ])
+
+/** v2.42.0 审计 P1-1: 恢复合并覆盖的表清单（table-inventory 门禁用）。 */
+export const RESTORE_FILTER_TABLES = Object.freeze(FILTER_RULES.map((rule) => rule.table))
 
 function tableExists(db, name) {
   return db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type IN ('table','view') AND name = ?").get(name) !== undefined

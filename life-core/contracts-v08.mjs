@@ -33,7 +33,9 @@ export const CONTRACT_IDS = Object.freeze({
 
 /* ---------------------------------- C-11 ---------------------------------- */
 
-export const MEMORY_ENTRY_STATUSES = Object.freeze(['active', 'merged', 'superseded', 'archived', 'tombstoned'])
+// v2.42.0 审计 P1-4: v2.39 的临时事实到期会把状态置 expired（recall-time.expireDueEntries），
+// 状态契约必须认识它，否则过期条目一被 update/validate 就抛 INVALID_MEMORY_ENTRY。
+export const MEMORY_ENTRY_STATUSES = Object.freeze(['active', 'merged', 'superseded', 'archived', 'expired', 'tombstoned'])
 export const MEMORY_ENTRY_TIERS = Object.freeze(['standard', 'core'])
 export const MEMORY_ENTRY_DERIVATIONS = Object.freeze(['direct', 'derived_summary'])
 export const MEMORY_ENTRY_KINDS = Object.freeze([

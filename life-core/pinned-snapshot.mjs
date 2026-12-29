@@ -19,8 +19,8 @@ import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 export const PINNED_SNAPSHOT = Object.freeze({
   maxPinnedEntries: 6,
   maxEntryChars: 80,
-  maxOwnerChars: 240,
-  maxChars: 520,
+  maxOwnerChars: 300,
+  maxChars: 600,
 })
 
 function clean(value) {
@@ -81,7 +81,18 @@ export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
     // v2.40.0 D1：此刻关系档位（0-9 路过 … 85+ 刻骨）；weight 空按默认档（亲近）。
     try {
       const w = owner.weight === null || owner.weight === undefined ? DEFAULT_WEIGHT : Number(owner.weight)
-      parts.push('此刻关系档位：' + bandForWeight(w).name)
+      const band = bandForWeight(w)
+      parts.push('此刻关系档位：' + band.name)
+      // v2.42.0 审计 P1-3: D1 阶段规则字段接线（称呼备选 / 玩笑 / 追问 / 提旧事 / 主动上限）。
+      try {
+        const rules = []
+        if (Array.isArray(band.address) && band.address.length > 0) rules.push('称呼可用 ' + band.address.join('/'))
+        if (band.allowPlayfulJokes) rules.push('可以开玩笑')
+        if (band.allowFollowup) rules.push('可以追问')
+        if (band.allowMemoryMention) rules.push('可以提起以前的事')
+        rules.push(band.proactiveCareLimit > 0 ? `每天主动关心 ≤${band.proactiveCareLimit} 条` : '不主动上门')
+        parts.push('相处：' + rules.join('；'))
+      } catch { /* best effort */ }
     } catch { /* best effort */ }
     if (owner.note) parts.push('备注：' + clean(owner.note))
     const staticNote = clean(owner.staticNote ?? owner.static_note ?? '')

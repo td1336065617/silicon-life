@@ -59,6 +59,7 @@ import { Ledger } from './ledger.mjs'
 import { usageHalfLifeDays } from './usage-decay.mjs'
 import { expireDueEntries } from './recall-time.mjs'
 import { recomputePersonWeights } from './people-weight.mjs'
+import { pruneExpiredMoodStates } from './mood.mjs'
 
 export const SLEEP_STATE_FILE = 'sleep-state.json'
 export const SLEEP_STATE_VERSION = 1
@@ -1299,7 +1300,7 @@ export async function runSleepSweep(core, options = {}) {
     deterministic_merges: duplicateGroups,
     model_ops: modelOps.map((op) => ({ ...op, gist: op.gist ? '[gist]' : null })),
     model_op_counts: summarizeOperationList(modelOps),
-    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0, peopleWeight: 0 },
+    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0, peopleWeight: 0, moodPruned: 0 },
     core: { promoted: [], owner_pinned: [] },
     fallback: null,
   }
@@ -1571,6 +1572,12 @@ export async function runSleepSweep(core, options = {}) {
       try {
         const weighted = recomputePersonWeights(store, { subjectId: subjects, now })
         if (weighted.updated > 0) decisions.applied.peopleWeight += weighted.updated
+      } catch { /* best effort：不挡 sleep */ }
+
+      // 4b4. v2.42.0 审计 P2-4：清掉过期的 mood_states 行（只删过期行，不删审计）。
+      try {
+        const prunedMood = pruneExpiredMoodStates(store.db, { subjectId: subjects, now })
+        if (prunedMood.pruned > 0) decisions.applied.moodPruned += prunedMood.pruned
       } catch { /* best effort：不挡 sleep */ }
 
       // 4c. conservative decay: strength *= 0.5 ** (ageDays/halfLife), floored at

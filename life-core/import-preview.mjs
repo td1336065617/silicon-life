@@ -27,7 +27,7 @@ export const IMPORT_PREVIEW_KEYS = Object.freeze([
 /** Export keys in a stable order, matching `LifeStore.exportSubject`. */
 export const IMPORT_EXPORT_KEYS = Object.freeze([
   'episodes', 'candidates', 'diary', 'reflections', 'selfStates', 'memoryEntries',
-  'relationships', 'relationshipEvidence', 'affectMarkers', 'habitPatterns',
+  'relationships', 'relationshipEvidence', 'affectMarkers', 'people', 'moodStates', 'habitPatterns',
   'processRuns', 'processQueue', 'processState',
   'contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
   'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -267,6 +267,22 @@ export function buildImportPlan({
       counts.affectMarkers.skip_tombstoned += 1; continue
     }
     counts.affectMarkers[rowExists(store, 'affect_markers', ['id'], [row.id]) ? 'update' : 'add'] += 1
+  }
+  for (const row of rowsOf('people')) {
+    if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+    if (subjectTombstoned || tombstoneSet.has(row.id)
+      || (typeof row.external_id === 'string' && tombstoneSet.has(row.external_id))) {
+      counts.people.skip_tombstoned += 1; continue
+    }
+    counts.people[rowExists(store, 'people', ['id'], [row.id]) ? 'update' : 'add'] += 1
+  }
+  for (const row of rowsOf('moodStates')) {
+    if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
+    const refs = parseJsonArray(row.evidence_refs_json)
+    if (subjectTombstoned || tombstoneSet.has(row.id) || refs.some((ref) => refTombstoned(ref))) {
+      counts.moodStates.skip_tombstoned += 1; continue
+    }
+    counts.moodStates[rowExists(store, 'mood_states', ['id'], [row.id]) ? 'update' : 'add'] += 1
   }
   for (const row of rowsOf('habitPatterns')) {
     if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue

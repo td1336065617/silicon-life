@@ -104,7 +104,9 @@ export function decayFactorForSubject(db, subjectId = 'default') {
     const row = db.prepare('SELECT weight FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
     if (!row) return 1
     // weight NULL = 交还自动算：按默认档（亲近）算，而不是跳过（否则新 owner 永远 1）。
-    return decayFactorForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : row.weight)
+    // v2.42.0 审计 P1-2: owner 的衰减倍率保底 1.2（亲近档），不会被算到「路过」那一档（0.55）。
+    const factor = decayFactorForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : row.weight)
+    return Math.max(1.2, factor)
   } catch { return 1 }
 }
 

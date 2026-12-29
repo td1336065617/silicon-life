@@ -13,6 +13,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { liveAffect } from './affect-channel.mjs'
+import { personBand } from './people-rules.mjs'
 
 export const INITIATIVE_LIMITS = Object.freeze({
   contentChars: 160,
@@ -94,6 +95,15 @@ export function generateInitiatives(db, { subjectId = 'default', now = Date.now(
   const created = []
   let skipped = 0
   let budget = Math.max(0, INITIATIVE_LIMITS.maxAutoPer24h - autoCreatedToday(db, subjectId, now))
+  // v2.42.0 审计 P1-3: D1 的 proactiveCareLimit 接线——owner 的关系档位决定每天自动提案上限
+  // （路过/认识 = 0，熟 = 1，亲近及以上 = 2）。没有 owner 行 / 缺表 → 沿用旧上限。
+  try {
+    const owner = db.prepare('SELECT weight FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
+    if (owner) {
+      const band = personBand({ weight: owner.weight })
+      budget = Math.min(budget, Math.max(0, Number(band.proactiveCareLimit) || 0))
+    }
+  } catch { /* best effort：people 表缺 → 旧行为 */ }
   if (budget > 0) {
   try {
     const rows = db.prepare(`SELECT id, content, due_at, status FROM prospective_items

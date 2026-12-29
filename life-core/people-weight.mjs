@@ -93,7 +93,9 @@ export function computePersonWeight(db, { subjectId = 'default', person = null, 
   const raw = parts.breadth + parts.depth + parts.time + parts.bond
 
   // idle 折扣：超过 idleFreeDays 没互动才开始扣，最多 idleMaxDiscount（15%），不归零。
-  const anchor = lastAt > 0 ? lastAt : (Number(person?.updatedAt) || created)
+  // v2.42.0 审计 P2-2: idle 锚点不能被自身 UPDATE 的 updated_at 重置——
+  // 有 episode 提到就用最近那次，没有就用 created_at（认识多久）。
+  const anchor = lastAt > 0 ? lastAt : created
   const idleDays = anchor > 0 ? Math.max(0, (nowMs - anchor) / PERSON_WEIGHT.dayMs) : 0
   const idleRatio = idleDays <= PERSON_WEIGHT.idleFreeDays ? 0
     : Math.max(0, Math.min(1, (idleDays - PERSON_WEIGHT.idleFreeDays) / PERSON_WEIGHT.idleWindowDays))
@@ -121,6 +123,17 @@ export function recomputePersonWeights(store, { subjectId = 'default', now = Dat
   const results = []
   for (const row of rows) {
     if (String(row.weight_source ?? 'auto') === 'manual') continue
+    // v2.42.0 审计 P1-2: owner 不参与 auto weight（保持 weight NULL → 默认档 50 亲近）。
+    // 若之前有 auto 算出来的旧 weight，清回 NULL；manual 的 owner 在上面的 continue 已跳过。
+    if (Number(row.is_owner) === 1) {
+      if (row.weight !== null && row.weight !== undefined) {
+        try {
+          db.prepare('UPDATE people SET weight = NULL, weight_source = ?, weight_parts_json = NULL, weight_updated_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?')
+            .run('auto', nowMs, nowMs, subjectId, row.id)
+        } catch { /* best effort */ }
+      }
+      continue
+    }
     const person = {
       id: row.id, displayName: row.display_name ?? '', alias: row.alias ?? '',
       createdAt: Number(row.created_at) || 0, updatedAt: Number(row.updated_at) || 0,

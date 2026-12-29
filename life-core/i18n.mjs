@@ -1216,6 +1216,8 @@ export const MESSAGES = Object.freeze({
     "ui.1123": "隔天还回来",
     "ui.1124": "玩笑话",
     "ui.1125": "真骂",
+    "ui.1126": "人物",
+    "ui.1127": "心情状态",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2397,6 +2399,8 @@ export const MESSAGES = Object.freeze({
     "ui.1123": "Came back",
     "ui.1124": "A joke",
     "ui.1125": "A real insult",
+    "ui.1126": "People",
+    "ui.1127": "Mood states",
   }),
 })
 
