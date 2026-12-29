@@ -58,6 +58,7 @@ import { estimateTokens, tokensFromUsage, writePrivateJsonAtomic } from './budge
 import { Ledger } from './ledger.mjs'
 import { usageHalfLifeDays } from './usage-decay.mjs'
 import { expireDueEntries } from './recall-time.mjs'
+import { recomputePersonWeights } from './people-weight.mjs'
 
 export const SLEEP_STATE_FILE = 'sleep-state.json'
 export const SLEEP_STATE_VERSION = 1
@@ -1298,7 +1299,7 @@ export async function runSleepSweep(core, options = {}) {
     deterministic_merges: duplicateGroups,
     model_ops: modelOps.map((op) => ({ ...op, gist: op.gist ? '[gist]' : null })),
     model_op_counts: summarizeOperationList(modelOps),
-    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0 },
+    applied: { add: 0, merge: 0, supersede: 0, decay: 0, archive: 0, expired: 0, peopleWeight: 0 },
     core: { promoted: [], owner_pinned: [] },
     fallback: null,
   }
@@ -1564,6 +1565,12 @@ export async function runSleepSweep(core, options = {}) {
       try {
         const expiredNow = expireDueEntries(store.db, { subjectId: subjects, now })
         if (expiredNow.expired > 0) decisions.applied.expired += expiredNow.expired
+      } catch { /* best effort：不挡 sleep */ }
+
+      // 4b3. v2.40.0 D2：自动算人物分量（weight_source=auto；manual 跳过；每日净变动 ±1.5）。
+      try {
+        const weighted = recomputePersonWeights(store, { subjectId: subjects, now })
+        if (weighted.updated > 0) decisions.applied.peopleWeight += weighted.updated
       } catch { /* best effort：不挡 sleep */ }
 
       // 4c. conservative decay: strength *= 0.5 ** (ageDays/halfLife), floored at

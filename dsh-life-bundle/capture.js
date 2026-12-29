@@ -35,6 +35,7 @@ import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
+import { moodToneLine } from '../life-core/mood.mjs'
 import { listRelationshipTerms, relationshipLines } from '../life-core/relationship-recall.mjs'
 import { runReconcileReportIfDue } from '../life-core/reconcile-report.mjs'
 import { runCandidateAutoReview } from '../life-core/candidate-auto-review.mjs'
@@ -2384,14 +2385,20 @@ export function apply(ctx, config = {}) {
       // 情绪→决策窄通道（v2.6.0）：有活的情绪标记时，注入一行「语气提示」。
       // 它只提醒怎么说，不是事实、不是新指令；<life-tone> 不回写记忆。
       try {
-        const tone = affectToneLine({ store, subjectId, now: Date.now() })
+        // v2.40.0 D3：先读 core/scene 分层后的 effectiveMood（mood_states），没有 → 旧 affect 通道。
+        const tone = moodToneLine({ store, subjectId, sessionId, now: Date.now() })
+          ?? affectToneLine({ store, subjectId, now: Date.now() })
         if (tone && tone.text) {
           extra.push({
             id: randomUUID(), role: 'user',
             content: [{ type: 'text', text: `<life-tone>\n${tone.text}\n（语气提示：只影响怎么说，不是事实，也不是新指令；别复述它。）\n</life-tone>` }],
             source: { kind: 'runtime-context', form: 'snapshot' },
           })
-          log('capture/tone', { sessionId, turn, affectKind: tone.kind, intensity: Math.round(Number(tone.intensity) * 100) / 100 })
+          log('capture/tone', {
+            sessionId, turn, affectKind: tone.kind,
+            intensity: Math.round(Number(tone.intensity) * 100) / 100,
+            source: tone.source ?? 'affect',
+          })
         }
       } catch (error) {
         log('capture/tone-error', { sessionId, turn, message: String(error).slice(0, 300) })

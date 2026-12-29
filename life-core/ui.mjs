@@ -4303,6 +4303,8 @@ async function saveIdentity() {
   await refreshIdentityCard();
 }
 /* ---- v2.35.0: people（人物档案；谁在跟它说话）---- */
+// v2.40.0 D1：关系档位 id → i18n 键（3210 只显示档位名，数字留在手动输入里）。
+const PEOPLE_BAND_KEYS = { passing: 'ui.1105', known: 'ui.1106', familiar: 'ui.1107', close: 'ui.1108', important: 'ui.1109', unforgettable: 'ui.1110' };
 function peopleField(label, node) {
   const f = el('div', 'field');
   f.appendChild(el('label', 'field-label', label));
@@ -4322,6 +4324,7 @@ async function loadPeople() {
       const meta = el('div', 'item-meta');
       meta.appendChild(el('b', null, String(p.displayName || '')));
       if (p.isOwner) meta.appendChild(badge(T('ui.1098'), 'info'));
+      if (p.band) meta.appendChild(badge(T(PEOPLE_BAND_KEYS[p.band] || 'ui.1108'), 'info'));
       if (p.externalId) meta.appendChild(el('span', 'hint', String(p.externalId)));
       card.appendChild(meta);
 

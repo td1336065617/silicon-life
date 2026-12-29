@@ -14,6 +14,8 @@
  *
  * 只读、确定性、best effort：缺表/缺列/坏数据都静默降级成「没有」。
  */
+import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
+
 export const PINNED_SNAPSHOT = Object.freeze({
   maxPinnedEntries: 6,
   maxEntryChars: 80,
@@ -76,6 +78,11 @@ export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
     if (name) parts.push(name)
     if (owner.alias) parts.push('称呼：' + clean(owner.alias))
     if (owner.relation) parts.push('关系：' + clean(owner.relation))
+    // v2.40.0 D1：此刻关系档位（0-9 路过 … 85+ 刻骨）；weight 空按默认档（亲近）。
+    try {
+      const w = owner.weight === null || owner.weight === undefined ? DEFAULT_WEIGHT : Number(owner.weight)
+      parts.push('此刻关系档位：' + bandForWeight(w).name)
+    } catch { /* best effort */ }
     if (owner.note) parts.push('备注：' + clean(owner.note))
     const staticNote = clean(owner.staticNote ?? owner.static_note ?? '')
     const dynamicNote = clean(owner.dynamicNote ?? owner.dynamic_note ?? '')

@@ -91,6 +91,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'identity_proposals',
   // v2.35.0: people (人物档案).
   'people',
+  // v2.40.0: mood_states (心情 core/scene 分层).
+  'mood_states',
 ])
 
 /**
@@ -415,6 +417,7 @@ export function buildDeleteInventory(options = {}) {
     { id: 'initiatives', category: 'initiatives', label: '主动性（initiatives）', rows: inspection.counts.initiatives ?? 0 },
     { id: 'identity_proposals', category: 'identity_proposals', label: '身份提案（identity_proposals）', rows: inspection.counts.identity_proposals ?? 0 },
     { id: 'people', category: 'people', label: '人物（people）', rows: inspection.counts.people ?? 0 },
+    { id: 'mood_states', category: 'mood_states', label: '心情（mood_states）', rows: inspection.counts.mood_states ?? 0 },
   ]
   for (const def of scopeDefs) {
     items.push({

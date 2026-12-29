@@ -96,8 +96,8 @@ test('export package: encrypted .life + signed manifest with schema/counts/guard
     for (const key of ['schemaVersion', 'tableCounts', 'guardsCount', 'fileSha256', 'generatedAt']) {
       assert.ok(Object.hasOwn(manifest, key), `manifest missing ${key}`)
     }
-    assert.equal(manifest.schemaVersion, 10)
-    assert.equal(manifest.schema_version, 10)
+    assert.equal(manifest.schemaVersion, 11)
+    assert.equal(manifest.schema_version, 11)
     assert.match(manifest.fileSha256, /^[0-9a-f]{64}$/)
     assert.ok(manifest.tableCounts.episodes >= 1)
     assert.ok(typeof manifest.guardsCount === 'number')
@@ -118,7 +118,7 @@ test('export package: audit_log(export_created) carries counts, hash and schema 
     const row = c.store.db.prepare("SELECT * FROM audit_log WHERE event = 'export_created' ORDER BY created_at DESC LIMIT 1").get()
     assert.ok(row, 'export_created audit row must exist')
     const payload = JSON.parse(row.payload_json)
-    assert.equal(payload.schema_version, 10)
+    assert.equal(payload.schema_version, 11)
     assert.equal(payload.file_sha256, res.json.fileSha256)
     assert.ok(payload.counts && typeof payload.counts === 'object')
     assert.ok(payload.counts.episodes >= 1)
@@ -133,7 +133,7 @@ test('export: the JSON export keeps its shape and the legacy inferences_exported
     const res = await c.call('/api/export')
     assert.equal(res.status, 200)
     assert.ok(Array.isArray(res.json.relationships))
-    assert.equal(res.json.schemaVersion, 10)
+    assert.equal(res.json.schemaVersion, 11)
     assert.ok(c.store.db.prepare("SELECT 1 AS found FROM audit_log WHERE event = 'inferences_exported'").get())
   } finally { await c.cleanup() }
 })

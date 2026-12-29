@@ -1196,6 +1196,12 @@ export const MESSAGES = Object.freeze({
     "ui.1102": "别的对话最近用过的记忆降权（×0.7）",
     "ui.1103": "稳定（称呼 / 关系 / 口味；常驻）",
     "ui.1104": "近期（最近在忙什么；会变）",
+    "ui.1105": "路过",
+    "ui.1106": "认识",
+    "ui.1107": "熟人",
+    "ui.1108": "亲近",
+    "ui.1109": "很重要",
+    "ui.1110": "刻骨",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2357,6 +2363,12 @@ export const MESSAGES = Object.freeze({
     "ui.1102": "Demote memories recently injected in another chat (×0.7)",
     "ui.1103": "Stable (name / relation / tastes; always on)",
     "ui.1104": "Recent (what they are up to; changes)",
+    "ui.1105": "Passing",
+    "ui.1106": "Acquaintance",
+    "ui.1107": "Familiar",
+    "ui.1108": "Close",
+    "ui.1109": "Important",
+    "ui.1110": "Unforgettable",
   }),
 })
 

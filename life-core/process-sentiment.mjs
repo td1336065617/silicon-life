@@ -15,6 +15,7 @@
  *   { name:'sentiment', ops, plan(input), apply({store, subjectId, op, now}) }
  */
 import { createHash } from 'node:crypto'
+import { recordMoodFromAffect } from './mood.mjs'
 
 export const SENTIMENT_VOCAB_VERSION = 'sentiment-v1'
 export const SENTIMENT_KINDS = Object.freeze(['warmth', 'frustration', 'worry', 'relief', 'uncertain'])
@@ -524,6 +525,13 @@ export const sentimentHandler = {
       const { entry, scored } = best
       const markerId = affectMarkerId({ subjectId, kind: scored.kind, evidenceRefs: scored.evidence_refs, now })
       const expiresAt = now + SENTIMENT_RULES.expireHours * 3_600_000
+      // v2.40.0：顺手查这条 episode 属于哪个 session（scene 层心情要按会话算）。
+      let sessionId = null
+      try {
+        if (entry.episodeId) {
+          sessionId = db.prepare('SELECT session_id FROM episodes WHERE id = ?').get(entry.episodeId)?.session_id ?? null
+        }
+      } catch { sessionId = null }
       ops.push({
         op: 'upsert_affect',
         marker_id: markerId,
@@ -533,6 +541,7 @@ export const sentimentHandler = {
         cause_summary: scored.cause_summary,
         evidence_refs: scored.evidence_refs,
         expires_at: expiresAt,
+        session_id: sessionId,
       })
       const label = KIND_LINE[scored.kind] ?? '起伏'
       const text = `此刻我有点${label}。`
@@ -590,6 +599,13 @@ export const sentimentHandler = {
         createdAt: now,
         expiresAt: op.expires_at,
       })
+      // v2.40.0 D3：同一份情绪标记再写 core（跨会话半衰 120min）+ scene（本会话半衰 30min）。
+      try {
+        recordMoodFromAffect(store, {
+          subjectId, kind: op.kind, intensity: op.intensity,
+          sessionId: op.session_id ?? null, evidenceRefs: op.evidence_refs, now,
+        })
+      } catch { /* mood_states 缺表（老 schema）→ 静默降级到旧 affect 通道 */ }
       return
     }
     if (op.op === 'write_self_state') {

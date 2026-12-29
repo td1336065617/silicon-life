@@ -22,10 +22,10 @@ function freshStore(t) {
   return store
 }
 
-test('v2.35.0: schema v10 creates the people table and CURRENT_SCHEMA_VERSION is 10', (t) => {
+test('v2.35.0: schema v11 creates the people table and CURRENT_SCHEMA_VERSION is 11', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 10)
-  assert.equal(getSchemaVersion(store.db), 10)
+  assert.equal(CURRENT_SCHEMA_VERSION, 11)
+  assert.equal(getSchemaVersion(store.db), 11)
   const table = store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'people'").get()
   assert.equal(table?.name, 'people')
   const cols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
@@ -131,7 +131,7 @@ test('v2.35.0: LifeStore methods delegate to people.mjs', (t) => {
   assert.equal(store.deletePerson(made.person.id).ok, true)
 })
 
-test('v2.35.0: a v8 database upgrades to v10 and keeps its data', () => {
+test('v2.35.0: a v8 database upgrades to v11 and keeps its data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'life-people-v8-'))
   try {
     const dbPath = join(dir, 'life.db')
@@ -140,8 +140,8 @@ test('v2.35.0: a v8 database upgrades to v10 and keeps its data', () => {
     store.close()
     const report = runMigrations({ dbPath, backup: false })
     assert.equal(report.fromVersion, 8)
-    assert.equal(report.toVersion, 10)
-    assert.deepEqual(report.applied, [9, 10])
+    assert.equal(report.toVersion, 11)
+    assert.deepEqual(report.applied, [9, 10, 11])
     const s2 = new LifeStore(dbPath, { backup: false })
     assert.ok(s2.db.prepare("SELECT 1 AS f FROM sqlite_master WHERE type = 'table' AND name = 'people'").get())
     assert.equal(s2.db.prepare('SELECT name FROM subjects WHERE id = ?').get('default').name, 'v8 数据')

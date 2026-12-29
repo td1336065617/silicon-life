@@ -17,6 +17,7 @@
  * `episodes_decayed`（只计数，不落正文）。可重复执行（第二次 0 条）。
  */
 import { randomUUID } from 'node:crypto'
+import { decayFactorForSubject } from './people-rules.mjs'
 
 export const EPISODE_DECAY_DEFAULTS = Object.freeze({
   days: 30,
@@ -121,7 +122,11 @@ export function planEpisodeDecay(db, {
   const dayCount = Math.min(EPISODE_DECAY_DEFAULTS.maxDays,
     Math.max(1, Number(days) || EPISODE_DECAY_DEFAULTS.days))
   const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now()
-  const cutoff = nowMs - dayCount * 86_400_000
+  // v2.40.0 D2：owner 的关系档位 → 衰减倍率（0.55–2.4）。没有 owner/表 → 1（旧行为）。
+  // 倍数乘在保留天数上：档位越高，记得越久（例如「刻骨」×2.4）；「路过」×0.55 淡得快。
+  const decayFactor = decayFactorForSubject(db, subjectId)
+  const effectiveDays = dayCount * decayFactor
+  const cutoff = nowMs - effectiveDays * 86_400_000
   const usage = collectEpisodeUsage(db, subjectId)
   const rows = db.prepare('SELECT id, created_at FROM episodes WHERE subject_id = ? AND deleted = 0').all(subjectId)
   const eligible = []
@@ -139,7 +144,7 @@ export function planEpisodeDecay(db, {
         Math.max(0, Number(used.count) || 0),
       )
       const anchor = Math.max(createdAt, Number.isFinite(Number(used.lastUsedAt)) ? Number(used.lastUsedAt) : 0)
-      if (nowMs < anchor + dayCount * multiplier * 86_400_000) { keptUsed += 1; continue }
+      if (nowMs < anchor + effectiveDays * multiplier * 86_400_000) { keptUsed += 1; continue }
     }
     eligible.push({ id: row.id, createdAt })
   }
@@ -149,6 +154,8 @@ export function planEpisodeDecay(db, {
     ok: true,
     subjectId,
     days: dayCount,
+    decayFactor,
+    effectiveDays: Math.round(effectiveDays * 100) / 100,
     cutoff,
     counts: {
       active: rows.length,

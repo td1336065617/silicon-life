@@ -1,5 +1,22 @@
 # 硅基生命 CHANGELOG
 
+## [2.40.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1432/1432；bundle 176/176）
+
+### 改动（心情与亲密度：D1 关系档位 / D2 weight 自动算 / D3 心情 core/scene）
+- 用户：「一起做了吧」——按《硅基生命-心情与亲密度调研.md》§4 做 D1 + D2 + D3（v2.40.0，schema v10→v11）。只借设计不抄代码（memory_companion 六档/person_weight 四维、private_companion 阶段字段、persona_mind core/scene）；D4 关系事件 ledger、D5 情绪→记忆权重留待下次。
+- **D1 关系档位 + 阶段规则**：新 `life-core/people-rules.mjs`——`RELATION_BANDS` 六档（0-9 路过 / 10-24 认识 / 25-44 熟人 / 45-64 亲近 / 65-84 很重要 / 85-100 刻骨），每档 tone（≤60 字）/ address / proactiveCareLimit / allowPlayfulJokes / allowFollowup / allowMemoryMention / decayFactor（0.55–2.4）；`bandForWeight`（weight 空 → 默认 50 亲近）/ `personBand` / `bandToneLine` / `decayFactorForSubject`。people 视图出 band（i18n ui.1105–1110）；3210 人物卡显示档位名；`<life-pinned>` owner 行加「此刻关系档位：X」。
+- **D2 weight 自动计算 + 手动覆写 + 每日上限**：新 `life-core/people-weight.mjs`——四维 广度 25（episode 条数）/ 深度 35（memory_entries 条数）/ 时间 20（认识天数/90）/ 关系 20（open_decisions + relationship_evidence 条数）；idle 折扣 ≤15% 不归零；`recomputePersonWeights`（manual 跳过；同本地日净变动 ±1.5；audit `person_weight_recomputed`）；schema v11 给 people 加 `weight_source/weight_parts_json/weight_updated_at`；sleep 4b3 调；`episode-decay` 乘 `decayFactorForSubject`（0.55–2.4）。
+- **D3 心情 core/scene 分层**：schema v11 新表 `mood_states`（id, subject_id, layer, kind, intensity, half_life_min, session_id, evidence_refs_json, created_at, updated_at, expires_at）；新 `life-core/mood.mjs`——`recordMoodState` / `recordMoodFromAffect` / `effectiveMood`（0 + 0.35×core + 0.65×scene，多情绪递减合成 ≤3，半衰 core 120min / scene 30min，TTL core 24h / scene 8h）/ `moodToneLine`（阈值 0.3）；`process-sentiment.apply` 写 affect 时顺手写 core+scene；`capture.js` 的 `<life-tone>` 先读 moodToneLine，没有 → 旧 affectToneLine。
+- 测试：life-core **1432/1432**（+10 v240-mood-weight.test.mjs）、bundle **176/176**；旧测试 schema 10→11 断言全量同步（applied 数组、future 版本 11→12、migrate --to=12、export/import/preview 等）。
+- 反向验证 4 处均先红后绿：bandForWeight 恒第一档→9 红；coreWeight 0.35→0→5 红；episode-decay 不乘倍率→3 红；pinned 去掉档位行→3 红。
+- 不改 live 契约 v15；owner people 行（用户）不动（weight 可被 auto 算出）。**需 DSH 重启才生效**（capture / process-sentiment / episode-decay / sleep 在 DSH 进程）；3210 档位名需 `systemctl --user restart life-ui`。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.40.md》；白名单；README 2.40.0；两包 package.json 2.40.0。
+
+
 ## [2.39.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1422/1422；bundle 176/176）

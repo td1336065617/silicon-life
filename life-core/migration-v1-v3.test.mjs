@@ -76,7 +76,7 @@ function columnNames(store, table) {
 test('v1 旧库打开后迁移到 v5：补列、回填 confidence、数据保留', () => withLegacyDir((dbPath) => {
   const store = new LifeStore(dbPath, { backupKey: BACKUP_KEY })
   try {
-    assert.deepEqual(migrationVersions(store), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 'schema_migrations 必须恰好补到 1/2/3/4/5/6')
+    assert.deepEqual(migrationVersions(store), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 'schema_migrations 必须恰好补到 1/2/3/4/5/6')
 
     const columns = new Set(columnNames(store, 'open_decisions'))
     for (const name of OPEN_DECISION_ADDED_COLUMNS) {
@@ -118,7 +118,7 @@ test('v5 库重复打开幂等：版本行、列、confidence、审计都不再�
 
   store = new LifeStore(dbPath, { backupKey: BACKUP_KEY })
   try {
-    assert.deepEqual(migrationVersions(store), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '重复打开不得再插版本行')
+    assert.deepEqual(migrationVersions(store), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], '重复打开不得再插版本行')
     const columnCount = columnNames(store, 'open_decisions').length
     assert.equal(columnCount, new Set(columnNames(store, 'open_decisions')).size, '重复打开不得出现重复列')
     assert.equal(columnCount, 7 + OPEN_DECISION_ADDED_COLUMNS.length)
@@ -144,7 +144,7 @@ test('v1 库与新建 v5 库的 open_decisions 列集合一致', () => withLegac
   try {
     const freshColumns = columnNames(fresh, 'open_decisions').sort()
     assert.deepEqual(migratedColumns, freshColumns, '迁移后的旧表列必须与新建表一致')
-    assert.deepEqual(migrationVersions(fresh), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], '新库直接从 v6 开始')
+    assert.deepEqual(migrationVersions(fresh), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], '新库直接从 v6 开始')
   } finally {
     fresh.close()
   }

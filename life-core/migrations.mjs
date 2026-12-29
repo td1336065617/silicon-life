@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 10
+export const CURRENT_SCHEMA_VERSION = 11
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -853,6 +853,37 @@ export function ensureV10Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v11 (v2.40.0): people 自动权重三列 + mood_states（心情 core/scene 分层）       */
+/* -------------------------------------------------------------------------- */
+
+export const V11_NEW_TABLES_DDL = `
+CREATE TABLE IF NOT EXISTS mood_states (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  layer TEXT NOT NULL CHECK (layer IN ('core', 'scene')),
+  kind TEXT NOT NULL,
+  intensity REAL NOT NULL,
+  half_life_min INTEGER NOT NULL,
+  session_id TEXT,
+  evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  expires_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_mood_states_subject ON mood_states(subject_id, layer);
+CREATE INDEX IF NOT EXISTS idx_mood_states_session ON mood_states(subject_id, session_id);
+`
+
+/** v2.40.0: people + weight_source / weight_parts_json / weight_updated_at；新表 mood_states（幂等）。 */
+export function ensureV11Ddl(db) {
+  const have = columnsOf(db, 'people')
+  if (!have.has('weight_source')) db.exec('ALTER TABLE people ADD COLUMN weight_source TEXT')
+  if (!have.has('weight_parts_json')) db.exec('ALTER TABLE people ADD COLUMN weight_parts_json TEXT')
+  if (!have.has('weight_updated_at')) db.exec('ALTER TABLE people ADD COLUMN weight_updated_at INTEGER')
+  db.exec(V11_NEW_TABLES_DDL)
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1234,6 +1265,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v10-people-notes',
     apply(db) {
       ensureV10Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 11,
+    name: 'v11-people-weight-mood',
+    apply(db) {
+      ensureV11Ddl(db)
     },
   }),
 ])

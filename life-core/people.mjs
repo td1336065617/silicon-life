@@ -18,6 +18,7 @@
  *   is_owner=1 的那个就是「我」。
  */
 import { randomUUID } from 'node:crypto'
+import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 
 export const PEOPLE_LIMITS = Object.freeze({
   displayNameChars: 40,
@@ -61,6 +62,11 @@ function view(row) {
     alias: row.alias ?? null,
     relation: row.relation ?? null,
     weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
+    // v2.40.0：档位名（i18n 键 ui.1105..ui.1110）与自动权重来源（manual|auto）。
+    band: bandForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : Number(row.weight)).id,
+    weightSource: row.weight_source ?? 'auto',
+    weightParts: (() => { try { return row.weight_parts_json ? JSON.parse(row.weight_parts_json) : null } catch { return null } })(),
+    weightUpdatedAt: row.weight_updated_at === null || row.weight_updated_at === undefined ? null : Number(row.weight_updated_at),
     note: row.note ?? null,
     staticNote: row.static_note ?? null,
     dynamicNote: row.dynamic_note ?? null,
@@ -177,12 +183,16 @@ export function upsertPerson(db, {
     if (t) return t
   }
   let weightOut = current ? current.weight : null
+  let weightSourceOut = current ? (current.weightSource ?? 'auto') : 'auto'
+  let weightUpdatedOut = current ? (current.weightUpdatedAt ?? null) : null
   if (weight !== undefined) {
-    if (weight === null || weight === '') weightOut = null
+    if (weight === null || weight === '') { weightOut = null; weightSourceOut = 'auto' }
     else {
       const n = Number(weight)
       if (!Number.isInteger(n) || n < 0 || n > PEOPLE_LIMITS.maxWeight) return { ok: false, code: PEOPLE_CODES.PERSON_WEIGHT_INVALID }
       weightOut = n
+      weightSourceOut = 'manual'
+      weightUpdatedOut = now
     }
   }
   let ownerOut = current ? current.isOwner : false
@@ -199,15 +209,17 @@ export function upsertPerson(db, {
 
   if (current) {
     db.prepare(`UPDATE people SET external_id = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
-      static_note = ?, dynamic_note = ?, is_owner = ?, updated_at = ? WHERE subject_id = ? AND id = ?`)
-      .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0, now, sid, current.id)
+      static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?`)
+      .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+        weightSourceOut, weightUpdatedOut, now, sid, current.id)
     return { ok: true, created: false, person: getPerson(db, { id: current.id, subjectId: sid }) }
   }
   const newId = `person:${randomUUID()}`
   db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
-    static_note, dynamic_note, is_owner, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0, now, now)
+    static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
+      weightSourceOut, weightUpdatedOut, now, now)
   return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
 }
 
