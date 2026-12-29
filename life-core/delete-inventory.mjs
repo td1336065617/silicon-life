@@ -97,6 +97,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'relationship_events',
   // v2.50.0: episode_gists (回忆分层：原文之外的总结/经验层).
   'episode_gists',
+  // v2.58.0: session_memory_modes (会话级记忆档位：long/work/all).
+  'session_memory_modes',
 ])
 
 /**

@@ -18,6 +18,7 @@ import { Ledger } from './ledger.mjs'
 import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
 import { deleteEpisodeGistsForEpisode } from './episode-gists.mjs'
 import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker, ensurePersonForSpeaker, prunePeople } from './people.mjs'
+import { getSessionMemoryMode, setSessionMemoryMode, clearSessionMemoryMode, listSessionMemoryModes, isValidSessionMemoryMode } from './session-modes.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
 
@@ -401,6 +402,11 @@ export class LifeStore {
   resolvePersonBySpeaker(subjectId, speakerId) { return resolvePersonBySpeaker(this.db, { subjectId, speakerId }) }
   ensurePersonForSpeaker(input = {}) { return ensurePersonForSpeaker(this.db, input) }
   prunePeople(input = {}) { return prunePeople(this.db, input) }
+  /* ---- v2.58.0: session_memory_modes（会话级记忆档位：long/work/all）---- */
+  getSessionMemoryMode(sessionId, subjectId = 'default') { return getSessionMemoryMode(this.db, { subjectId, sessionId }) }
+  setSessionMemoryMode(input = {}) { return setSessionMemoryMode(this.db, input) }
+  clearSessionMemoryMode(sessionId, subjectId = 'default') { return clearSessionMemoryMode(this.db, { subjectId, sessionId }) }
+  listSessionMemoryModes(subjectId = 'default', options = {}) { return listSessionMemoryModes(this.db, { subjectId, ...options }) }
 
   getLifecycle(subjectId) {
     return this.db.prepare('SELECT * FROM lifecycle_states WHERE subject_id = ?').get(subjectId) ?? null
@@ -2102,6 +2108,8 @@ export class LifeStore {
         JOIN episodes e ON e.id = g.episode_id AND e.subject_id = g.subject_id
         WHERE g.subject_id = ? AND (e.deleted IS NULL OR e.deleted = 0)
         ORDER BY g.created_at, g.id`, subjectId),
+      // v2.58.0 会话级记忆档位（long/work/all）：跟 subject 走，导出/导入/恢复一起带。
+      sessionMemoryModes: safeAll('SELECT * FROM session_memory_modes WHERE subject_id = ? ORDER BY session_id', subjectId),
       habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
         .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,
@@ -2177,6 +2185,7 @@ export class LifeStore {
       out.moodStates = []
       out.relationshipEvents = []
       out.episodeGists = []
+      out.sessionMemoryModes = []
       out.habitPatterns = []
       out.processRuns = []
       out.processQueue = []
@@ -2302,7 +2311,7 @@ export class LifeStore {
       processRuns: 0, processQueue: 0, processStates: 0,
     }
     // v2.42.0 审计 P1-1: people / mood_states 的跳过计数。
-    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, episodeGists: 0, peopleConflict: 0 }
+    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, episodeGists: 0, sessionMemoryModes: 0, peopleConflict: 0 }
     // v1.0 (NFR-23): the 15 v6 tables, in the same export key names.
     const V6_KEYS = ['contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
       'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -2323,6 +2332,7 @@ export class LifeStore {
     let people = 0, moodStates = 0
     let relationshipEvents = 0
     let episodeGists = 0
+    let sessionMemoryModes = 0
     let processRuns = 0, processQueue = 0, processStates = 0
     let contextTags = 0, contextVocab = 0, groups = 0, itemGroups = 0, recallGuards = 0
     let documents = 0, documentVersions = 0, documentsFts = 0, documentProposals = 0
@@ -2502,6 +2512,20 @@ export class LifeStore {
         jsonText(row.evidence_refs_json, '[]'), row.status === 'retired' ? 'retired' : 'active',
         Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
       if (result.changes === 1) episodeGists += 1
+    }
+    // v2.58.0 会话级记忆档位（long/work/all）：跟 subject 走；同一会话以包里的值为准。
+    for (const row of data?.sessionMemoryModes ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.session_id !== 'string' || row.session_id.length === 0) continue
+      if (subjectTombstoned) { skippedV11.sessionMemoryModes += 1; continue }
+      const mode = isValidSessionMemoryMode(row.mode) ? row.mode : null
+      if (!mode) { skippedV11.sessionMemoryModes += 1; continue }
+      const result = this.db.prepare(`INSERT INTO session_memory_modes
+        (id, subject_id, session_id, mode, source, created_at, updated_at)
+        VALUES (?, ?, ?, ?, 'manual', ?, ?)
+        ON CONFLICT(subject_id, session_id) DO UPDATE SET mode = excluded.mode, updated_at = excluded.updated_at`).run(
+        typeof row.id === 'string' && row.id.length > 0 ? row.id : randomUUID(), subjectId, row.session_id,
+        mode, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
+      if (result.changes >= 1) sessionMemoryModes += 1
     }
     for (const row of data?.habitPatterns ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
@@ -2809,6 +2833,7 @@ export class LifeStore {
       episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
       people, moodStates, relationshipEvents, episodeGists,
+      sessionMemoryModes,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,
@@ -2820,6 +2845,7 @@ export class LifeStore {
       subjectId, episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
       people, moodStates, relationshipEvents, episodeGists,
+      sessionMemoryModes,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,

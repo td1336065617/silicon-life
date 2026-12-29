@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 15
+export const CURRENT_SCHEMA_VERSION = 16
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -981,6 +981,34 @@ export function ensureV15Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v16 (v2.58.0): session_memory_modes（会话级记忆档位：长期/工作经验/全部）    */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.58.0：session_memory_modes —— 每个会话窗口自己选这一档允许哪类记忆进
+ * <life-recall>。mode: long（长期记忆：memory_entries+episodes 原文）/ work
+ * （工作经验记忆：只用 gist 层）/ all（全部，默认）。没有行 = 默认 all（不写
+ * 默认行）。PK (subject_id, session_id)。
+ */
+export function ensureV16Ddl(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS session_memory_modes (
+      id TEXT PRIMARY KEY,
+      subject_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      mode TEXT NOT NULL DEFAULT 'all' CHECK(mode IN ('long','work','all')),
+      source TEXT NOT NULL DEFAULT 'manual' CHECK(source IN ('manual','default')),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_session_memory_modes_subject_session
+      ON session_memory_modes(subject_id, session_id);
+    CREATE INDEX IF NOT EXISTS idx_session_memory_modes_subject_updated
+      ON session_memory_modes(subject_id, updated_at);
+  `)
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1397,6 +1425,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v15-episode-gists',
     apply(db) {
       ensureV15Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 16,
+    name: 'v16-session-memory-modes',
+    apply(db) {
+      ensureV16Ddl(db)
     },
   }),
 ])

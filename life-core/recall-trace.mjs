@@ -872,6 +872,8 @@ export function normalizeTraceGovernance(input) {
   if (typeof input !== 'object' || Array.isArray(input)) return null
   const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.trunc(Number(value))) : null)
   const mode = input.mode === 'work' ? 'work' : 'chat'
+  // v2.58.0 会话级记忆档位（long/work/all）——只记标签，不记正文。
+  const memoryMode = ['long', 'work', 'all'].includes(input.memoryMode) ? input.memoryMode : 'all'
   const reason = clip(input.reason, 40) ?? null
   const signals = input.signals && typeof input.signals === 'object'
     ? {
@@ -894,6 +896,8 @@ export function normalizeTraceGovernance(input) {
     mode, reason,
     work: input.work === true,
     workModeEnabled: input.workModeEnabled === true,
+    memoryMode,
+    ...(Number.isFinite(Number(input.memoryModeDropped)) ? { memoryModeDropped: count(input.memoryModeDropped) ?? 0 } : {}),
     ...(signals ? { signals } : {}),
     ...(cap ? { cap } : {}),
     ...(sessionChars ? { sessionChars } : {}),

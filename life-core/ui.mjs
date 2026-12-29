@@ -88,6 +88,7 @@ import { ModelBudget, localEmbedRowsRemaining } from './budget.mjs'
 import { listEntries, entryChange, promoteCandidateToEntry, pinMemoryEntry } from './memory-entries.mjs'
 import { classifyCandidate, normalizeCandidateAutoReviewLevel } from './candidate-auto-review.mjs'
 import { normalizeRecallCooldownHours } from './recall-governance.mjs'
+import { parseSessionMemoryMode } from './session-modes.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
 import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
@@ -874,7 +875,8 @@ const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.110
   "ui.1179", "ui.1180", "ui.1181", "ui.1182", "ui.1183", "ui.1184", "ui.1185", "ui.1186",
   "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199",
   "ui.1202", "ui.1203", "ui.1204", "ui.1205", "ui.1206", "ui.1207", "ui.1208", "ui.1209", "ui.1210",
-  "ui.1211", "ui.1212", "ui.1213", "ui.1214", "ui.1215", "ui.1216", "ui.1217", "ui.1218", "ui.1219", "ui.1220"])
+  "ui.1211", "ui.1212", "ui.1213", "ui.1214", "ui.1215", "ui.1216", "ui.1217", "ui.1218", "ui.1219", "ui.1220",
+  "ui.1242", "ui.1243", "ui.1244", "ui.1245", "ui.1246", "ui.1247", "ui.1248", "ui.1249", "ui.1250"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -2881,6 +2883,12 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <label class="check"><input type="checkbox" id="recallPullTool" onchange="saveRecallGovernance()"> ${tr('ui.1238')}</label>
       <p class="hint">${tr('ui.1239')}</p>
     </div>
+    <div class="card" id="card-session-memory-modes">
+      <div class="card-head"><h2>${tr('ui.1240')}</h2></div>
+      <p class="hint">${tr('ui.1241')}</p>
+      <div id="sessionMemoryModesList"></div>
+      <div class="hint" id="sessionMemoryModesStatus"></div>
+    </div>
     </div>
     <div class="settings-group" id="group-advanced">
     <h3 class="settings-group-title">${tr('ui.1032')}</h3>
@@ -4788,6 +4796,7 @@ async function refreshSettingsPage() {
   const calls = [refreshSettings, refreshContextCard, refreshGraphCard, refreshProcessSettings, refreshWorkspaceCard,
     refreshIdentityCard, refreshIdentityProposals, refreshInitiativeCard, refreshBackgroundModelCard,
     refreshProcessModelCard, loadHabitShadows];
+  calls.push(loadSessionMemoryModes);
   for (const fn of calls) {
     try { if (typeof fn === 'function') await fn(); } catch (err) { /* best effort */ }
   }
@@ -4948,6 +4957,49 @@ async function saveRecallGovernance() {
     pullTool: pt ? pt.checked : false,
   });
   refreshSettings();
+}
+/* v2.58.0 会话级记忆档位：long=长期记忆 / work=工作经验记忆(gist 层) / all=全部 */
+function sessionMemoryModeLabel(mode) {
+  if (mode === 'long') return T('ui.1245');
+  if (mode === 'work') return T('ui.1246');
+  return T('ui.1247');
+}
+async function loadSessionMemoryModes() {
+  const box = document.getElementById('sessionMemoryModesList');
+  if (!box) return;
+  let modes = [];
+  try {
+    const data = await getJson('/api/session-memory-modes');
+    modes = data && Array.isArray(data.modes) ? data.modes : [];
+  } catch (error) { modes = []; }
+  clearNode(box);
+  const rows = modes.map(function (m) {
+    const sid = String(m.sessionId || '');
+    const sel = el('select');
+    sel.setAttribute('aria-label', T('ui.1244'));
+    for (const key of ['long', 'work', 'all']) {
+      const opt = el('option', null, sessionMemoryModeLabel(key));
+      opt.value = key;
+      if (m.mode === key) opt.selected = true;
+      sel.appendChild(opt);
+    }
+    sel.onchange = function () { saveSessionMemoryMode(sid, sel.value); };
+    const shown = sid.length > 22 ? sid.slice(0, 12) + '…' + sid.slice(-8) : sid;
+    const when = m.updatedAt ? new Date(Number(m.updatedAt)).toLocaleString()
+      : (m.lastActivityAt ? new Date(Number(m.lastActivityAt)).toLocaleString() : '—');
+    return [shown, sessionMemoryModeLabel(m.mode), sel, when];
+  });
+  box.appendChild(lifeTable([
+    { label: T('ui.1242') }, { label: T('ui.1243') }, { label: T('ui.1244') }, { label: T('ui.1248') },
+  ], rows, T('ui.1249')));
+}
+async function saveSessionMemoryMode(sessionId, mode) {
+  const st = document.getElementById('sessionMemoryModesStatus');
+  if (st) st.textContent = '';
+  const res = await call('/api/session-memory-modes', 'POST', { sessionId: sessionId, mode: mode });
+  if (res && res.ok === false) { if (st) st.textContent = errorText(res); return; }
+  if (st) st.textContent = T('ui.1250');
+  await loadSessionMemoryModes();
 }
 async function saveEmbedEnabled(enabled) {
   await call('/api/settings/embed', 'POST', { enabled: enabled === true });
@@ -10881,6 +10933,33 @@ async function loadDocProposals() {
         try { view = buildSelfRelations(store, { subjectId, now: Date.now() }) } catch { view = null }
         if (!view) view = { self: { name: '', selfName: '', tone: '' }, people: [], preferences: [], relationshipSummaries: [], recentEvents: [], things: [], counts: { people: 0, preferences: 0, relationshipSummaries: 0, events: 0, things: 0 } }
         return json(res, 200, { ok: true, subject: subjectId, ...view })
+      }
+      /* ---- v2.58.0 会话级记忆档位（long/work/all）---- */
+      if (req.method === 'GET' && url.pathname === '/api/session-memory-modes') {
+        const subjectId = readSubjectParam(url)
+        let modes = []
+        try { modes = store.listSessionMemoryModes(subjectId, { limit: 50 }) } catch { modes = [] }
+        return json(res, 200, { ok: true, subject: subjectId, modes, defaultMode: 'all' })
+      }
+      if (req.method === 'POST' && url.pathname === '/api/session-memory-modes') {
+        const payload = await body(req)
+        if (!isPlainObject(payload)) throw badRequest('request body must be a JSON object')
+        writeContext(req, payload, 'ui.session_memory_modes')
+        const subjectId = nonEmptyString(payload.subjectId) ?? DEFAULT_SUBJECT
+        const sessionId = nonEmptyString(payload.sessionId)
+        if (!sessionId) throw badRequest('sessionId is required')
+        const mode = parseSessionMemoryMode(payload.mode)
+        if (!mode) throw badRequest('mode must be long|work|all')
+        let saved = null
+        try {
+          saved = store.setSessionMemoryMode({ subjectId, sessionId, mode, source: 'manual', now: Date.now() })
+        } catch (error) {
+          return json(res, 400, { ok: false, code: String(error?.code ?? 'session_memory_mode_error'), error: String(error?.message ?? error).slice(0, 200) })
+        }
+        try {
+          store.recordAudit(subjectId, 'session_memory_mode_set', { sessionId, from: saved.previous, to: mode, via: 'ui' })
+        } catch { /* audit is best effort */ }
+        return json(res, 200, { ok: true, sessionId, mode, previous: saved.previous })
       }
       if (req.method === 'GET' && url.pathname === '/api/mood') {
         // v2.49.0：「此刻的她」状态面板用的只读心情视图（token 门同全局；无原文、无 evidence）。

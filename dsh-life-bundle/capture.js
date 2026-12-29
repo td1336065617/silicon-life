@@ -26,6 +26,9 @@ import { detectTimeIntent } from '../life-core/recall-time.mjs'
 import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
 import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
 import {
+  getSessionMemoryMode, setSessionMemoryMode, parseSessionMemoryMode, sessionMemoryModeLabel,
+} from '../life-core/session-modes.mjs'
+import {
   resolveRecallSceneEnabled, sceneNameFromCwd, buildRecallSceneHeader,
   recallSceneSnippet, recallSceneTraceMeta,
 } from '../life-core/recall-scene.mjs'
@@ -2156,6 +2159,36 @@ export function apply(ctx, config = {}) {
       return { kind: 'success', text: `已备份：${result.destination}` }
     },
   })
+  // v2.58.0 会话级记忆档位：/life memory [long|work|all]
+  ctx.commands.register({
+    definitionId: 'life-capture:memory-mode',
+    name: 'life-memory',
+    description: 'life capture: show or set this session memory mode (long = long-term memory, work = work-experience gists only, all = everything)',
+    input: { hint: '[long|work|all]' },
+    recordInput: false,
+    handler: (invocation) => {
+      const sessionId = invocation.agent.session.id
+      const raw = String(invocation.rawInput ?? '').trim()
+      if (raw.length === 0) {
+        let mode = 'all'
+        try { mode = getSessionMemoryMode(store.db, { subjectId, sessionId }) } catch { mode = 'all' }
+        return { kind: 'success', text: `当前会话记忆档位：${mode}（${sessionMemoryModeLabel(mode)}）。可选：long 长期记忆 / work 工作经验记忆 / all 全部记忆。` }
+      }
+      const mode = parseSessionMemoryMode(raw)
+      if (!mode) {
+        return { kind: 'error', text: '用法：/life memory long|work|all（不带参数查看当前档位）' }
+      }
+      try {
+        const res = setSessionMemoryMode(store.db, { subjectId, sessionId, mode, source: 'manual', now: clock() })
+        try { store.recordAudit(subjectId, 'session_memory_mode_set', { sessionId, from: res.previous, to: mode }) } catch { /* audit best effort */ }
+        log('capture/memory-mode', { sessionId, mode, previous: res.previous, changed: res.changed })
+        return { kind: 'success', text: `已将本会话记忆档位设为 ${mode}（${sessionMemoryModeLabel(mode)}）。` }
+      } catch (error) {
+        log('capture/memory-mode-error', { sessionId, mode, message: String(error?.message ?? error).slice(0, 200) })
+        return { kind: 'error', text: `设置会话记忆档位失败：${String(error?.code ?? error?.message ?? error ?? 'error')}` }
+      }
+    },
+  })
   ctx.on('agent/pre-step', async (payload, next) => {
     // v2.57.0：拉模式工具开关可能在 3210 里刚改过，每个 pre-step 前同步一次。
     syncRecallPullTool()
@@ -2664,6 +2697,10 @@ export function apply(ctx, config = {}) {
         try { recallWorkInfo = detectWorkTurn({ messages: recentMessages, cue: current.content }) } catch { /* keep chat */ }
       }
       const recallMode = recallWorkModeEnabled && recallWorkInfo.work ? 'work' : 'chat'
+      // v2.58.0 会话级记忆档位（long=长期记忆 / work=工作经验记忆(gist 层) / all=全部）。
+      // 没设过 / 坏表 → 默认 all（现状）。读路径 best effort，绝不抛到召回主链。
+      let sessionMemoryMode = 'all'
+      try { sessionMemoryMode = getSessionMemoryMode(store.db, { subjectId, sessionId }) } catch { sessionMemoryMode = 'all' }
       const recallSessionBudgetChars = resolveRecallSessionBudgetChars({ settings: recallSettings, env: process.env })
       const recallSessionWindowMs = RECALL_SESSION_BUDGET.windowHours * 3600 * 1000
       let recallSessionUsedChars = 0
@@ -2736,6 +2773,7 @@ export function apply(ctx, config = {}) {
               governance: {
                 mode: recallMode, reason: 'session_budget', work: recallWorkInfo.work,
                 workModeEnabled: recallWorkModeEnabled, signals: recallWorkInfo.signals,
+                memoryMode: sessionMemoryMode,
                 cap: { items: 0, chars: 0, tokens: 0 },
                 sessionChars: {
                   used: recallSessionUsedChars, budget: recallSessionBudgetChars,
@@ -3023,21 +3061,34 @@ export function apply(ctx, config = {}) {
             .map((hit) => String(hit.id))
           if (episodeIds.length > 0) gistByEpisode = bestGistsForEpisodes(store.db, { subjectId, episodeIds })
         } catch { gistByEpisode = new Map() }
-        const candidates = hits.map((hit) => {
+        // v2.58.0 会话级记忆档位过滤：
+        // - work（工作经验记忆）只保留有 gist 的 episode；没有 gist 的不注入（不回退原文），
+        //   memory_entries 也不进；
+        // - long（长期记忆）只用原文，不用 gist 替代；
+        // - all（全部）按问句粒度选 gist/原文（现状）。
+        const modeHits = sessionMemoryMode === 'work'
+          ? hits.filter((hit) => hit?.source_kind === 'episode' && gistByEpisode.has(String(hit.id)))
+          : hits
+        const modeDropped = hits.length - modeHits.length
+        const candidates = modeHits.map((hit) => {
           // Sensitivity/trust are inherited from the episode's stored
           // source_envelopes row; a missing envelope is conservative
           // ('sensitive' + role-derived trust), never hardcoded 'normal'.
           const attrs = recallEnvelopeAttrs(store, hit.id, hit.role)
           let content = hit.content
           let recallGranularity = null
-          if (hit?.source_kind === 'episode') {
+          if (hit?.source_kind === 'episode' && sessionMemoryMode !== 'long') {
             const gist = gistByEpisode.get(String(hit.id)) ?? null
             if (gist) {
-              const pick = pickRecallGranularity({ gist, raw: hit.content, intent: granularityInfo.intent })
+              // work 档：只给 gist 层（经验/总结），不回退原文；all 档按问句粒度选。
+              const pick = pickRecallGranularity({
+                gist, raw: hit.content,
+                intent: sessionMemoryMode === 'work' ? 'gist' : granularityInfo.intent,
+              })
               content = pick.content
               recallGranularity = {
-                used: pick.usedGist ? 'gist' : 'raw', label: pick.label, gistKind: gist.kind,
-                intent: granularityInfo.intent,
+                used: sessionMemoryMode === 'work' || pick.usedGist ? 'gist' : 'raw',
+                label: pick.label, gistKind: gist.kind, intent: granularityInfo.intent,
               }
             }
           }
@@ -3384,6 +3435,8 @@ export function apply(ctx, config = {}) {
                 work: recallWorkInfo.work,
                 workModeEnabled: recallWorkModeEnabled,
                 signals: recallWorkInfo.signals,
+                memoryMode: sessionMemoryMode,
+                memoryModeDropped: modeDropped,
                 cap: { items: effectiveMaxItems, chars: effectiveMaxChars, tokens: effectiveMaxTokens },
                 sessionChars: {
                   used: recallSessionUsedChars,
