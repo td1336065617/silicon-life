@@ -1,5 +1,28 @@
 # 硅基生命 CHANGELOG
 
+## [2.51.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计；修复依据 = task-108 独立只读审计 v2.43–v2.48）· 可发布（life-core 1494/1494（默认发现 = 根文件 1492 + test.mjs 2）；bundle 181/181）
+
+### 修复（v2.43–v2.48 独立审计发现，task-112）
+- **P1-1 遗忘机制真实路径不触发**：`recomputePersonWeights` 不再写 `updated_at`（只写 `weight_updated_at`）；`prunePeople` 锚点改为 `last_seen_at`，没被见过用 `created_at`（不再拿会被内部 UPDATE 刷新的 `updated_at` 兜底）。4b3 → 4b5 同一次 sleep 同一个 now 时，200 天前、last_seen_at=NULL 的 auto 低分卡现在会被忘掉。新增「4b3+4b5 同跑」用例。
+- **P2-1「有记忆 → 保留」恒为 0**：`prunePeople` 增加「名字/别名（≥2 字）出现在活跃 `memory_entries.content`」的保留检查（与 people-weight 的 personMatchTerms 同口径）；原 evidence_refs 检查保留。
+- **P2-2 手动编辑不刷新 last_seen_at**：`upsertPerson` 更新分支写 `last_seen_at = now` → 刚在 3210 改过的卡下一次 sleep 不会被当久未见删掉。
+- **P2-3 v14 重建 entities 表缺迁移回归锁**：新增 v13（带实体/别名/关系/people）→ v14 测试：数据保留、索引重建、thing 可写、二次迁移幂等、export→import 往返一致。
+- **P2-4/8 3210 新 UI 测试与「待确认」徽章**：新增真端点测试（`/api/self-relations` 无 token→401、带 token 200 形状；`/api/graph` 带 thing 与 people）；实体卡只在非 confirmed 时打「待确认」徽章（`/api/graph` 只回 confirmed，「已确认」徽章永远是同一句、待确认分支不可达），死键 `ui.1158` 从 zh/en 与 `CLIENT_I18N_KEYS` 删除。
+- **P2-5**：测试计数统一写「默认发现 = 根文件 + test.mjs 2」；v2.46/v2.47 段注明是根文件口径；`capture-persona-section.test.mjs` 旧标题 10150 → 25000。
+- **P2-6**：物品卡匹配最少 2 字（1 字不误连）；`ui.mjs` 兜底 `counts` 补 `things: 0`、返回补 `things: []`。
+- **P2-7**：初遇建档失败（限额/超长）记 `capture/person-auto-create-skipped`（含 code）并清 sessionSpeakers（不每轮重试）；`session/end`、turn 被丢弃时也清 sessionSpeakers。
+- **P2-9**：工作区 `README.md`（文档总览）更新到当前版本。
+
+### 测试
+- 新 `life-core/v251-audit-fixes.test.mjs` 8 条；反向验证 P1-1 / P2-1 / P2-2 / P2-6 / P2-8 / P2-7 各回退一次 → 各 1 红，恢复 8/8 绿。
+- life-core `node --test *.test.mjs` **1492/1492**；默认发现 **1494/1494**；bundle **181/181**。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.51.md》；白名单加 v2.51；两包 package.json 2.51.0。
+- **DSH 需重启**（people.mjs / people-weight.mjs / capture.js 在进程里）；life-ui 改了 ui.mjs → restart 验。
+
 ## [2.50.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1486/1486；bundle 181/181）
@@ -70,7 +93,7 @@
 
 ## [2.47.0] - 2026-12-29
 
-> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1467/1467；bundle 176/176）
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1467/1467，根文件口径；bundle 176/176）
 
 ### 改动（「我的关系」派生视图 + 世界图排除自己）
 - 用户问「那个关联不包含你自己吗？」→ 结论「拆开」：世界图只放其他事物；「我的关系」做派生视图（task-106）。
@@ -87,7 +110,7 @@
 
 ## [2.46.0] - 2026-12-29
 
-> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1463/1463；bundle 176/176）
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1463/1463，根文件口径；bundle 176/176）
 
 ### 改动（人物档案改版：文案说清是设置 / 初遇自动建档 / 遗忘机制）
 - 用户反馈「谁在和她说话…怪怪的…那个是插入还是设置…新人物该在初遇时创建…加遗忘机制」（task-105）。

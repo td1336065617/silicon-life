@@ -128,8 +128,8 @@ export function recomputePersonWeights(store, { subjectId = 'default', now = Dat
     if (Number(row.is_owner) === 1) {
       if (row.weight !== null && row.weight !== undefined) {
         try {
-          db.prepare('UPDATE people SET weight = NULL, weight_source = ?, weight_parts_json = NULL, weight_updated_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?')
-            .run('auto', nowMs, nowMs, subjectId, row.id)
+          db.prepare('UPDATE people SET weight = NULL, weight_source = ?, weight_parts_json = NULL, weight_updated_at = ? WHERE subject_id = ? AND id = ?')
+            .run('auto', nowMs, subjectId, row.id)
         } catch { /* best effort */ }
       }
       continue
@@ -149,8 +149,11 @@ export function recomputePersonWeights(store, { subjectId = 'default', now = Dat
     }
     next = clampWeight(next)
     try {
-      db.prepare('UPDATE people SET weight = ?, weight_source = ?, weight_parts_json = ?, weight_updated_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?')
-        .run(next, 'auto', JSON.stringify(calc.parts), nowMs, nowMs, subjectId, row.id)
+      // v2.51.0 审计 P1-1：权重重算只写 weight_updated_at，不写 updated_at。
+      // updated_at 是「人/卡被手动改过」的锚点，prunePeople 拿它当久未更新的兜底；
+      // 若这里刷 updated_at，同一次 sleep 里紧随其后的 4b5 遗忘就永远看到「刚见过」。
+      db.prepare('UPDATE people SET weight = ?, weight_source = ?, weight_parts_json = ?, weight_updated_at = ? WHERE subject_id = ? AND id = ?')
+        .run(next, 'auto', JSON.stringify(calc.parts), nowMs, subjectId, row.id)
     } catch { continue }
     try {
       if (typeof store.recordAudit === 'function') {

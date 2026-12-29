@@ -178,7 +178,8 @@ export function buildSelfRelations(store, { subjectId = 'default', now = Date.no
     }
   } catch { things = [] }
   for (const pref of preferences) {
-    const hit = things.find((t) => [t.name, ...(t.aliases || [])].some((n) => n && pref.content.includes(n)))
+    // v2.51.0 审计 P2-6：1 字物品名（如「鱼」）会命中任何含该字的偏好 → 至少 2 字才连。
+    const hit = things.find((t) => [t.name, ...(t.aliases || [])].some((n) => typeof n === 'string' && n.length >= 2 && pref.content.includes(n)))
     if (hit) pref.thing = { id: hit.id, name: hit.name }
   }
 

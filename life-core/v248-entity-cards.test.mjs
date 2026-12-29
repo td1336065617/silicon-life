@@ -141,7 +141,7 @@ test('v2.48.0 i18n：类型/卡标题/空态 中英齐全', () => {
   assert.equal(MESSAGES.zh['ui.1151'], '物品卡')
   assert.equal(MESSAGES.zh['ui.1152'], '地点卡')
   assert.equal(MESSAGES.zh['ui.1153'], '事件卡')
-  assert.equal(MESSAGES.zh['ui.1158'], '已确认')
+  assert.equal(MESSAGES.zh['ui.1157'], '待确认')
   assert.equal(MESSAGES.en['ui.1147'], 'Thing')
   assert.equal(MESSAGES.en['ui.1151'], 'Thing card')
   assert.ok(MESSAGES.zh['ui.1164'].includes('话题'))

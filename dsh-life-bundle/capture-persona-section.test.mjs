@@ -1,8 +1,8 @@
 /**
  * v2.37.0 人设进系统提示词（life:persona section）+ 安全条.
  *
- * - systemPrompt.section 可用时：注册 life:persona（order 10150，在 persona suffix
- *   10200 之前），text 每次组装读最新契约摘要 + 明确指令 + 安全条；
+ * - systemPrompt.section 可用时：注册 life:persona（v2.45.0 起 order 25000，排在
+ *   plugin 段 20000/20010 之后、系统提示词最后），text 每次组装读最新契约摘要 + 明确指令 + 安全条；
  *   pre-step 不再重复发 <life-identity> 文本块（不双份）；
  * - 没有 systemPrompt 服务（老 DSH / 测试）：fallback 照旧走 <life-identity>；
  * - cue 命中仍走 pre-step 的 ImageBlock（有 system 段时用最小文字消息带图）。
@@ -111,7 +111,7 @@ function identityImageMessage(decision) {
     .some((part) => part?.type === 'text' && String(part.text || '').startsWith('<life-identity-image>')))
 }
 
-test('v2.37: systemPrompt 可用时注册 life:persona 段（10150 < 10200），text 含摘要+指令+安全条，pre-step 不重复发文本块', async (t) => {
+test('v2.37: systemPrompt 可用时注册 life:persona 段（v2.45 起 25000 > 20010，系统提示词最后），text 含摘要+指令+安全条，pre-step 不重复发文本块', async (t) => {
   const dir = setup(t, '你好')
   const sections = []
   const host = fakeHostCtx({ withSystemPrompt: true, sections })

@@ -162,8 +162,8 @@ export function ensurePersonForSpeaker(db, {
  *   - 不是 owner；
  *   - weight 不是 NULL 且 < lowWeightMax（路过/认识档；NULL = 交还自动、默认档 = 亲近，不算）；
  *   - 没有任何具体信息：alias / relation / note / static_note / dynamic_note 全空；
- *   - 没有 relationship_events；没有关联的 memory_entries（evidence_refs_json 里不含这个人）；
- *   - 久未见：路过 30 天 / 认识 90 天（锚点 last_seen_at，回退 updated_at/created_at）。
+ *   - 没有 relationship_events；没有关联的 memory_entries（evidence_refs_json 含这个人，或活跃记忆内容里出现他的名字/别名）；
+ *   - 久未见：路过 30 天 / 认识 90 天（锚点 max(last_seen_at, updated_at, created_at)；updated_at 只由手动修改/建档写，权重重算不写）。
  * 硬删 + 返回被忘掉的人（调用方写 audit person_forgotten）。
  */
 export function prunePeople(db, { subjectId = 'default', now = Date.now(), thresholds = {} } = {}) {
@@ -187,7 +187,26 @@ export function prunePeople(db, { subjectId = 'default', now = Date.now(), thres
     // 用带引号的 JSON 字段值匹配，避免 id 前缀撞车（person:test-1 命中 person:test-10）。
     try { linked = Number(db.prepare('SELECT COUNT(*) AS n FROM memory_entries WHERE subject_id = ? AND evidence_refs_json LIKE ?').get(subjectId, `%"${row.id}"%`)?.n ?? 0) } catch { linked = 0 }
     if (linked > 0) continue
-    const last = Number(row.last_seen_at ?? row.updated_at ?? row.created_at ?? 0)
+    // v2.51.0 审计 P2-1：生产路径不写 person evidence_refs，只查上面那条会恒为 0。
+    // 与 people-weight 的口径一致：名字/别名（≥2 字）出现在活跃记忆内容里 → 保留。
+    const terms = []
+    for (const raw of [row.display_name, row.alias]) {
+      const term = String(raw ?? '').trim()
+      if (term.length >= 2 && !terms.includes(term)) terms.push(term)
+    }
+    for (const term of terms) {
+      const like = '%' + term.replace(/[\\%_]/g, (m) => '\\' + m) + '%'
+      try {
+        linked += Number(db.prepare("SELECT COUNT(*) AS n FROM memory_entries WHERE subject_id = ? AND status = 'active' AND content LIKE ? ESCAPE '\\'").get(subjectId, like)?.n ?? 0)
+      } catch { /* best effort：缺 status 列的老库退回仅 evidence_refs 检查 */ }
+    }
+    if (linked > 0) continue
+    // v2.51.0 审计 P1-1 / P2-2：锚点 = 最近被见到（last_seen_at），没被见过就按建档时间。
+    // 不拿 updated_at 当兜底（weight 重算/其它内部 UPDATE 会刷它）；手动编辑由
+    // upsertPerson 刷新 last_seen_at（见下），所以「刚改过的卡」不会被忘。
+    const lastSeen = Number(row.last_seen_at) || 0
+    const created = Number(row.created_at) || 0
+    const last = lastSeen > 0 ? lastSeen : created
     if (!Number.isFinite(last) || last <= 0) continue
     const days = band.id === 'known' ? knownDays : passingDays
     if (now - last < days * DAY_MS) continue
@@ -299,9 +318,10 @@ export function upsertPerson(db, {
 
   if (current) {
     db.prepare(`UPDATE people SET external_id = ?, display_name = ?, alias = ?, relation = ?, weight = ?, note = ?,
-      static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ? WHERE subject_id = ? AND id = ?`)
+      static_note = ?, dynamic_note = ?, is_owner = ?, weight_source = ?, weight_updated_at = ?, updated_at = ?,
+      last_seen_at = ? WHERE subject_id = ? AND id = ?`)
       .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
-        weightSourceOut, weightUpdatedOut, now, sid, current.id)
+        weightSourceOut, weightUpdatedOut, now, now, sid, current.id)
     return { ok: true, created: false, person: getPerson(db, { id: current.id, subjectId: sid }) }
   }
   const newId = `person:${randomUUID()}`

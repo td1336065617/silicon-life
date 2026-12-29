@@ -3281,6 +3281,9 @@ export function apply(ctx, config = {}) {
       if (isNoRecord(session.id)) return
       retryNoRecordPersist()
       if (event?.type === 'session/end' || event?.type === 'session/closed') {
+        // v2.51.0 审计 P2-7：会话结束清掉说话人与回合缓冲，别让 Map 在长跑进程里积着。
+        sessionSpeakers.delete(session.id)
+        turnEvents.delete(session.id)
         void runPolicy({ sessionEnded: true, sessionId: session.id })
         return
       }
@@ -3294,6 +3297,7 @@ export function apply(ctx, config = {}) {
         const lifecycleAtEnd = readLifecycle()
         if (!lifecycleAtEnd || lifecycleAtEnd.state !== 'active') {
           pending.delete(sessionId)
+          sessionSpeakers.delete(sessionId)
           logLifecycleFrozen('turn-capture', {
             sessionId, turn: turnId, state: lifecycleAtEnd?.state ?? null, epoch: lifecycleAtEnd?.epoch ?? null,
           })
@@ -3357,9 +3361,16 @@ export function apply(ctx, config = {}) {
                       })
                     } catch { /* audit best effort */ }
                   }
-                  if (ensured?.ok) sessionSpeakers.delete(sessionId)
+                  if (ensured?.ok) {
+                    sessionSpeakers.delete(sessionId)
+                  } else {
+                    // v2.51.0 审计 P2-7：建档失败（限额/超长等确定性失败）不再静默，也不每轮重试。
+                    log('capture/person-auto-create-skipped', { sessionId, code: ensured?.code ?? null })
+                    sessionSpeakers.delete(sessionId)
+                  }
                 } catch (error) {
                   log('capture/person-auto-create-error', { sessionId, message: String(error?.message ?? error).slice(0, 200) })
+                  sessionSpeakers.delete(sessionId)
                 }
               }
               try { core.triggerEventProspectives(subjectId, 'turn_end') } catch {}
