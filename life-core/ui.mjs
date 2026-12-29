@@ -1712,12 +1712,25 @@ export function createLifeUiServer({
   })
 
   const tokenLiteral = JSON.stringify(capability.token).replace(/</g, '\\u003c')
+  // v2.55.0: inline SVG tab icons (CSP allows inline only; no external assets).
+  const UI_TAB_ICON_PATHS = {
+    overview: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    memories: '<path d="M5 4h10a4 4 0 0 1 4 4v12H9a4 4 0 0 1-4-4z"/><path d="M5 16a4 4 0 0 1 4-4h10"/>',
+    timeline: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+    governance: '<path d="M12 3l7 3v6c0 4.4-2.8 7.3-7 9-4.2-1.7-7-4.6-7-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    maintenance: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M3 7l2-4h14l2 4"/><path d="M10 12h4"/>',
+    it: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+    docs: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 13h6M9 17h6"/>',
+    graph: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>',
+  }
+  const tabIcon = (name = '') => `<svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${UI_TAB_ICON_PATHS[name] || ''}</svg>`
   // v1.0 batch 3 (FR-47; C-23): the 3210「资料」tab exists only when
   // LIFE_DOCS_ENABLED is on (code default 0; the v1.0 deployment sets 1).
   // Documents are a "look" material: there is NO document recall switch.
   const docsUiEnabled = resolveDocsEnabled(process.env)
   const docsTabMarkup = (locale = 'zh') => docsUiEnabled
-    ? `      <button class="tab" type="button" role="tab" id="tab-docs" data-tab="docs" aria-controls="panel-docs" aria-selected="false" tabindex="-1" onclick="showTab('docs')">${translate(locale, 'tab.docs')}</button>\n`
+    ? `      <button class="tab" type="button" role="tab" id="tab-docs" data-tab="docs" aria-controls="panel-docs" aria-selected="false" tabindex="-1" onclick="showTab('docs')">${tabIcon('docs')}${translate(locale, 'tab.docs')}</button>\n`
     : ''
   const docsPanelMarkup = (locale = 'zh') => docsUiEnabled ? `
   <section class="tab-panel" id="panel-docs" data-panel="docs" role="tabpanel" aria-labelledby="tab-docs" hidden>
@@ -1770,7 +1783,7 @@ export function createLifeUiServer({
   // evidence chains, and owner confirm/reject/merge for pending candidates.
   // Confirmed-only display: proposed candidates appear only in the pending
   // list; nothing here is read by recall.
-  const graphTabMarkup = (locale = 'zh') => `      <button class="tab" type="button" role="tab" id="tab-graph" data-tab="graph" aria-controls="panel-graph" aria-selected="false" tabindex="-1" onclick="showTab('graph')">${translate(locale, 'tab.graph')}</button>\n`
+  const graphTabMarkup = (locale = 'zh') => `      <button class="tab" type="button" role="tab" id="tab-graph" data-tab="graph" aria-controls="panel-graph" aria-selected="false" tabindex="-1" onclick="showTab('graph')">${tabIcon('graph')}${translate(locale, 'tab.graph')}</button>\n`
   const graphPanelMarkup = (locale = 'zh') => `
   <section class="tab-panel" id="panel-graph" data-panel="graph" role="tabpanel" aria-labelledby="tab-graph" hidden>
     <p class="lead">${translate(locale, 'ui.024')}<b>${translate(locale, 'ui.025')}</b>${translate(locale, 'ui.026')}</p>
@@ -2098,6 +2111,83 @@ pre.out{margin:0;min-height:48px}
 .person-detail .kv{display:flex;gap:8px;margin:3px 0;font-size:13px}
 .person-detail .kv b{min-width:64px;color:var(--muted);font-weight:600}
 .person-detail .kv span{word-break:break-word}
+/* v2.55.0: design tokens + page-wide visual polish (whale-blue accent, component
+   system, KPI cards, icon tabs, focus rings; no external assets) */
+:root{
+  --font-xs:11px; --font-sm:12px; --font-md:13px; --font-base:15px; --font-lg:17px; --font-xl:24px; --font-2xl:30px;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:20px; --space-6:28px;
+  --radius-xs:8px; --radius-md:12px; --radius-pill:999px;
+  --shadow-sm:0 1px 2px rgba(15,23,42,.05);
+  --shadow-md:0 4px 14px rgba(15,23,42,.08);
+  --shadow-lg:0 14px 36px rgba(15,23,42,.14);
+  --ring:0 0 0 3px var(--accent-soft);
+  --whale:#1d4ed8; --whale-2:#1e40af; --whale-soft:#eaf1ff;
+  --ent-person:#2563eb; --ent-thing:#d97706; --ent-place:#059669; --ent-event:#7c3aed;
+  --ent-project:#0ea5e9; --ent-topic:#64748b; --ent-org:#db2777;
+  --ent-person-soft:#dbeafe; --ent-thing-soft:#fef3c7; --ent-place-soft:#d1fae5; --ent-event-soft:#ede9fe;
+  --ent-project-soft:#e0f2fe; --ent-topic-soft:#e2e8f0; --ent-org-soft:#fce7f3;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --whale:#60a5fa; --whale-2:#3b82f6; --whale-soft:#12203d;
+    --shadow-sm:0 1px 2px rgba(0,0,0,.35);
+    --shadow-md:0 6px 18px rgba(0,0,0,.4);
+    --shadow-lg:0 18px 44px rgba(0,0,0,.55);
+    --ent-person-soft:#172554; --ent-thing-soft:#422006; --ent-place-soft:#052e16; --ent-event-soft:#2e1065;
+    --ent-project-soft:#082f49; --ent-topic-soft:#1e293b; --ent-org-soft:#500724;
+  }
+}
+body{font-size:var(--font-base)}
+h1{font-size:20px;letter-spacing:.02em}
+.sub{font-size:var(--font-sm)}
+/* cards: subtle lift + accent heading bar */
+.card{transition:box-shadow .18s ease,border-color .18s ease}
+.card:hover{box-shadow:var(--shadow-md)}
+.card-head h2{font-size:var(--font-lg);line-height:1.25;display:flex;align-items:center;gap:8px}
+.card-head h2::before{content:"";flex:0 0 auto;width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,var(--accent),var(--info))}
+/* buttons: whale gradient primary, unified lift/disabled/focus */
+.btn{border-radius:var(--radius-xs);box-shadow:none;transition:background .15s,border-color .15s,box-shadow .15s,transform .1s}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--shadow-sm)}
+.btn:active{transform:translateY(0)}
+.btn-primary{background:linear-gradient(135deg,var(--whale),var(--whale-2));border-color:transparent;color:#fff;box-shadow:0 6px 14px rgba(37,99,235,.28)}
+.btn-primary:hover{background:linear-gradient(135deg,var(--whale),var(--whale-2));border-color:transparent;filter:brightness(1.06);box-shadow:0 8px 18px rgba(37,99,235,.34)}
+.btn[disabled],.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+/* unified inputs (incl. search) + visible focus ring */
+input[type=search]{width:auto;min-width:200px;font:inherit;font-size:var(--font-md);padding:9px 11px;border:1px solid var(--border-strong);border-radius:var(--radius-xs);background:var(--surface);color:var(--text)}
+input[type=search]:focus{outline:none;border-color:var(--accent);box-shadow:var(--ring)}
+select{border-radius:var(--radius-xs)}
+textarea{border-radius:var(--radius-xs)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible,.tab:focus-visible,.chip-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* tabs: icon + underline indicator; horizontal scroll on narrow screens */
+.main-tabs{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding:2px 2px 3px;scrollbar-width:thin}
+.tab{display:inline-flex;align-items:center;gap:6px;position:relative;border:1px solid transparent;background:transparent;color:var(--muted);font-size:var(--font-md);font-weight:600;padding:8px 12px;border-radius:10px;white-space:nowrap}
+.tab:hover{background:var(--surface-2);color:var(--text);border-color:transparent}
+.tab.active{background:var(--accent-soft);border-color:transparent;color:var(--accent-2)}
+.main-tabs .tab.active::after{content:"";position:absolute;left:12px;right:12px;bottom:-3px;height:2px;border-radius:2px;background:var(--accent)}
+.tab-ico{width:16px;height:16px;flex:0 0 auto;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+/* empty states: dashed card with soft glyph */
+.empty{padding:20px 14px;border:1px dashed var(--border-strong);border-radius:var(--radius-md);background:var(--surface-2);color:var(--muted);font-size:var(--font-md)}
+.empty::before{content:"◦";display:block;font-size:22px;line-height:1;margin-bottom:4px;opacity:.55}
+/* tables: sticky header (v2.54 markup stays untouched) */
+.life-table th{position:sticky;top:0;z-index:1;background:var(--surface)}
+/* KPI overview cards */
+.kpi-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.kpi{position:relative;min-width:0;padding:14px 14px 12px;border:1px solid var(--border);border-radius:var(--radius-md);background:linear-gradient(180deg,var(--surface),var(--surface-2));overflow:hidden}
+.kpi::after{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--kpi-color,var(--accent))}
+.kpi-label{font-size:var(--font-xs);font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.kpi-value{margin-top:4px;font-size:var(--font-xl);font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.kpi-desc{margin-top:4px;font-size:var(--font-xs);line-height:1.5;color:var(--muted)}
+.kpi-people{--kpi-color:var(--ent-person)} .kpi-memories{--kpi-color:var(--ent-event)}
+.kpi-entities{--kpi-color:var(--ent-place)} .kpi-events{--kpi-color:var(--ent-thing)} .kpi-mood{--kpi-color:var(--ent-project)}
+/* toast (flash) gets a left accent bar */
+.flash{border-left:4px solid var(--accent);border-radius:12px}
+.flash-ok{border-left-color:var(--ok)} .flash-danger{border-left-color:var(--danger)}
+/* entity-type colours come from tokens */
+.graph-svg .g-person{fill:var(--ent-person)} .graph-svg .g-thing{fill:var(--ent-thing)}
+.graph-svg .g-place{fill:var(--ent-place)} .graph-svg .g-event{fill:var(--ent-event)}
+.graph-svg .g-project{fill:var(--ent-project)} .graph-svg .g-topic{fill:var(--ent-topic)} .graph-svg .g-org{fill:var(--ent-org)}
+@media (max-width:980px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:560px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head><body>
 <header class="topbar">
   <div class="topbar-inner">
@@ -2115,13 +2205,13 @@ pre.out{margin:0;min-height:48px}
       </div>
     </div>
     <nav class="tabs main-tabs" role="tablist" aria-label="${tr('a11y.tablistLabel')}">
-      <button class="tab active" type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" onclick="showTab('overview')">${tr('tab.overview')}</button>
-      <button class="tab" type="button" role="tab" id="tab-memories" data-tab="memories" aria-controls="panel-memories" aria-selected="false" tabindex="-1" onclick="showTab('memories')">${tr('tab.memories')}</button>
-      <button class="tab" type="button" role="tab" id="tab-timeline" data-tab="timeline" aria-controls="panel-timeline" aria-selected="false" tabindex="-1" onclick="showTab('timeline')">${tr('tab.timeline')}</button>
-      <button class="tab" type="button" role="tab" id="tab-governance" data-tab="governance" aria-controls="panel-governance" aria-selected="false" tabindex="-1" onclick="showTab('governance')">${tr('tab.governance')}</button>
-      <button class="tab" type="button" role="tab" id="tab-maintenance" data-tab="maintenance" aria-controls="panel-maintenance" aria-selected="false" tabindex="-1" onclick="showTab('maintenance')">${tr('tab.maintenance')}</button>
-      <button class="tab" type="button" role="tab" id="tab-it" data-tab="it" aria-controls="panel-it" aria-selected="false" tabindex="-1" onclick="showTab('it')">${tr('tab.it')}</button>
-      <button class="tab" type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" onclick="showTab('settings')">${tr('tab.settings')}</button>
+      <button class="tab active" type="button" role="tab" id="tab-overview" data-tab="overview" aria-controls="panel-overview" aria-selected="true" tabindex="0" onclick="showTab('overview')">${tabIcon('overview')}${tr('tab.overview')}</button>
+      <button class="tab" type="button" role="tab" id="tab-memories" data-tab="memories" aria-controls="panel-memories" aria-selected="false" tabindex="-1" onclick="showTab('memories')">${tabIcon('memories')}${tr('tab.memories')}</button>
+      <button class="tab" type="button" role="tab" id="tab-timeline" data-tab="timeline" aria-controls="panel-timeline" aria-selected="false" tabindex="-1" onclick="showTab('timeline')">${tabIcon('timeline')}${tr('tab.timeline')}</button>
+      <button class="tab" type="button" role="tab" id="tab-governance" data-tab="governance" aria-controls="panel-governance" aria-selected="false" tabindex="-1" onclick="showTab('governance')">${tabIcon('governance')}${tr('tab.governance')}</button>
+      <button class="tab" type="button" role="tab" id="tab-maintenance" data-tab="maintenance" aria-controls="panel-maintenance" aria-selected="false" tabindex="-1" onclick="showTab('maintenance')">${tabIcon('maintenance')}${tr('tab.maintenance')}</button>
+      <button class="tab" type="button" role="tab" id="tab-it" data-tab="it" aria-controls="panel-it" aria-selected="false" tabindex="-1" onclick="showTab('it')">${tabIcon('it')}${tr('tab.it')}</button>
+      <button class="tab" type="button" role="tab" id="tab-settings" data-tab="settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" onclick="showTab('settings')">${tabIcon('settings')}${tr('tab.settings')}</button>
 ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
   </div>
 </header>
@@ -2130,6 +2220,16 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
 <main class="wrap">
   <section class="tab-panel" id="panel-overview" data-panel="overview" role="tabpanel" aria-labelledby="tab-overview">
     <p class="lead">${tr('ui.049')}</p>
+    <div class="card" id="card-kpi">
+      <div class="card-head"><h2>${tr('ui.1222')}</h2><span class="hint">${tr('ui.1223')}</span></div>
+      <div class="kpi-grid" id="kpiGrid">
+        <div class="kpi kpi-people"><div class="kpi-label">${tr('ui.1224')}</div><div class="kpi-value" id="kpiPeople">—</div><div class="kpi-desc">${tr('ui.1225')}</div></div>
+        <div class="kpi kpi-memories"><div class="kpi-label">${tr('ui.1226')}</div><div class="kpi-value" id="kpiMemories">—</div><div class="kpi-desc">${tr('ui.1227')}</div></div>
+        <div class="kpi kpi-entities"><div class="kpi-label">${tr('ui.1228')}</div><div class="kpi-value" id="kpiEntities">—</div><div class="kpi-desc">${tr('ui.1229')}</div></div>
+        <div class="kpi kpi-events"><div class="kpi-label">${tr('ui.1230')}</div><div class="kpi-value" id="kpiEvents">—</div><div class="kpi-desc">${tr('ui.1231')}</div></div>
+        <div class="kpi kpi-mood"><div class="kpi-label">${tr('ui.1232')}</div><div class="kpi-value" id="kpiMood">—</div><div class="kpi-desc">${tr('ui.1233')}</div></div>
+      </div>
+    </div>
     <div class="card" id="card-now">
       <div class="card-head"><h2>${tr('ui.1165')}</h2><button class="btn btn-sm" type="button" onclick="loadNow()">${tr('ui.051')}</button></div>
       <div id="nowHead" class="now-head"><span class="muted small">${tr('ui.055')}</span></div>
@@ -5700,8 +5800,10 @@ async function loadNow() {
     getJson('/api/self-state').catch(function () { return null; }),
     getJson('/api/timeline?limit=8').catch(function () { return null; }),
     getJson('/api/initiatives').catch(function () { return null; }),
+    getJson('/api/graph').catch(function () { return null; }),
+    getJson('/api/status').catch(function () { return null; }),
   ]);
-  nowBundle = { identity: results[0], relations: results[1], mood: results[2], selfState: results[3], timeline: results[4], initiatives: results[5] };
+  nowBundle = { identity: results[0], relations: results[1], mood: results[2], selfState: results[3], timeline: results[4], initiatives: results[5], graph: results[6], status: results[7] };
   renderNow();
 }
 function renderNow() {
@@ -5720,6 +5822,23 @@ function renderNow() {
   const moodLabel = kinds.length > 0
     ? kinds.map(function (k) { return affectKindLabel(k && k.kind); }).join(T('punct.listSep'))
     : T('ui.1170');
+  // v2.55.0: overview KPI cards (read-only numbers from existing APIs).
+  const kpiPeople = document.getElementById('kpiPeople');
+  if (kpiPeople) kpiPeople.textContent = String(Number(relations.counts && relations.counts.people) || 0);
+  const kpiMemories = document.getElementById('kpiMemories');
+  if (kpiMemories) {
+    const sc = (nowBundle.status && nowBundle.status.counts) || {};
+    kpiMemories.textContent = String(Number(sc.episodes) || 0);
+  }
+  const kpiEntities = document.getElementById('kpiEntities');
+  if (kpiEntities) {
+    const ge = (nowBundle.graph && Array.isArray(nowBundle.graph.entities)) ? nowBundle.graph.entities : [];
+    kpiEntities.textContent = String(ge.length);
+  }
+  const kpiEvents = document.getElementById('kpiEvents');
+  if (kpiEvents) kpiEvents.textContent = String(Number(relations.counts && relations.counts.events) || 0);
+  const kpiMood = document.getElementById('kpiMood');
+  if (kpiMood) { kpiMood.textContent = moodLabel; kpiMood.title = moodLabel; }
   const tl = (nowBundle.timeline && Array.isArray(nowBundle.timeline.items)) ? nowBundle.timeline.items : [];
   let diary = null; let refl = null;
   for (let i = 0; i < tl.length; i++) {

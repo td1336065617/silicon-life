@@ -1,5 +1,25 @@
 # 硅基生命 CHANGELOG
 
+## [2.55.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1507/1507（*.test.mjs 口径；默认发现 1509）、bundle 187/187）
+
+### 改了什么（用户反馈：3210 webUI 过于极简风）
+- **设计 token**（`ui.mjs` `<style>` 尾部）：字号阶梯 `--font-xs..2xl`、间距 `--space-1..6`、圆角、阴影三层、焦点环 `--ring`、鲸鱼蓝主色 `--whale/-2/-soft`、7 类实体色 `--ent-*`（+ `-soft`）；`prefers-color-scheme:dark` 覆盖 whale/shadow/soft 色；SVG 图 `.g-*` 填充改用 `var(--ent-*)`。
+- **组件样式**：卡片 hover 抬升 + `.card-head h2::before` 渐变竖条；按钮圆角/hover 上浮/disabled/主按钮渐变/焦点环；`input[type=search]` 补样式；`select`/`textarea` 圆角统一；`.empty` 虚线卡 + `◦` 字形；`.life-table th` sticky；`.flash` 左侧强调条；统一 `:focus-visible` 规则。
+- **页签图标**：`UI_TAB_ICON_PATHS` + `tabIcon()`（9 个内联 SVG，`aria-hidden`）；7 个静态页签 + docs/graph 页签都带图标；`.tab` 改 inline-flex + active 下划线指示条；`.main-tabs` 不换行 + 横向滚动。
+- **概览 KPI 数值卡**：新 `card-kpi` + `.kpi-grid` 5 张（人物 / 记忆 / 实体 / 关系事件 / 此刻心情），`loadNow` 新增只读 `getJson('/api/graph')`、`getJson('/api/status')`（失败静默 null），`renderNow` 写 `kpiPeople/kpiMemories/kpiEntities/kpiEvents/kpiMood`；不新增 API、不显示原文、不写库。
+- **i18n**：新键 ui.1222–1233（zh+en；页面模板 `tr()` 键，不进 `CLIENT_I18N_KEYS`）。
+
+### 测试
+- 新 `life-core/v255-ui-visual.test.mjs` 3 条（token/深色/reduced-motion/`[hidden]`；served 页：图标数==页签数、KPI id/class、`loadNow` 拉 graph/status、`focus-visible`；KPI 键 zh+en）。
+- 反向验证 4 处：`.g-thing` 回退硬编码 / 去掉 overview 图标 / `loadNow` 不拉 graph / `kpiPeople` id 改坏 → 各 1 红；恢复全绿。
+- life-core `node --test *.test.mjs` **1507/1507**（默认发现 1509/1509）、bundle **187/187**。（注：默认发现并行跑时曾有一次既有 restore-package 测试 409 vs 200 偶发，单文件跑与重跑默认均通过。）
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.55.md》；白名单加 v2.55；两包 package.json 2.55.0；工作区 README 状态行更新。
+- 仅 3210 UI → **life-ui restart 生效**；**不需要 DSH 重启**；无 schema 变更（仍 v15）；不动 live 契约 v15、owner people 行。
+
 ## [2.54.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1504/1504（*.test.mjs 口径；默认发现 1506）、bundle 187/187）
