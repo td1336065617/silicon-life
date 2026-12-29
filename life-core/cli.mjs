@@ -17,6 +17,7 @@ import { findHabitNoise, byReason, deleteHabitRowsWithTombstone } from './habit-
 import { planAgentCaptureCleanup, applyAgentCaptureCleanup } from './agent-noise.mjs'
 import { planMemoryHygiene, applyMemoryHygiene } from './memory-hygiene.mjs'
 import { planEpisodeDecay, applyEpisodeDecay } from './episode-decay.mjs'
+import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import {
   planCandidateAutoReview, runCandidateAutoReview, undoCandidateAutoPromotion,
   normalizeCandidateAutoReviewLevel,
@@ -1356,13 +1357,15 @@ async function handleEpisodeDecay(args) {
   const subjectId = options.subjectId ?? 'default'
   const now = Number.isFinite(Number(options.now)) && Number(options.now) > 0 ? Number(options.now) : Date.now()
   const days = Number.isFinite(Number(options.days)) && Number(options.days) > 0 ? Number(options.days) : undefined
+  // v2.41.0 D5：情绪 → 记忆权重（默认关；--emotion-boost 或 env LIFE_EMOTION_MEMORY_BOOST 开）。
+  const emotionBoost = options.emotionBoost === true || resolveEmotionMemoryBoost(null, process.env)
   if (options.dryRun === true) {
     const db = new DatabaseSync(dbPath, { readOnly: true })
     try {
-      const plan = planEpisodeDecay(db, { subjectId, now, ...(days ? { days } : {}) })
+      const plan = planEpisodeDecay(db, { subjectId, now, ...(days ? { days } : {}), emotionBoost })
       console.log(JSON.stringify({
         ok: true, mode: 'dry-run', subjectId, days: plan.days, cutoff: plan.cutoff,
-        counts: plan.counts, sample: plan.sample,
+        counts: plan.counts, sample: plan.sample, emotionBoost: plan.emotionBoost,
       }))
     } finally { db.close() }
     return
@@ -1377,8 +1380,8 @@ async function handleEpisodeDecay(args) {
     try {
       const backup = store.backupTo(backupPath)
       store.writeBackupManifest(backupPath)
-      const applied = applyEpisodeDecay(store, { subjectId, now, ...(days ? { days } : {}) })
-      const remaining = planEpisodeDecay(store.db, { subjectId, now, ...(days ? { days } : {}) })
+      const applied = applyEpisodeDecay(store, { subjectId, now, ...(days ? { days } : {}), emotionBoost })
+      const remaining = planEpisodeDecay(store.db, { subjectId, now, ...(days ? { days } : {}), emotionBoost })
       return {
         ok: true, mode: 'apply', subjectId, backupPath: backup.destination, backupHash: backup.hash,
         ...applied, remaining: remaining.counts,

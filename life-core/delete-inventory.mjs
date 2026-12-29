@@ -93,6 +93,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'people',
   // v2.40.0: mood_states (心情 core/scene 分层).
   'mood_states',
+  // v2.41.0: relationship_events (D4 关系事件账本).
+  'relationship_events',
 ])
 
 /**
@@ -418,6 +420,7 @@ export function buildDeleteInventory(options = {}) {
     { id: 'identity_proposals', category: 'identity_proposals', label: '身份提案（identity_proposals）', rows: inspection.counts.identity_proposals ?? 0 },
     { id: 'people', category: 'people', label: '人物（people）', rows: inspection.counts.people ?? 0 },
     { id: 'mood_states', category: 'mood_states', label: '心情（mood_states）', rows: inspection.counts.mood_states ?? 0 },
+    { id: 'relationship_events', category: 'relationship_events', label: '关系事件（relationship_events）', rows: inspection.counts.relationship_events ?? 0 },
   ]
   for (const def of scopeDefs) {
     items.push({

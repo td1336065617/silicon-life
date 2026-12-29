@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 11
+export const CURRENT_SCHEMA_VERSION = 12
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -884,6 +884,36 @@ export function ensureV11Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v12 (v2.41.0): relationship_events（D4 关系事件账本） + affect_markers.target   */
+/* -------------------------------------------------------------------------- */
+
+export const V12_NEW_TABLES_DDL = `
+CREATE TABLE IF NOT EXISTS relationship_events (
+  id TEXT PRIMARY KEY,
+  subject_id TEXT NOT NULL,
+  person_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  delta INTEGER NOT NULL,
+  evidence_ref TEXT NOT NULL DEFAULT '',
+  day TEXT NOT NULL,
+  source TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_relationship_events_dedupe
+  ON relationship_events(subject_id, person_id, kind, day, evidence_ref);
+CREATE INDEX IF NOT EXISTS idx_relationship_events_person
+  ON relationship_events(subject_id, person_id, day);
+`
+
+/** v2.41.0: 新表 relationship_events；affect_markers 加 target（bot|self|other，可空）。 */
+export function ensureV12Ddl(db) {
+  db.exec(V12_NEW_TABLES_DDL)
+  const have = columnsOf(db, 'affect_markers')
+  if (!have.has('target')) db.exec('ALTER TABLE affect_markers ADD COLUMN target TEXT')
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1272,6 +1302,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v11-people-weight-mood',
     apply(db) {
       ensureV11Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 12,
+    name: 'v12-relationship-events',
+    apply(db) {
+      ensureV12Ddl(db)
     },
   }),
 ])

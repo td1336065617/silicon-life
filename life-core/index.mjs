@@ -1922,14 +1922,29 @@ export class LifeStore {
     const id = marker.id ?? `affect:${randomUUID()}`
     const now = marker.createdAt ?? marker.created_at ?? Date.now()
     const expiresAt = marker.expiresAt ?? marker.expires_at ?? (now + 24 * 60 * 60 * 1000)
-    const result = this.db.prepare(`INSERT OR IGNORE INTO affect_markers
-      (id, subject_id, kind, intensity, half_life_hours, cause_summary, evidence_refs_json, state, created_at, expires_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
-      id, marker.subjectId ?? marker.subject_id ?? 'default', marker.kind, Number(marker.intensity) || 0,
-      Number(marker.halfLifeHours ?? marker.half_life_hours) || 12,
-      String(marker.causeSummary ?? marker.cause_summary ?? '').slice(0, 200),
-      jsonText(marker.evidenceRefs ?? marker.evidence_refs_json, '[]'),
-      marker.state ?? 'active', now, expiresAt)
+    const target = marker.target ?? null
+    let result
+    try {
+      // v2.41.0：target（bot|self|other，可空）— 情绪归因。
+      result = this.db.prepare(`INSERT OR IGNORE INTO affect_markers
+        (id, subject_id, kind, intensity, half_life_hours, cause_summary, evidence_refs_json, state, created_at, expires_at, target)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        id, marker.subjectId ?? marker.subject_id ?? 'default', marker.kind, Number(marker.intensity) || 0,
+        Number(marker.halfLifeHours ?? marker.half_life_hours) || 12,
+        String(marker.causeSummary ?? marker.cause_summary ?? '').slice(0, 200),
+        jsonText(marker.evidenceRefs ?? marker.evidence_refs_json, '[]'),
+        marker.state ?? 'active', now, expiresAt, target === null || target === undefined ? null : String(target))
+    } catch {
+      // 老 schema（无 target 列）→ 退回旧插入。
+      result = this.db.prepare(`INSERT OR IGNORE INTO affect_markers
+        (id, subject_id, kind, intensity, half_life_hours, cause_summary, evidence_refs_json, state, created_at, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        id, marker.subjectId ?? marker.subject_id ?? 'default', marker.kind, Number(marker.intensity) || 0,
+        Number(marker.halfLifeHours ?? marker.half_life_hours) || 12,
+        String(marker.causeSummary ?? marker.cause_summary ?? '').slice(0, 200),
+        jsonText(marker.evidenceRefs ?? marker.evidence_refs_json, '[]'),
+        marker.state ?? 'active', now, expiresAt)
+    }
     return { id, inserted: result.changes === 1 }
   }
 

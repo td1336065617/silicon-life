@@ -1,5 +1,23 @@
 # 硅基生命 CHANGELOG
 
+## [2.41.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1441/1441；bundle 176/176）
+
+### 改动（D4 关系事件账本 + 归因 / D5 情绪→记忆权重，默认关）
+- 用户：「开工吧 同时进行」——按《硅基生命-心情与亲密度调研.md》§4 做 D4 + D5（v2.41.0，schema v11→v12）。
+- **D4 关系事件账本 + 归因**：新表 `relationship_events`（person_id, subject_id, kind, delta, evidence_ref, day, source, created_at, updated_at）+ 唯一索引（subject, person, kind, day, evidence_ref）；新 `life-core/relationship-events.mjs`（六类 thanks/apology/share_self/return_next_day/insult_joke/insult_real；规则识别 + 真骂/玩笑；每天净变动 cap ±6、每天最多 24 条；只落 evidence_ref 不落原文；`inferAffectTarget` bot/self/other）；`affect_markers` 加 `target`；process-sentiment 扫到文本记事件 + affect marker 写 target；people-weight 的 bond 20 改用 relationship_events 正向事件数；3210「关系轨迹」卡 + `GET/POST /api/relationship-events` + i18n（ui.1111–1118/1120–1125）。
+- **D5 情绪→记忆权重（默认关）**：新 `life-core/emotion-memory.mjs`（0.55 + 0.45×强度；env `LIFE_EMOTION_MEMORY_BOOST` 或 settings `emotionMemoryBoost`，默认关、可逆）；episode-decay 的 `emotionBoost` 选项只缩「被情绪标记触发的 episode」保留期；CLI `episode-decay` 读 env / `--emotion-boost`。
+- **<life-tone>**：关系档位 tone 与心情合成一句（不参与打分）。
+- schema v12：CURRENT_SCHEMA_VERSION 12，KNOWN/STARTABLE 加 12，`v12-relationship-events` 迁移；delete-inventory / governance-chain-export / table-inventory 同步。
+- 测试：life-core **1441/1441**（+9 `v241-relationship-events.test.mjs`）、bundle **176/176**；schema 11→12 断言全量同步。
+- 反向验证 5 处均先红后绿：dailyCap 6→600（3 红）；去重唯一索引去掉（1 红）；D5 默认开（1 红）；emotionMemoryFactor 恒 1（2 红）；target 不写（1 红）。
+- 不改 live 契约 v15；owner people 行不动。**需 DSH 重启才生效**（process-sentiment / episode-decay / capture）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.41.md》；白名单；README 2.41.0；两包 package.json 2.41.0。
+
+
 ## [2.40.1] - 2026-12-29
 
 > 审计：自测（未独立审计）· 可发布（life-core 1432/1432；bundle 176/176）

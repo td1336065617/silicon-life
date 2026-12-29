@@ -118,8 +118,8 @@ test('v5→v6: 15 tables/17 indexes, CHECK/partial-unique, idempotent, backup re
   const first = runMigrations({ dbPath, backupKey: BACKUP_KEY, now: () => 1_800_000_000_000 })
   assert.equal(first.ok, true)
   assert.equal(first.fromVersion, 5)
-  assert.equal(first.toVersion, 11)
-  assert.deepEqual(first.applied, [6, 7, 8, 9, 10, 11])
+  assert.equal(first.toVersion, 12)
+  assert.deepEqual(first.applied, [6, 7, 8, 9, 10, 11, 12])
   assert.equal(first.noop, false)
   assert.equal(first.postCheck.ok, true, first.postCheck.errors.join('; '))
   assert.equal(V6_TABLES.length, 15, 'design §5 lists 15 v6 tables')
@@ -143,8 +143,8 @@ test('v5→v6: 15 tables/17 indexes, CHECK/partial-unique, idempotent, backup re
 
   const after = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    assert.equal(getSchemaVersion(after), 11)
-    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    assert.equal(getSchemaVersion(after), 12)
+    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     const names = tableNames(after)
     for (const table of V6_TABLES) {
       assert.ok(names.has(table), `missing table ${table}`)
@@ -186,7 +186,7 @@ test('v5→v6: 15 tables/17 indexes, CHECK/partial-unique, idempotent, backup re
   assert.deepEqual(second.applied, [])
   assert.equal(second.backup, null)
   assert.equal(second.postCheck.ok, true)
-  assert.equal(currentVersion(dbPath), 11)
+  assert.equal(currentVersion(dbPath), 12)
 })
 
 function currentVersion(dbPath) {
@@ -199,20 +199,20 @@ test('v3→v6: runs v4/v5/v6 in one migration and keeps data', (t) => {
   const dbPath = makeV3Database(dir)
   const report = runMigrations({ dbPath, backupKey: BACKUP_KEY, now: () => 1_700_000_000_000 })
   assert.equal(report.fromVersion, 3)
-  assert.equal(report.toVersion, 11)
-  assert.deepEqual(report.applied, [4, 5, 6, 7, 8, 9, 10, 11])
+  assert.equal(report.toVersion, 12)
+  assert.deepEqual(report.applied, [4, 5, 6, 7, 8, 9, 10, 11, 12])
   assert.equal(report.postCheck.ok, true, report.postCheck.errors.join('; '))
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    assert.equal(getSchemaVersion(db), 11)
+    assert.equal(getSchemaVersion(db), 12)
     assert.equal(db.prepare("SELECT content FROM episodes WHERE id = 'e-v3'").get().content, 'v3 片段')
-    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
     const names = tableNames(db)
     for (const table of V6_TABLES) assert.ok(names.has(table), `missing ${table}`)
   } finally { db.close() }
-  assert.deepEqual(MIGRATIONS.map((step) => step.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
+  assert.deepEqual(MIGRATIONS.map((step) => step.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
   assert.equal(MIGRATIONS[5].name, 'v6-context-documents-graph')
-  assert.equal(CURRENT_SCHEMA_VERSION, 11)
+  assert.equal(CURRENT_SCHEMA_VERSION, 12)
 })
 
 test('ensureV6Ddl is idempotent: repeated runs add no duplicate column and keep rows', (t) => {
@@ -288,12 +288,12 @@ test('post-migration check: missing v6 table or index refuses start; v4/v5 stron
   dropV4.close()
 })
 
-test('version guard: v11 is startable, v12 is rejected by pre-check and startup guard', (t) => {
-  assert.deepEqual(KNOWN_SCHEMA_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
-  assert.deepEqual(STARTABLE_SCHEMA_VERSIONS, [3, 4, 5, 6, 7, 8, 9, 10, 11])
+test('version guard: v12 is startable, v13 is rejected by pre-check and startup guard', (t) => {
+  assert.deepEqual(KNOWN_SCHEMA_VERSIONS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+  assert.deepEqual(STARTABLE_SCHEMA_VERSIONS, [3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
 
   const dir = tempDir(t)
-  for (const version of [3, 4, 5, 6, 7, 8, 9, 10, 11]) {
+  for (const version of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
     const dbPath = join(dir, `v${version}.db`)
     const store = new LifeStore(dbPath, { targetVersion: version, backup: false })
     store.close()
@@ -304,16 +304,16 @@ test('version guard: v11 is startable, v12 is rejected by pre-check and startup 
   }
 
   // v6 database plus a future v7 row → refused by pre-check, runMigrations and guard.
-  const futurePath = makeV5Database(dir, 'v12.db')
+  const futurePath = makeV5Database(dir, 'v13.db')
   runMigrations({ dbPath: futurePath, backupKey: BACKUP_KEY })
   const future = new DatabaseSync(futurePath)
-  future.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (12, 1)').run()
+  future.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (13, 1)').run()
   future.close()
   const fdb = new DatabaseSync(futurePath, { readOnly: true })
   try {
     const pre = preMigrationCheck(fdb)
     assert.equal(pre.ok, false)
-    assert.ok(pre.errors.some((line) => line.includes('unknown/future schema version 12')))
+    assert.ok(pre.errors.some((line) => line.includes('unknown/future schema version 13')))
     assert.equal(preMigrationCheck(fdb, { targetVersion: 7 }).ok, false)
   } finally { fdb.close() }
   assert.throws(() => runMigrations({ dbPath: futurePath, backupKey: BACKUP_KEY }), (error) => {
@@ -321,14 +321,14 @@ test('version guard: v11 is startable, v12 is rejected by pre-check and startup 
     return true
   })
   const guard = runStartupGuard({ dbPath: futurePath })
-  assert.equal(guard.checks.schema.version, 12)
+  assert.equal(guard.checks.schema.version, 13)
   assert.equal(guard.checks.schema.status, 'unsupported')
   assert.ok(guard.alerts.some((alert) => alert.code === 'schema_version_unknown'))
   assert.equal(guardAllowsWrites(guard), false)
 
   // Unknown target version is refused before touching the database.
   const okPath = makeV5Database(dir, 'target.db')
-  assert.throws(() => runMigrations({ dbPath: okPath, targetVersion: 12, backupKey: BACKUP_KEY }), (error) => {
+  assert.throws(() => runMigrations({ dbPath: okPath, targetVersion: 13, backupKey: BACKUP_KEY }), (error) => {
     assert.equal(error.code, MIGRATION_CODES.INVALID_TARGET)
     return true
   })

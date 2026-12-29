@@ -16,6 +16,7 @@
  */
 import { createHash } from 'node:crypto'
 import { recordMoodFromAffect } from './mood.mjs'
+import { detectRelationshipEvent, inferAffectTarget, recordRelationshipEvent, resolveEventPersonId } from './relationship-events.mjs'
 
 export const SENTIMENT_VOCAB_VERSION = 'sentiment-v1'
 export const SENTIMENT_KINDS = Object.freeze(['warmth', 'frustration', 'worry', 'relief', 'uncertain'])
@@ -470,7 +471,7 @@ function previousFastText(db, subjectId) {
 
 export const sentimentHandler = {
   name: SENTIMENT_PROCESS_NAME,
-  ops: Object.freeze(['upsert_affect', 'write_self_state', 'expire_affect']),
+  ops: Object.freeze(['upsert_affect', 'write_self_state', 'expire_affect', 'record_relationship_event']),
   plan({ store, subjectId, items = [], cursor = {}, now = Date.now(), limits = {} }) {
     const db = store.db
     const parsed = parseCursor(cursor)
@@ -542,6 +543,8 @@ export const sentimentHandler = {
         evidence_refs: scored.evidence_refs,
         expires_at: expiresAt,
         session_id: sessionId,
+        // v2.41.0：情绪归因（bot|self|other，粗分；分不清就 null）。
+        target: inferAffectTarget(entry.text),
       })
       const label = KIND_LINE[scored.kind] ?? '起伏'
       const text = `此刻我有点${label}。`
@@ -556,6 +559,26 @@ export const sentimentHandler = {
         })
       }
       marker = { kind: scored.kind, intensity: scored.intensity, structural: scored.structural.map((s) => s.type) }
+    }
+
+    // v2.41.0 D4：关系事件账本 — 扫到「道谢 / 道歉 / 分享 / 回来 / 真骂 / 玩笑」就记一条
+    // （不带原文，只带 episode 引用；去重 + 每日 cap 在 recordRelationshipEvent 里）。
+    let relationEvents = 0
+    for (const entry of scanned.slice(0, maxInput)) {
+      if (relationEvents >= 5) break
+      if (!entry || !entry.episodeId) continue
+      const detected = detectRelationshipEvent(entry.text)
+      if (!detected) continue
+      const personId = resolveEventPersonId(db, { subjectId, text: entry.text })
+      if (!personId) continue
+      ops.push({
+        op: 'record_relationship_event',
+        person_id: personId,
+        kind: detected.kind,
+        delta: detected.delta,
+        evidence_ref: `episode:${entry.episodeId}`,
+      })
+      relationEvents += 1
     }
 
     const lastEpisode = scanned
@@ -578,6 +601,7 @@ export const sentimentHandler = {
         intensity: marker?.intensity ?? null,
         structural: marker?.structural ?? [],
         expired: Number(expired?.n) || 0,
+        relationEvents,
       },
       inputCount: scanned.length,
     }
@@ -598,6 +622,7 @@ export const sentimentHandler = {
         evidenceRefs: op.evidence_refs,
         createdAt: now,
         expiresAt: op.expires_at,
+        target: op.target ?? null,
       })
       // v2.40.0 D3：同一份情绪标记再写 core（跨会话半衰 120min）+ scene（本会话半衰 30min）。
       try {
@@ -606,6 +631,13 @@ export const sentimentHandler = {
           sessionId: op.session_id ?? null, evidenceRefs: op.evidence_refs, now,
         })
       } catch { /* mood_states 缺表（老 schema）→ 静默降级到旧 affect 通道 */ }
+      return
+    }
+    if (op.op === 'record_relationship_event') {
+      recordRelationshipEvent(store, {
+        subjectId, personId: op.person_id, kind: op.kind, delta: op.delta,
+        evidenceRef: op.evidence_ref, source: SENTIMENT_SOURCE, now,
+      })
       return
     }
     if (op.op === 'write_self_state') {

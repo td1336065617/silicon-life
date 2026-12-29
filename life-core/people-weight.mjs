@@ -8,7 +8,8 @@
  *   广度 breadth 25：提到这个人的 episode 条数（displayName / alias LIKE）
  *   深度 depth   35：提到这个人的 active memory_entries 条数（要紧/刻骨）
  *   时间 time    20：认识多少天（person.created_at 起，90 天封顶）
- *   关系 bond    20：open_decisions + relationship_evidence 条数（约定/印象证据）
+ *   关系 bond    20：v2.41.0 起用 D4 的 relationship_events 正向事件数（delta>0）；
+ *                    老数据（open_decisions / relationship_evidence）不再计入
  *   idle 折扣    ≤15%：超过 14 天没有互动才开始扣，最多扣到 85%（不归零）。
  *
  * 每天净变动 cap ±1.5：同一本地日里，auto 算出的 weight 相对上次最多挪 1.5。
@@ -18,6 +19,7 @@
  * 只读计算 + 一次 UPDATE；所有缺表/缺列都 best effort 降级。
  */
 import { clampWeight } from './people-rules.mjs'
+import { positiveRelationshipEventCount } from './relationship-events.mjs'
 
 export const PERSON_WEIGHT = Object.freeze({
   breadthMax: 25,
@@ -78,8 +80,8 @@ export function computePersonWeight(db, { subjectId = 'default', person = null, 
   }
   const created = Number(person?.createdAt ?? 0) || 0
   const daysKnown = created > 0 ? Math.max(0, (nowMs - created) / PERSON_WEIGHT.dayMs) : 0
-  const bondCount = countWhere(db, 'SELECT COUNT(*) AS n FROM open_decisions WHERE subject_id = ?', [subjectId])
-    + countWhere(db, 'SELECT COUNT(*) AS n FROM relationship_evidence WHERE subject_id = ?', [subjectId])
+  // v2.41.0 D4：关系分改用「关系事件账本」的正向事件数（道谢/道歉/分享/回来…）。
+  const bondCount = positiveRelationshipEventCount(db, { subjectId, personId: person?.id ?? '' })
 
   const ratio = (n, target) => Math.max(0, Math.min(1, n / target))
   const parts = {
@@ -120,7 +122,7 @@ export function recomputePersonWeights(store, { subjectId = 'default', now = Dat
   for (const row of rows) {
     if (String(row.weight_source ?? 'auto') === 'manual') continue
     const person = {
-      displayName: row.display_name ?? '', alias: row.alias ?? '',
+      id: row.id, displayName: row.display_name ?? '', alias: row.alias ?? '',
       createdAt: Number(row.created_at) || 0, updatedAt: Number(row.updated_at) || 0,
     }
     const calc = computePersonWeight(db, { subjectId, person, now: nowMs })

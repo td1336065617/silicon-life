@@ -18,6 +18,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { decayFactorForSubject } from './people-rules.mjs'
+import { emotionMemoryFactor, episodeEmotionIntensity } from './emotion-memory.mjs'
 
 export const EPISODE_DECAY_DEFAULTS = Object.freeze({
   days: 30,
@@ -117,7 +118,7 @@ export function collectUsedEpisodeIds(db, subjectId = 'default') {
 
 /** 只读盘点：counts + eligible id 列表（按 created_at 升序，最老的在前）。 */
 export function planEpisodeDecay(db, {
-  subjectId = 'default', now = Date.now(), days = EPISODE_DECAY_DEFAULTS.days,
+  subjectId = 'default', now = Date.now(), days = EPISODE_DECAY_DEFAULTS.days, emotionBoost = false,
 } = {}) {
   const dayCount = Math.min(EPISODE_DECAY_DEFAULTS.maxDays,
     Math.max(1, Number(days) || EPISODE_DECAY_DEFAULTS.days))
@@ -132,9 +133,17 @@ export function planEpisodeDecay(db, {
   const eligible = []
   let keptRecent = 0
   let keptUsed = 0
+  let emotionBoosted = 0
   for (const row of rows) {
     const createdAt = Number(row.created_at) || 0
-    if (createdAt >= cutoff) { keptRecent += 1; continue }
+    // v2.41.0 D5：被情绪标记触发的 episode 保留期 ×(0.55 + 0.45×强度)；没有标记 → 1（不变）。
+    // 默认关（emotionBoost=false）→ 与旧行为完全一致。
+    let rowDays = effectiveDays
+    if (emotionBoost) {
+      const intensity = episodeEmotionIntensity(db, row.id)
+      if (intensity !== null) { rowDays = effectiveDays * emotionMemoryFactor(intensity); emotionBoosted += 1 }
+    }
+    if (createdAt >= nowMs - rowDays * 86_400_000) { keptRecent += 1; continue }
     const used = usage.get(row.id) ?? null
     if (used) {
       // v2.39.0：用过的 episode 不是永久保留——保留期 ×(1+次数)（封顶 maxUsageMultiplier），
@@ -144,7 +153,7 @@ export function planEpisodeDecay(db, {
         Math.max(0, Number(used.count) || 0),
       )
       const anchor = Math.max(createdAt, Number.isFinite(Number(used.lastUsedAt)) ? Number(used.lastUsedAt) : 0)
-      if (nowMs < anchor + effectiveDays * multiplier * 86_400_000) { keptUsed += 1; continue }
+      if (nowMs < anchor + rowDays * multiplier * 86_400_000) { keptUsed += 1; continue }
     }
     eligible.push({ id: row.id, createdAt })
   }
@@ -156,6 +165,7 @@ export function planEpisodeDecay(db, {
     days: dayCount,
     decayFactor,
     effectiveDays: Math.round(effectiveDays * 100) / 100,
+    emotionBoost: Boolean(emotionBoost),
     cutoff,
     counts: {
       active: rows.length,
@@ -163,6 +173,7 @@ export function planEpisodeDecay(db, {
       keptRecent,
       keptUsed,
       used: usage.size,
+      emotionBoosted,
     },
     sample: ids.slice(0, EPISODE_DECAY_DEFAULTS.sampleSize),
     ids,
@@ -171,10 +182,10 @@ export function planEpisodeDecay(db, {
 
 /** 应用归档（调用方负责 WriterLease；本函数自己开事务；可重复执行）。 */
 export function applyEpisodeDecay(store, {
-  subjectId = 'default', now = Date.now(), days = EPISODE_DECAY_DEFAULTS.days,
+  subjectId = 'default', now = Date.now(), days = EPISODE_DECAY_DEFAULTS.days, emotionBoost = false,
 } = {}) {
   const db = store.db
-  const plan = planEpisodeDecay(db, { subjectId, now, days })
+  const plan = planEpisodeDecay(db, { subjectId, now, days, emotionBoost })
   if (plan.counts.eligible === 0) {
     return { episodes: 0, auditLogged: false, counts: plan.counts, days: plan.days, cutoff: plan.cutoff }
   }
@@ -185,7 +196,8 @@ export function applyEpisodeDecay(store, {
     }
     db.prepare('INSERT INTO audit_log (id, subject_id, event, payload_json, created_at) VALUES (?, ?, ?, ?, ?)')
       .run(`audit:${randomUUID()}`, subjectId, 'episodes_decayed',
-        JSON.stringify({ days: plan.days, cutoff: plan.cutoff, episodes }), Number.isFinite(Number(now)) ? Number(now) : Date.now())
+        JSON.stringify({ days: plan.days, cutoff: plan.cutoff, episodes, emotionBoost: plan.emotionBoost }),
+        Number.isFinite(Number(now)) ? Number(now) : Date.now())
     return { episodes, auditLogged: true, counts: plan.counts, days: plan.days, cutoff: plan.cutoff }
   })
 }

@@ -32,6 +32,7 @@ import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-snapshot.mjs'
+import { personBand, bandToneLine } from '../life-core/people-rules.mjs'
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
@@ -2386,8 +2387,19 @@ export function apply(ctx, config = {}) {
       // 它只提醒怎么说，不是事实、不是新指令；<life-tone> 不回写记忆。
       try {
         // v2.40.0 D3：先读 core/scene 分层后的 effectiveMood（mood_states），没有 → 旧 affect 通道。
-        const tone = moodToneLine({ store, subjectId, sessionId, now: Date.now() })
+        const moodLine = moodToneLine({ store, subjectId, sessionId, now: Date.now() })
           ?? affectToneLine({ store, subjectId, now: Date.now() })
+        // v2.41.0：关系档位的 tone 与心情合成一句（只影响语气，不参与任何打分）。
+        let bandLine = ''
+        try {
+          const owner = typeof store.getPersonOwner === 'function' ? store.getPersonOwner(subjectId) : null
+          if (owner) bandLine = bandToneLine(personBand(owner))
+        } catch { bandLine = '' }
+        const tone = bandLine
+          ? (moodLine && moodLine.text
+            ? { ...moodLine, text: `${String(moodLine.text).replace(/[。；;]\s*$/, '')}；${bandLine}`.slice(0, 120), band: true }
+            : { text: bandLine, kind: 'band', intensity: 0, source: 'band' })
+          : moodLine
         if (tone && tone.text) {
           extra.push({
             id: randomUUID(), role: 'user',
@@ -2398,6 +2410,7 @@ export function apply(ctx, config = {}) {
             sessionId, turn, affectKind: tone.kind,
             intensity: Math.round(Number(tone.intensity) * 100) / 100,
             source: tone.source ?? 'affect',
+            band: tone.band === true || tone.source === 'band',
           })
         }
       } catch (error) {
