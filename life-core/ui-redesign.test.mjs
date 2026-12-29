@@ -39,8 +39,8 @@ test('redesigned maintenance page has six top-level tabs with plain-language cop
 
   // Six tabs in a real tablist, switched purely client-side via showTab().
   for (const [tab, label] of [
-    ['overview', '概览'], ['memories', '记忆'], ['timeline', '时间线'],
-    ['governance', '治理'], ['maintenance', '维护'], ['settings', '设置'],
+    ['overview', '概览'], ['memories', '记忆库'], ['timeline', '日记时间线'],
+    ['governance', '授权管理'], ['maintenance', '维护与备份'], ['settings', '设置'],
   ]) {
     assert.ok(html.includes(`data-tab="${tab}"`), `tab ${tab} must exist`)
     assert.ok(html.includes(`onclick="showTab('${tab}')"`), `tab ${tab} must switch client-side`)
@@ -60,11 +60,11 @@ test('redesigned maintenance page has six top-level tabs with plain-language cop
   for (const copy of [
     // B8 (v0.8 audit / FR-25/28): the visible copy no longer names the
     // storage engine; "SQLite" is an internal detail.
-    '生命记忆：本地记忆库的管理台',
-    '这里是你在和 AI 对话中留下的记忆片段；被纠错过的会显示原值，被隔离的会标出。',
-    '时间线：AI 写的日记、反思和自状态变化',
-    '治理：这里区分「AI 表达了什么」和「你明确授权了什么」',
-    '维护：备份、校验、恢复和删除都集中在这一栏',
+    '本地记忆库的管理台：看它记住了什么、改错或删除记忆，也能做加密备份与恢复。',
+    '你和它对话时留下的记忆片段；被纠正过的会显示原值，被隔离的会标出。',
+    '按时间列出它写下的日记、反思和整理记录；只读，不会改动任何数据。',
+    '这里区分两件事：它说过的意愿只是表达，不算授权；你明确签发的授权才算数',
+    '备份、校验、恢复、删除都在这里；每块默认收起，危险操作标红。',
     '常用开关都在这一页，配对和高级说明收在下面',
   ]) {
     assert.ok(html.includes(copy), `plain-language lead missing: ${copy}`)
@@ -157,4 +157,29 @@ test('redesigned page keeps all control ids / JS entry points and the same token
   // The embedded script must compile.
   const script = html.slice(html.indexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>'))
   assert.doesNotThrow(() => new Function(script), 'embedded maintenance page script must compile')
+})
+
+test('v2.33 operator copy: tabs are named after what they do (人设设定 / 日记时间线) and leads read like an operator manual', async (t) => {
+  const html = await fetchPage(t)
+  for (const [tab, label] of [
+    ['it', '人设设定'], ['timeline', '日记时间线'], ['memories', '记忆库'],
+    ['governance', '授权管理'], ['maintenance', '维护与备份'], ['docs', '文档资料'], ['graph', '关联图谱'],
+  ]) {
+    assert.ok(html.includes(`data-tab="${tab}"`), `tab ${tab} must exist`)
+    assert.ok(html.includes(`>${label}</button>`), `tab label ${label} must be visible`)
+  }
+  for (const copy of [
+    '这里设定它的人设：名字、自称、说话口吻、形象图、核心价值和必须保留/可变项',
+    '按时间列出它写下的日记、反思和整理记录；只读，不会改动任何数据。',
+    '人设（名字 · 口吻 · 形象）',
+    '它提的人设改动',
+    '它想主动说的话',
+    '人设与主动说话',
+    '全部记录（日记 / 反思 / 整理）',
+  ]) {
+    assert.ok(html.includes(copy), `operator copy missing: ${copy}`)
+  }
+  for (const stale of ['>它</button>', '>时间线</button>', '身份契约（初始人格）', '它想说的话（主动性 v1）']) {
+    assert.ok(!html.includes(stale), `stale copy must be gone: ${stale}`)
+  }
 })

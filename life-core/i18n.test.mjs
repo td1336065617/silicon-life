@@ -85,12 +85,12 @@ test('server dictionary key hygiene: every ui.* key has a reference point in ui.
 })
 
 test('t(): zh value, unknown-locale fallback, en fallback for a missing key, literal last resort, interpolation', () => {
-  assert.equal(t('zh', 'tab.memories'), '记忆')
+  assert.equal(t('zh', 'tab.memories'), '记忆库')
   assert.equal(t('en', 'tab.memories'), 'Memories')
   assert.equal(t('zh', 'app.title'), '生命记忆')
   assert.equal(t('en', 'app.title'), 'Life Memory')
   // Unknown locale resolves to the zh default.
-  assert.equal(t('fr', 'tab.memories'), '记忆')
+  assert.equal(t('fr', 'tab.memories'), '记忆库')
   // A key present only in en falls back to en (never returns undefined).
   const partial = { zh: { 'a.only-zh': '仅中文' }, en: { 'a.only-zh': 'en only', 'a.only-en': 'English only' } }
   assert.equal(t('zh', 'a.only-en', {}, partial), 'English only')

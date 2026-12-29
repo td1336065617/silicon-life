@@ -514,7 +514,7 @@ test('graph-extraction: 3210 has the 8th 关联 tab + 图谱抽取 card; enablin
     // 3210 page: 8th tab「关联」+ settings card with one-time disclosure.
     const page = await call('/')
     assert.equal(page.status, 200)
-    assert.ok(page.text.includes('data-tab="graph"') && page.text.includes('>关联<'), '关联 tab present')
+    assert.ok(page.text.includes('data-tab="graph"') && page.text.includes('>关联图谱<'), '关联 tab present')
     assert.ok(page.text.includes('data-panel="graph"'), 'panel for 关联 present')
     assert.ok(page.text.includes('card-graph-extraction'), '图谱抽取 settings card present')
     assert.ok(page.text.includes('graphNoticeText') && page.text.includes('一次性披露'))
