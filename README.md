@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.39.0**（2026-12-29 累加：GitHub 高星记忆项目调研落地——时间窗+时间意图召回（valid_from/valid_to 过滤、以前/上次→放宽、到期置 expired）；实体信号进检索打分（entityScore ≤0.10 + trace entityHits）；people 两段化 static_note/dynamic_note（schema v10、3210 两栏、置顶块 稳定：/近期：）；衰减按使用加强（半衰期按 recall_count/unique_query/usage_score 拉长；episode 保留期×（1+次数））；小 eval harness（eval-queries.json + runEval）；life-core 1422/1422；bundle 176/176）
+> 版本 **2.40.0**（2026-12-29 累加：心情与亲密度 D1+D2+D3——关系六档 people-rules（0-9 路过…85-100 刻骨，tone/称呼/主动上限/decayFactor 0.55–2.4）+ `life:pinned` 此刻关系档位；weight 四维自动算（25/35/20/20、idle ≤15%、每日 cap ±1.5、sleep 重算）+ episode-decay band 倍率；`mood_states` core 120min/scene 30min（effective 0.35/0.65、递减合成 ≤3）+ `<life-tone>` 读 effective；schema v11；life-core 1432/1432；bundle 176/176）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1422 条；life-core 零第三方依赖，不需要 npm install
+# 1432 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
