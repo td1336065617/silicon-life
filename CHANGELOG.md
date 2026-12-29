@@ -1,5 +1,21 @@
 # 硅基生命 CHANGELOG
 
+## [2.28.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1376/1376；bundle 167/167）
+
+### 修复（3210 身份卡形象图）
+- 形象图太小：`.identity-avatar` 从 96px（`max-height:96px;object-fit:cover` 裁剪）改为 **320px 宽 / `max-width:100%` / `height:auto` / `object-fit:contain`**，16:9 三视图能看清；`.identity-head` 改纵向排列（图在上、文字在下），移动端不溢出。
+- **点击看原图**：`loadIdentityAvatar` 成功后给 img 挂 `onclick` → `openIdentityAvatarOriginal(img)` → `window.open(img.dataset.objectUrl, '_blank', 'noopener')` 新标签打开 blob 原图（CSP `img-src` 已含 `blob:`）；新增 `setIdentityAvatarVisible(img, visible)` 同时切换 img 与 hint 的 hidden（无图/加载失败一起隐藏）。
+- 新增 hint 文案 `ui.1081`（zh「点形象图可看原图（新标签打开）」/ en），i18n 两本字典同步。
+
+### 测试
+- `life-core/identity-ui.test.mjs` 新增 v2.28 用例（CSS 320px / max-width:100% / height:auto / 无 max-height:96px / hint / onclick / window.open / zh+en ui.1081）；反向验证：恢复 96px CSS → 新用例红 1，恢复 → 绿。
+- life-core **1376/1376**（原 1375，+1）；bundle **167/167** 不变（未动 bundle）。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.28.md》；只改 `life-core/ui.mjs`（3210）→ `systemctl --user restart life-ui` 验；**不重启 DSH**；不动契约。
+
 ## [2.27.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1375/1375；bundle 167/167）

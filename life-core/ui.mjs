@@ -1880,9 +1880,10 @@ h1{font-size:18px;letter-spacing:.02em}
 .field-row input{flex:1;min-width:0}
 .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .span-2{grid-column:span 2}
-.identity-head{display:flex;align-items:center;gap:12px;margin:0 0 10px}
-.identity-avatar{width:96px;height:auto;max-height:96px;object-fit:cover;border-radius:10px;border:1px solid var(--border-strong);display:block}
+.identity-head{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:0 0 10px}
+.identity-avatar{width:320px;max-width:100%;height:auto;object-fit:contain;border-radius:10px;border:1px solid var(--border-strong);display:block;cursor:zoom-in}
 .identity-avatar[hidden]{display:none}
+.identity-avatar-hint{font-size:12px;opacity:.72}
 input:not([type]),input[type=text],input[type=password],input[type=file]{width:100%;font:inherit;font-size:13px;padding:9px 11px;
   border:1px solid var(--border-strong);border-radius:10px;background:var(--surface);color:var(--text);
   transition:border-color .15s,box-shadow .15s}
@@ -2353,7 +2354,7 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
     <div class="card" id="card-identity">
       <div class="card-head"><h2>${tr('ui.970')}</h2></div>
       <p class="hint">${tr('ui.971')}</p>
-      <div class="identity-head"><img id="identityAvatar" class="identity-avatar" alt="${tr('ui.1071')}" hidden></div>
+      <div class="identity-head"><img id="identityAvatar" class="identity-avatar" alt="${tr('ui.1071')}" hidden><div class="identity-avatar-hint" id="identityAvatarHint" hidden>${tr('ui.1081')}</div></div>
       <div class="field span-2"><label class="field-label" for="identityAvatarFile">${tr('ui.1073')}</label><input id="identityAvatarFile" type="file" accept="image/png,image/jpeg,image/webp" onchange="uploadIdentityAvatar()"><div class="hint" id="identityAvatarStatus">${tr('ui.1074')}</div></div>
       <div class="form-grid">
         <div class="field"><label class="field-label" for="identityName">${tr('ui.972')}</label><input id="identityName" maxlength="40"></div>
@@ -4192,10 +4193,20 @@ async function refreshIdentityCard() {
   if (st) st.textContent = '';
 }
 let identityAvatarName = '';
+function openIdentityAvatarOriginal(img) {
+  if (!img || !img.dataset.objectUrl) return;
+  if (typeof window !== 'undefined' && typeof window.open === 'function') window.open(img.dataset.objectUrl, '_blank', 'noopener');
+}
+function setIdentityAvatarVisible(img, visible) {
+  if (!img) return;
+  img.hidden = !visible;
+  const hint = document.getElementById('identityAvatarHint');
+  if (hint) hint.hidden = !visible;
+}
 function loadIdentityAvatar(name) {
   const img = document.getElementById('identityAvatar');
   if (!img) return;
-  if (!name) { img.hidden = true; img.removeAttribute('src'); return; }
+  if (!name) { img.removeAttribute('src'); setIdentityAvatarVisible(img, false); return; }
   fetch('/api/identity/avatar', {
     headers: { 'x-life-ui-token': TOKEN },
     cache: 'no-store', credentials: 'omit',
@@ -4207,8 +4218,9 @@ function loadIdentityAvatar(name) {
     const url = URL.createObjectURL(blob);
     img.dataset.objectUrl = url;
     img.src = url;
-    img.hidden = false;
-  }).catch(function () { img.hidden = true; });
+    img.onclick = function () { openIdentityAvatarOriginal(img); };
+    setIdentityAvatarVisible(img, true);
+  }).catch(function () { setIdentityAvatarVisible(img, false); });
 }
 async function uploadIdentityAvatar() {
   const input = document.getElementById('identityAvatarFile');

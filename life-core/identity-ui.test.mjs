@@ -228,3 +228,21 @@ test('v2.26: 3210 page allows blob: images, has the picture upload control, and 
     assert.ok(!html.includes("'content-type': 'image/*'"), 'bogus fetch header removed')
   })
 })
+
+test('v2.28: identity picture is enlarged (320px, max-width 100%, no crop) and clicking it opens the original', async () => {
+  const { MESSAGES } = await import('./i18n.mjs')
+  assert.ok(String(MESSAGES.zh['ui.1081'] || '').includes('原图'), 'zh hint exists')
+  assert.ok(String(MESSAGES.en['ui.1081'] || '').includes('original'), 'en hint exists')
+  await withServer(async ({ raw }) => {
+    const res = await raw('/')
+    const html = await res.text()
+    assert.ok(html.includes('.identity-avatar{width:320px;max-width:100%;height:auto;object-fit:contain'), 'picture enlarged, no crop')
+    assert.ok(!html.includes('max-height:96px'), 'no 96px crop left')
+    assert.ok(!html.includes('.identity-avatar{width:96px'), 'old 96px rule gone')
+    assert.ok(html.includes('id="identityAvatarHint"'), 'hint under the picture')
+    assert.ok(html.includes('点形象图可看原图'), 'hint text rendered')
+    assert.ok(html.includes('function openIdentityAvatarOriginal'), 'click handler defined')
+    assert.ok(html.includes("window.open(img.dataset.objectUrl, '_blank', 'noopener')"), 'opens original in a new tab')
+    assert.ok(html.includes('img.onclick = function () { openIdentityAvatarOriginal(img); }'), 'img wired to the click handler')
+  })
+})

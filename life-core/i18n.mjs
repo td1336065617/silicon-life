@@ -1172,6 +1172,7 @@ export const MESSAGES = Object.freeze({
     "ui.1078": "形象图已更新，外观已自动识别（可手动改，再点保存）",
     "ui.1079": "自动识别不可用，请手工填写外观",
     "ui.1080": "上传失败",
+    "ui.1081": "点形象图可看原图（新标签打开）",
   }),
   en: Object.freeze({
     'app.title': 'Life Memory',
@@ -2309,6 +2310,7 @@ export const MESSAGES = Object.freeze({
     "ui.1078": "Picture updated; appearance recognised (edit it, then save)",
     "ui.1079": "Auto-recognition unavailable; please fill in Appearance by hand",
     "ui.1080": "Upload failed",
+    "ui.1081": "Click the picture to view the original (opens in a new tab)",
   }),
 })
 
