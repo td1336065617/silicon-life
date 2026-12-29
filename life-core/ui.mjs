@@ -2787,7 +2787,7 @@ const I18N = ${JSON.stringify(pageMessages).replace(/</g, '\\u003c')};
 function T(key, params) {
   let text = Object.prototype.hasOwnProperty.call(I18N, key) ? I18N[key] : key;
   if (params && typeof params === 'object') {
-    text = String(text).replace(/\{(\w+)\}/g, function (match, name) {
+    text = String(text).replace(/\\{(\\w+)\\}/g, function (match, name) {
       return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
     });
   }

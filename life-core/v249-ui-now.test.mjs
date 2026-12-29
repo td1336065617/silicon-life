@@ -89,6 +89,8 @@ test('v2.49.0 GET /api/mood: 无 token 401；有 token 200 返回 effective/core
   assert.ok(html.includes('id="card-now"'))
   assert.ok(html.includes('id="graphSvgWrap"'))
   assert.ok(html.includes('id="selfRelationsSvg"'))
+  // v2.49.1: 客户端 T() 的插值正则在页面脚本里必须保留反斜杠（模板字面量里双写）
+  assert.ok(html.includes('replace(/\\{(\\w+)\\}/g'), 'served T() interpolation regex must keep its backslashes')
 })
 
 test('v2.49.0 3210：card-now 面板 + 图谱手写 SVG（力导向/径向）+ 空态 + i18n', () => {
