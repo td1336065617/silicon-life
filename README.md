@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.51.0**（2026-12-29 修 v2.43–v2.48 独立审计：遗忘锚点（权重重算不写 updated_at → prunePeople 锚点 last_seen_at ?? created_at，4b3→4b5 能忘掉久未见的 auto 卡）、记忆保留按名字/别名匹配活跃 memory_entries、手动编辑刷新 last_seen_at、v13→v14 迁移回归锁、/api/self-relations 401 真端点、实物徽章去死键、capture 建档失败留痕；测试 1494/181）  
+> 版本 **2.52.0**（2026-12-29 修 v2.49–v2.51 独立审计 P2×8：docSnippetText 反斜杠双写、episode 软删清 gist/导出过滤、粒度统计后置到最终注入集合、moodPanelView 两道过滤分锁+分层 LIMIT、注释与测试口径对齐；测试 1497/182）  
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
