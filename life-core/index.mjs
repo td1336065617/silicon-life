@@ -2090,6 +2090,8 @@ export class LifeStore {
       moodStates: safeAll('SELECT * FROM mood_states WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）也进导出面。
       relationshipEvents: safeAll('SELECT * FROM relationship_events WHERE subject_id = ? ORDER BY created_at, id', subjectId),
+      // v2.50.0 回忆分层：episode_gists（原文之外的总结/经验层）也进导出面。
+      episodeGists: safeAll('SELECT * FROM episode_gists WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       habitPatterns: this.db.prepare('SELECT * FROM habit_patterns WHERE subject_id = ? ORDER BY created_at').all(subjectId)
         .map((row) => this._cleanHabitRowForExport(row, subjectId)),
       processRuns: this.db.prepare(`SELECT id, run_key, process, subject_id, trigger, epoch, status, window_start, window_end,
@@ -2164,6 +2166,7 @@ export class LifeStore {
       out.people = []
       out.moodStates = []
       out.relationshipEvents = []
+      out.episodeGists = []
       out.habitPatterns = []
       out.processRuns = []
       out.processQueue = []
@@ -2225,6 +2228,7 @@ export class LifeStore {
       keep('people', (row) => !isPriv(row.id))
       keep('moodStates', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
       keep('relationshipEvents', (row) => !isPriv(row.id) && !isPriv(String(row.evidence_ref ?? '').split('#')[0]))
+      keep('episodeGists', (row) => !isPriv(row.id) && !isPriv(row.episode_id))
       keep('habitPatterns', (row) => !isPriv(row.id))
       keep('contextTags', (row) => !isPriv(row.id) && !isPriv(row.owner_id))
       keep('groups', (row) => !isPriv(row.id))
@@ -2288,7 +2292,7 @@ export class LifeStore {
       processRuns: 0, processQueue: 0, processStates: 0,
     }
     // v2.42.0 审计 P1-1: people / mood_states 的跳过计数。
-    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, peopleConflict: 0 }
+    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, episodeGists: 0, peopleConflict: 0 }
     // v1.0 (NFR-23): the 15 v6 tables, in the same export key names.
     const V6_KEYS = ['contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
       'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -2308,6 +2312,7 @@ export class LifeStore {
     let relationships = 0, relationshipEvidence = 0, affectMarkers = 0, habitPatterns = 0
     let people = 0, moodStates = 0
     let relationshipEvents = 0
+    let episodeGists = 0
     let processRuns = 0, processQueue = 0, processStates = 0
     let contextTags = 0, contextVocab = 0, groups = 0, itemGroups = 0, recallGuards = 0
     let documents = 0, documentVersions = 0, documentsFts = 0, documentProposals = 0
@@ -2470,6 +2475,23 @@ export class LifeStore {
         row.evidence_ref ?? '', row.day ?? '', row.source ?? 'import',
         Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
       if (result.changes === 1) relationshipEvents += 1
+    }
+    // v2.50.0 回忆分层：episode_gists（原文之外的总结/经验层），跟着 episode 走墓碑。
+    for (const row of data?.episodeGists ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.id !== 'string' || typeof row.episode_id !== 'string') continue
+      if (subjectTombstoned || tombstones.has(row.id) || tombstones.has(row.episode_id)
+        || refTombstoned(`episode:${row.episode_id}`)) {
+        skippedV11.episodeGists += 1
+        continue
+      }
+      const result = this.db.prepare(`INSERT OR IGNORE INTO episode_gists
+        (id, subject_id, episode_id, kind, text, confidence, evidence_refs_json, status, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+        row.id, subjectId, row.episode_id, ['summary', 'lesson', 'other'].includes(row.kind) ? row.kind : 'summary',
+        String(row.text ?? ''), Number(row.confidence) || 0.5,
+        jsonText(row.evidence_refs_json, '[]'), row.status === 'retired' ? 'retired' : 'active',
+        Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
+      if (result.changes === 1) episodeGists += 1
     }
     for (const row of data?.habitPatterns ?? []) {
       if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue
@@ -2776,7 +2798,7 @@ export class LifeStore {
     this.recordAudit(subjectId, 'subject_imported', {
       episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates, relationshipEvents,
+      people, moodStates, relationshipEvents, episodeGists,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,
@@ -2787,7 +2809,7 @@ export class LifeStore {
     return {
       subjectId, episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates, relationshipEvents,
+      people, moodStates, relationshipEvents, episodeGists,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
       graphExtractionRuns,

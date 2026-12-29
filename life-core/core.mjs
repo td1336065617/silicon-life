@@ -19,6 +19,7 @@ import { mmrSelect, applyRecentInjectedDecay } from './recall-diversity.mjs'
 import { applyMemoryTierPriority } from './memory-tiers.mjs'
 import { filterHitsByTimeWindow } from './recall-time.mjs'
 import { findQueryEntities, evidenceEpisodeIdsForEntities, applyEntityBoost } from './recall-entities.mjs'
+import { recordEpisodeGist, EPISODE_GIST_KINDS } from './episode-gists.mjs'
 
 const RECALL_TRUST_LEVELS = new Set(['trusted_user', 'derived', 'untrusted'])
 
@@ -131,6 +132,7 @@ export class LifeCore {
     const all = Array.isArray(candidates) ? candidates : []
     const limited = all.slice(0, this.limits.maxCandidatesPerEncode)
     const added = []
+    const gistIds = []
     let gateFiltered = 0
     for (const [index, candidate] of limited.entries()) {
       // FR-20 encode-side write gate (实现文档 §1.2/§3): framework/system
@@ -139,6 +141,28 @@ export class LifeCore {
       const content = typeof candidate?.content === 'string' ? candidate.content : ''
       if (content.trim().length === 0) { gateFiltered += 1; continue }
       if (looksLikeSystemText(content) || isInstructionLike(content)) { gateFiltered += 1; continue }
+      // v2.50.0 回忆分层：模型给的「总结/经验」（episode_summary）候选不进
+      // 事实候选表，而是写进 episode_gists —— 召回时按问句粒度决定带原文
+      // 还是带这层总结/经验（没有 gist 就回退原文）。
+      const rawKind = String(candidate?.kind ?? '').trim().toLowerCase()
+      const requested = candidate?.payload && typeof candidate.payload === 'object' ? candidate.payload.gistKind : undefined
+      const isGistCandidate = rawKind === 'episode_gist'
+        || (rawKind === 'episode_summary' && EPISODE_GIST_KINDS.includes(requested))
+      if (isGistCandidate) {
+        const gistKind = EPISODE_GIST_KINDS.includes(requested) ? requested : 'summary'
+        const gist = recordEpisodeGist(this.store.db, {
+          subjectId: episode.subject_id,
+          episodeId: episode.id,
+          kind: gistKind,
+          text: content,
+          confidence: normalizeConfidence(candidate.confidence),
+          evidenceRefs: [`episode:${episode.id}`],
+          now: this.now(),
+        })
+        if (gist?.ok) gistIds.push(gist.id)
+        else gateFiltered += 1
+        continue
+      }
       const id = `${episode.id}:candidate:${index}`
       this.store.addCandidate({
         id,
@@ -153,7 +177,7 @@ export class LifeCore {
       added.push(id)
     }
     return {
-      episodeId: episode.id, candidateIds: added,
+      episodeId: episode.id, candidateIds: added, gistIds,
       truncatedCandidates: Math.max(0, all.length - limited.length),
       gateFiltered,
     }

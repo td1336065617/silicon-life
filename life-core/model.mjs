@@ -129,7 +129,9 @@ export class DshModelAdapter {
   }
 
   async extractCandidates(episode) {
-    const prompt = `从下一条经历中抽取候选记忆，只返回 JSON 数组；每项包含 kind/content/confidence。不要编造没有出现的信息。\n经历：${episode.content}`
+    const prompt = `从下一条经历中抽取候选记忆，只返回 JSON 数组；每项包含 kind/content/confidence。不要编造没有出现的信息。`
+      + `若这段经历有值得留下的总结或教训，可另给最多 2 条：kind 写 "episode_summary"，payload 为 {"gistKind":"summary|lesson|other"}，`
+      + `content 是一句总结或经验（120 字以内）；没有就不给。\n经历：${episode.content}`
     const value = parseJson(await this.complete(prompt, '你是记忆编码器。只返回 JSON。', 'background_encoding'), [])
     return Array.isArray(value) ? value.filter((item) => item && typeof item.content === 'string') : []
   }

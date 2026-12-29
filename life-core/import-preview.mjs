@@ -27,7 +27,7 @@ export const IMPORT_PREVIEW_KEYS = Object.freeze([
 /** Export keys in a stable order, matching `LifeStore.exportSubject`. */
 export const IMPORT_EXPORT_KEYS = Object.freeze([
   'episodes', 'candidates', 'diary', 'reflections', 'selfStates', 'memoryEntries',
-  'relationships', 'relationshipEvidence', 'affectMarkers', 'people', 'moodStates', 'relationshipEvents', 'habitPatterns',
+  'relationships', 'relationshipEvidence', 'affectMarkers', 'people', 'moodStates', 'relationshipEvents', 'episodeGists', 'habitPatterns',
   'processRuns', 'processQueue', 'processState',
   'contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
   'documents', 'documentVersions', 'documentsFts', 'documentProposals',

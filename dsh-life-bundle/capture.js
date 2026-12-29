@@ -18,6 +18,8 @@ import { createRecallTraceStore } from '../life-core/recall-trace.mjs'
 import { pickUsageSignal } from '../life-core/usage-signal.mjs'
 import { resolveRecallCooldownHours, injectedWithinWindow } from '../life-core/recall-governance.mjs'
 import { detectTimeIntent } from '../life-core/recall-time.mjs'
+import { detectGranularity, pickRecallGranularity, RECALL_GIST_HINT_TAG } from '../life-core/recall-granularity.mjs'
+import { bestGistsForEpisodes } from '../life-core/episode-gists.mjs'
 import {
   resolveRecallQualitySettings, classifyCueNoise, relevanceFloorForCue,
   filterUncertainCandidates, dedupeNearDuplicates,
@@ -2760,14 +2762,41 @@ export function apply(ctx, config = {}) {
         const traceEntityHits = [...new Set(
           hits.flatMap((hit) => (Array.isArray(hit?.entityHits) ? hit.entityHits : [])),
         )].slice(0, 10)
+        // v2.50.0 回忆粒度：detail → 原文；gist → 总结/经验（没有回退原文）；
+        // default → 有 gist 就 gist + 一句「想听原话可以问」。
+        const granularityInfo = detectGranularity(current.content)
+        let gistByEpisode = new Map()
+        try {
+          const episodeIds = hits
+            .filter((hit) => hit?.source_kind === 'episode')
+            .map((hit) => String(hit.id))
+          if (episodeIds.length > 0) gistByEpisode = bestGistsForEpisodes(store.db, { subjectId, episodeIds })
+        } catch { gistByEpisode = new Map() }
+        const granularityStats = { gistUsed: 0, rawUsed: 0 }
         const candidates = hits.map((hit) => {
           // Sensitivity/trust are inherited from the episode's stored
           // source_envelopes row; a missing envelope is conservative
           // ('sensitive' + role-derived trust), never hardcoded 'normal'.
           const attrs = recallEnvelopeAttrs(store, hit.id, hit.role)
+          let content = hit.content
+          let recallGranularity = null
+          if (hit?.source_kind === 'episode') {
+            const gist = gistByEpisode.get(String(hit.id)) ?? null
+            if (gist) {
+              const pick = pickRecallGranularity({ gist, raw: hit.content, intent: granularityInfo.intent })
+              content = pick.content
+              recallGranularity = {
+                used: pick.usedGist ? 'gist' : 'raw', label: pick.label, gistKind: gist.kind,
+                intent: granularityInfo.intent,
+              }
+              if (pick.usedGist) granularityStats.gistUsed += 1
+              else granularityStats.rawUsed += 1
+            }
+          }
           return {
             id: hit.id,
-            content: hit.content,
+            content,
+            ...(recallGranularity ? { recallGranularity } : {}),
             // v0.8 batch 3 hybrid metadata: gate relevance = exact ? 1.0 :
             // max(lexical, semanticScore * 0.8); absent on the legacy path.
             source_kind: hit.source_kind,
@@ -2788,7 +2817,7 @@ export function apply(ctx, config = {}) {
             envelope: createEnvelope({
               id: `recall:${hit.id}`,
               content_ref: hit.id,
-              content: hit.content,
+              content,
               origin_type: attrs.origin_type,
               trust_level: attrs.trust_level,
               sensitivity: attrs.sensitivity,
@@ -3039,6 +3068,11 @@ export function apply(ctx, config = {}) {
               // v2.39.0: 时间意图（current / past）与命中的实体（只记名字，不记正文）
               timeIntent: { intent: timeIntentInfo.intent, matched: timeIntentInfo.matched },
               entityHits: traceEntityHits,
+              // v2.50.0: 回忆粒度（detail|gist|default）+ 用了几条 gist / 原文；不记正文。
+              granularity: {
+                intent: granularityInfo.intent, matched: granularityInfo.matched,
+                gistUsed: granularityStats.gistUsed, rawUsed: granularityStats.rawUsed,
+              },
               checked: perCandidate,
               suppressed: [...suppressedMap.values()],
               selected: gated.selected.map(traceEntry),
@@ -3076,7 +3110,9 @@ export function apply(ctx, config = {}) {
           // FR-35: the fixed rule sentence is injected inside <life-recall>;
           // it never becomes part of an entry's body text.
           const tierTags = Array.isArray(gated.impressions) ? gated.impressions.map((item) => item.tag).filter(Boolean) : []
-          const shell = buildRecallShell({ text: injectionText, tags: tierTags, rule: RECALL_PROMPT_RULE })
+          const granularityTags = granularityInfo.intent === 'default' && granularityStats.gistUsed > 0
+            ? [RECALL_GIST_HINT_TAG] : []
+          const shell = buildRecallShell({ text: injectionText, tags: [...tierTags, ...granularityTags], rule: RECALL_PROMPT_RULE })
           log('capture/recall-injected', { sessionId, turn, hits: hits.length, selected: injectedSelected.length })
           extra.push({ id: randomUUID(), role: 'user', content: [{ type: 'text', text: shell }], source: { kind: 'runtime-context', form: 'snapshot' } })
         }

@@ -812,6 +812,21 @@ export function normalizeTraceTimeIntent(input) {
   return { intent, matched }
 }
 
+/**
+ * v2.50.0: recall granularity trace block (never raw text).
+ * `{ intent: 'detail'|'gist'|'default', matched: string|null, gistUsed, rawUsed }`
+ */
+export function normalizeTraceGranularity(input) {
+  if (input === null || input === undefined) return null
+  if (typeof input !== 'object' || Array.isArray(input)) return null
+  const intent = RECALL_GRANULARITY_VALUES.includes(input.intent) ? input.intent : 'default'
+  const matched = typeof input.matched === 'string' && input.matched.length > 0 ? clip(input.matched, 40) : null
+  const count = (value) => (Number.isFinite(Number(value)) ? Math.max(0, Math.min(50, Math.trunc(Number(value)))) : 0)
+  return { intent, matched, gistUsed: count(input.gistUsed), rawUsed: count(input.rawUsed) }
+}
+
+const RECALL_GRANULARITY_VALUES = Object.freeze(['detail', 'gist', 'default'])
+
 /** v2.39.0: aliases of entities the query hit (names only, never content). */
 export function normalizeTraceEntityHits(input) {
   if (input === null || input === undefined) return []
@@ -898,6 +913,8 @@ export function createRecallTrace(input = {}, options = {}) {
     // v2.39.0: time-aware recall intent + entity hits (names only, never content).
     timeIntent: normalizeTraceTimeIntent(input.timeIntent ?? input.time_intent),
     entityHits: normalizeTraceEntityHits(input.entityHits ?? input.entity_hits),
+    // v2.50.0: recall granularity — 原文 or 总结/经验（detail|gist|default），只记计数不记正文。
+    granularity: normalizeTraceGranularity(input.granularity ?? input.granularityInfo),
     notes: dedupeStrings(input.notes, 50).map((note) => clip(note, MAX_NOTE)),
   }
 

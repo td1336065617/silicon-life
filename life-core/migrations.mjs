@@ -39,11 +39,11 @@ import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 14
+export const CURRENT_SCHEMA_VERSION = 15
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -951,6 +951,36 @@ export function ensureV14Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v15 (v2.50.0): episode_gists（回忆分层：原始记录 + 总结/经验）              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.50.0：episode_gists —— 一条 episode 的「总结/经验」层（回忆时按问句
+ * 的粒度选择带原文还是带 gist）。kind: summary | lesson | other；同一
+ * (subject, episode, kind) 只留一条（ON CONFLICT 更新文本）。
+ */
+export function ensureV15Ddl(db) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS episode_gists (
+      id TEXT PRIMARY KEY,
+      subject_id TEXT NOT NULL,
+      episode_id TEXT NOT NULL,
+      kind TEXT NOT NULL CHECK(kind IN ('summary','lesson','other')),
+      text TEXT NOT NULL,
+      confidence REAL NOT NULL DEFAULT 0.5,
+      evidence_refs_json TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','retired')),
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_episode_gists_episode_kind
+      ON episode_gists(subject_id, episode_id, kind);
+    CREATE INDEX IF NOT EXISTS idx_episode_gists_subject_episode
+      ON episode_gists(subject_id, episode_id, status);
+  `)
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1360,6 +1390,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v14-entity-types',
     apply(db) {
       ensureV14Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 15,
+    name: 'v15-episode-gists',
+    apply(db) {
+      ensureV15Ddl(db)
     },
   }),
 ])

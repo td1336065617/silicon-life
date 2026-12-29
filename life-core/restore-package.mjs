@@ -654,6 +654,8 @@ const FILTER_RULES = Object.freeze([
     ]),
   },
   { table: 'episode_corrections', derived: (row) => [row.episode_id] },
+  // v2.50.0 回忆分层：episode_gists 跟着它的 episode 走墓碑；episode 被删就不复活。
+  { table: 'episode_gists', derived: (row) => [row.episode_id, `episode:${row.episode_id}`] },
   { table: 'state_versions', derived: (row) => [row.entity_id] },
   { table: 'wake_queue', derived: (row) => [row.wake_id] },
   { table: 'wake_events', derived: () => [] },

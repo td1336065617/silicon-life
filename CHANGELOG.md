@@ -1,5 +1,28 @@
 # 硅基生命 CHANGELOG
 
+## [2.50.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1486/1486；bundle 181/181）
+
+### 新增（回忆分层：原文 + 总结/经验（gist），task-111）
+- 用户「你目前的回忆是带回原文，但人的回忆分两种：回忆到经验 vs 回忆到具体内容…部分事情可以分层：原始记录和总结…具体带回总结还是原始记录，应该看内容和需求判断」。
+- **新表 `episode_gists`**（**schema v15**，`v15-episode-gists`）：`id, subject_id, episode_id, kind('summary'|'lesson'|'other'), text(≤240), confidence, evidence_refs_json, status, created_at, updated_at`；唯一 `(subject, episode, kind)`；每 episode 最多 2 种 kind；`episode-gists.mjs`：`recordEpisodeGist` / `listEpisodeGists` / `bestGistsForEpisodes`（lesson > summary > other）/ `deleteEpisodeGistsForEpisode`。
+- **生成走有模型的 encode（不额外花钱）**：`DshModelAdapter.extractCandidates` 提示词加「有总结/教训可另给 ≤2 条 `episode_summary` + `payload.gistKind`」；`LifeCore.encodeEpisode` 拦截这类候选写进 `episode_gists`（不进 `encoding_candidates`），返回 `gistIds`。**没有模型不硬造 gist**——没 gist 就回退原文。
+- **召回粒度 `recall-granularity.mjs`**：`detectGranularity(cue)` → `detail`（原话/原文/当时/具体/细节/哪句…）/ `gist`（教训/经验/总结/为什么/以后注意/后来…）/ `default`；`pickRecallGranularity` → detail 带`（原文）`、gist 带`（经验）`/`（总结）`、default 有 gist 带 gist +「（想听当时原话可以问）」、无 gist 回退原文。
+- **capture 接线**：episode 命中且有 gist → 按意图替换 `content`（envelope 重建）、`<life-recall>` 标签行 default 用 gist 时加提示；**trace 记 `granularity {intent, matched, gistUsed, rawUsed}`**（`normalizeTraceGranularity`，只计数不记正文）。
+- **导出/导入/恢复/删除**四件套覆盖：`exportSubject.episodeGists`、`importSubject`（墓碑过滤 + `skippedV11.episodeGists`）、`IMPORT_EXPORT_KEYS`、`RESTORE_FILTER_TABLES`（跟 episode 墓碑）、`delete-inventory` `DB_COUNT_TABLES`、`governance-chain-export` `LIFE_DB_TABLES`。
+
+### 测试
+- 新 `life-core/v250-recall-granularity.test.mjs` 7 条 + `dsh-life-bundle/capture-granularity.test.mjs` 2 条（pre-step 真注入：教训→（经验）/当时原话→（原文））。
+- 反向验证 5 处先红后绿（去 gist 词 / 换优先级 / 停 encode 拦截 / capture 不替换 gist / schema 回 14）。
+- life-core `node --test` **1486/1486**、bundle **181/181**；schema 断言（14→15）全量同步 + future 版本测试改 16。
+
+### 已知限制
+- 只有有模型的 encode 才产出 gist；没有就全套回退原文。只有 episode 有 gist 层，`memory_entry` 仍是单层；3210 人工确认 gist 入口未做。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.50.md》；白名单加 v2.50；两包 package.json 2.50.0；**DSH 需重启**（capture.js / recall 在进程里）、life-ui 不碰不用 restart。
+
 ## [2.49.1] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1477/1477；bundle 179/179）

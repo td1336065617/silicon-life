@@ -95,6 +95,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'mood_states',
   // v2.41.0: relationship_events (D4 关系事件账本).
   'relationship_events',
+  // v2.50.0: episode_gists (回忆分层：原文之外的总结/经验层).
+  'episode_gists',
 ])
 
 /**

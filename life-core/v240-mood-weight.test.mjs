@@ -51,8 +51,8 @@ test('v2.40.0 D1: 六档边界与字段（0-9 路过 … 85+ 刻骨）', () => {
 
 test('v2.40.0 D2/D3: schema v11 —— people 三列 + mood_states 表', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 14)
-  assert.equal(getSchemaVersion(store.db), 14)
+  assert.equal(CURRENT_SCHEMA_VERSION, 15)
+  assert.equal(getSchemaVersion(store.db), 15)
   const peopleCols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
   for (const col of ['weight_source', 'weight_parts_json', 'weight_updated_at']) assert.ok(peopleCols.includes(col), `people missing ${col}`)
   const moodCols = store.db.prepare('PRAGMA table_info(mood_states)').all().map((c) => c.name)

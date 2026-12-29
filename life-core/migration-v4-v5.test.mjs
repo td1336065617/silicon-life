@@ -67,8 +67,8 @@ test('v4→v5 migration: tables/columns/indexes, defaults backfilled, idempotent
   const first = runMigrations({ dbPath, backupKey: BACKUP_KEY, now: () => 1_800_000_000_000 })
   assert.equal(first.ok, true)
   assert.equal(first.fromVersion, 4)
-  assert.equal(first.toVersion, 14)
-  assert.deepEqual(first.applied, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  assert.equal(first.toVersion, 15)
+  assert.deepEqual(first.applied, [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
   assert.equal(first.noop, false)
   assert.equal(first.postCheck.ok, true, first.postCheck.errors.join('; '))
 
@@ -89,8 +89,8 @@ test('v4→v5 migration: tables/columns/indexes, defaults backfilled, idempotent
 
   const after = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    assert.equal(getSchemaVersion(after), 14)
-    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    assert.equal(getSchemaVersion(after), 15)
+    assert.deepEqual(after.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
     for (const table of V5_TABLES) {
       assert.ok(after.prepare("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?").get(table), `missing ${table}`)
       const names = columns(after, table)
@@ -123,7 +123,7 @@ test('v4→v5 migration: tables/columns/indexes, defaults backfilled, idempotent
   assert.deepEqual(second.applied, [])
   assert.equal(second.backup, null)
   assert.equal(second.postCheck.ok, true)
-  assert.equal(getSchemaVersion(new DatabaseSync(dbPath, { readOnly: true })), 14)
+  assert.equal(getSchemaVersion(new DatabaseSync(dbPath, { readOnly: true })), 15)
 })
 
 test('v3→v5 runs both steps in one migration and keeps data', (t) => {
@@ -137,27 +137,27 @@ test('v3→v5 runs both steps in one migration and keeps data', (t) => {
 
   const report = runMigrations({ dbPath, backupKey: BACKUP_KEY, now: () => 1_700_000_000_000 })
   assert.equal(report.fromVersion, 3)
-  assert.equal(report.toVersion, 14)
-  assert.deepEqual(report.applied, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+  assert.equal(report.toVersion, 15)
+  assert.deepEqual(report.applied, [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
   assert.equal(report.postCheck.ok, true, report.postCheck.errors.join('; '))
   const db = new DatabaseSync(dbPath, { readOnly: true })
   try {
-    assert.equal(getSchemaVersion(db), 14)
+    assert.equal(getSchemaVersion(db), 15)
     assert.equal(db.prepare("SELECT content FROM episodes WHERE id = 'e1'").get().content, 'v3 片段')
-    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14])
+    assert.deepEqual(db.prepare('SELECT version FROM schema_migrations ORDER BY version').all().map((row) => row.version), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
     for (const table of V5_TABLES) {
       assert.ok(db.prepare("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?").get(table), `missing ${table}`)
     }
   } finally { db.close() }
-  assert.equal(MIGRATIONS.length, 14)
-  assert.equal(CURRENT_SCHEMA_VERSION, 14)
+  assert.equal(MIGRATIONS.length, 15)
+  assert.equal(CURRENT_SCHEMA_VERSION, 15)
 })
 
 test('post-migration check: missing v5 table refuses start; v4 strong check retained; hint names restore', (t) => {
   const dir = tempDir(t)
   const dbPath = makeV4Database(dir, 'broken-v5.db')
   const migrated = runMigrations({ dbPath, backupKey: BACKUP_KEY })
-  assert.equal(migrated.toVersion, 14)
+  assert.equal(migrated.toVersion, 15)
   const broken = new DatabaseSync(dbPath)
   broken.exec('DROP TABLE process_runs')
   broken.close()
@@ -190,9 +190,9 @@ test('post-migration check: missing v5 table refuses start; v4 strong check reta
   })
 })
 
-test('startup guard: accepts v3..v14, rejects v15; whitelist comes from STARTABLE', (t) => {
+test('startup guard: accepts v3..v15, rejects v16; whitelist comes from STARTABLE', (t) => {
   const dir = tempDir(t)
-  for (const version of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]) {
+  for (const version of [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]) {
     const dbPath = join(dir, `v${version}.db`)
     const store = new LifeStore(dbPath, { targetVersion: version, backup: false })
     store.close()
@@ -203,10 +203,10 @@ test('startup guard: accepts v3..v14, rejects v15; whitelist comes from STARTABL
   }
   const futurePath = join(dir, 'v13.db')
   const future = new LifeStore(futurePath, { backup: false })
-  future.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (15, 1)').run()
+  future.db.prepare('INSERT INTO schema_migrations(version, applied_at) VALUES (16, 1)').run()
   future.close()
   const report = runStartupGuard({ dbPath: futurePath })
-  assert.equal(report.checks.schema.version, 15)
+  assert.equal(report.checks.schema.version, 16)
   assert.ok(report.alerts.some((alert) => alert.code === 'schema_version_unknown'))
   assert.equal(guardAllowsWrites(report), false)
 })

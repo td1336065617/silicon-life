@@ -91,6 +91,7 @@ export const LIFE_DB_TABLES = Object.freeze([
   'people',
   'mood_states',
   'relationship_events',
+  'episode_gists',
 ])
 
 const GOVERNANCE_COLUMNS = Object.freeze([
