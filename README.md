@@ -1,6 +1,6 @@
 # 硅基生命（Silicon Life）— 给 DSH 用的长期记忆系统
 
-> 版本 **2.41.0**（2026-12-29 累加：D4 关系事件账本 + 归因——`relationship_events` 表（六类 thanks/apology/share_self/return_next_day/insult_joke/insult_real，去重 + 每日 cap ±6 + 真骂/玩笑规则，只落 evidence_ref）+ `affect_markers.target` + process-sentiment 记事件 + people-weight bond 改用正向事件数 + 3210 关系轨迹卡 & /api/relationship-events；D5 情绪→记忆权重（0.55+0.45×强度，默认关，env/settings）+ episode-decay emotionBoost + CLI；`<life-tone>` 档位+心情合成；schema v12；life-core 1441/1441；bundle 176/176）
+> 版本 **2.42.0**（2026-12-29 独立审计修复：导出/导入/恢复覆盖 people + mood_states；owner 不参与 auto weight；D1 阶段规则接线（pinned「相处」行 + initiative proactiveCareLimit）；`expired` 进 MEMORY_ENTRY_STATUSES；bond 按人；idle 锚点；mood scene session_id；mood prune。测试 life-core 1450 / bundle 176）
 > 许可：**ApacheNC-1.0（Apache + NO CLAUDE）**，**source-available，非 OSI 认证开源** → 见 [LICENSE](./LICENSE)  
 > 数据：**本仓库只含代码与文档，不含任何人的数据**（无记忆库、备份、密钥、token、日志、私人截图）
 
@@ -38,7 +38,7 @@
 ## 测试
 
 ```bash
-# 1441 条；life-core 零第三方依赖，不需要 npm install
+# 1450 条；life-core 零第三方依赖，不需要 npm install
 cd life-core && node --test
 
 # 176 条；先按锁文件还原 2 个直接依赖（node_modules 不入库）
