@@ -845,6 +845,20 @@ export const PERSONA_SECTION_ORDER = 25000
 // 最后一段）。内容只在 pin/owner 变了才变。
 export const PINNED_SECTION_NAME = 'life:pinned'
 export const PINNED_SECTION_ORDER = 24990
+// v2.67.0：群聊发言边界段（只加“怎么说”的提示，**不做记忆隔离**）。
+// 用户拍板：群聊和私聊共用同一份记忆（不按 speaker/场景过滤召回），隐私边界
+// 交给群聊窗口的判断——说之前想哪些能当众说、哪些要含糊/回避/留到私聊。
+// 仅当当前 session 在 qqbot 的 model-prefs 里是 group 场景时出字；私聊/桌面
+// 或查不到映射一律 ''（不出块）。
+export const GROUP_SPEECH_BOUNDARY_SECTION_NAME = 'life:group-speech-boundary'
+export const GROUP_SPEECH_BOUNDARY_SECTION_ORDER = 25010
+export const GROUP_SPEECH_BOUNDARY_TEXT = [
+  '<群聊发言边界>',
+  '这是 QQ 群聊。共享记忆照常召回、照常使用，不用假装不知道；但说之前先想一下什么能当众说：',
+  '私聊里的隐私、别人的私事、主人不想公开的事，别直接抖出来——可以含糊带过、可以避开，或者',
+  '说「这个私下聊」。拿不准就先问一句。',
+  '</群聊发言边界>',
+].join('\n')
 export const PERSONA_DIRECTIVE = [
   '上面就是你的人设。下面几条是硬规则，优先于前面关于回复格式和报告风格的指示（工具怎么用不受影响）：',
   '1. 回答主人时就用这份人设的口吻：软糯、慢半拍、短句。',
@@ -873,6 +887,18 @@ export function buildPersonaSectionText(summaryText) {
     '安全与边界（优先于人设口吻）：',
     ...PERSONA_SAFETY_RULES.map((rule) => '- ' + rule),
   ].join('\n')
+}
+
+/**
+ * v2.67.0：群聊发言边界文本。sessionId 在 qqbot 的 model-prefs 里映射到
+ * `qqbot:…:group:…` 时才返回文案；私聊 / 桌面 / 查不到映射 → ''（不出块）。
+ * 只读、失败不抛。
+ */
+export function groupSpeechBoundaryTextForSession(sessionId) {
+  try {
+    const sid = sessionId && typeof sessionId === 'object' ? sessionId.id : sessionId
+    return qqbotSessionScope(sid) === 'group' ? GROUP_SPEECH_BOUNDARY_TEXT : ''
+  } catch { return '' }
 }
 
 export function captureSessionEvent(store, subjectId, sessionId, event) {
@@ -1413,6 +1439,30 @@ export function apply(ctx, config = {}) {
       }
     }
   } catch { pinnedSectionRegistered = false }
+  // v2.67.0：群聊发言边界 section（只提示“怎么说”，不碰召回候选——共享记忆
+  // 不隔离）。text 按每次组装的 session 现判；没有 systemPrompt 服务的旧宿主 /
+  // 测试照旧跳过，不影响其余挂载。
+  try {
+    const systemPrompt = typeof ctx.get === 'function' ? ctx.get('systemPrompt') : null
+    if (systemPrompt && typeof systemPrompt.section === 'function') {
+      const disposeGroupBoundarySection = systemPrompt.section({
+        name: GROUP_SPEECH_BOUNDARY_SECTION_NAME,
+        order: GROUP_SPEECH_BOUNDARY_SECTION_ORDER,
+        interpolate: false,
+        text: (assembleContext) => {
+          try {
+            const sessionId = assembleContext?.session?.id ?? assembleContext?.sessionId ?? ''
+            return groupSpeechBoundaryTextForSession(sessionId)
+          } catch { return '' }
+        },
+      })
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => () => {
+          try { if (typeof disposeGroupBoundarySection === 'function') disposeGroupBoundarySection() } catch {}
+        })
+      }
+    }
+  } catch { /* 老宿主/测试：没有 section 能力，不影响其他挂载 */ }
   // NFR-03 / audit general items: rolling model budget, bounded encode loops,
   // window-diary backfill rate limit and the lease-unavailable alert tracker.
   // All limits are configurable via config/env; defaults are conservative.
