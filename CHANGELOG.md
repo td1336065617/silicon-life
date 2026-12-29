@@ -1,5 +1,23 @@
 # 硅基生命 CHANGELOG
 
+## [2.31.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1382/1382；bundle 167/167）
+
+### 修复（设置页「我知道了」点完不收起）
+- 根因：3210 样式表 `.notice{…;display:block}`（另有 `.form-grid{display:grid}`、`.badge{display:inline-block}`）压过 UA `[hidden]{display:none}` → JS 设 `notice.hidden = true` 没有视觉效果。服务端 ack 字段本来就是对的：live 12:35–12:36 的 ack 已把 context/hints/graph/backgroundModel/processModel/quietOrganize 的 noticeSeen 写成 true。
+- 修：`life-core/ui.mjs` 的 `<style>` 末尾加全局 `[hidden]{display:none !important}`（一次兜住 .notice / .form-grid / .badge）。
+- DSH client more tab 是 React 条件渲染（不是 hidden 属性），ack 后 `run → connect → load('more') → setSettingsView(/api/settings)` 正常，未改 client.js。
+
+### 测试
+- 新增 `life-core/settings-ack-ui.test.mjs` 3 条：`[hidden]` 规则在 `.notice{…display:block…}` 之后；`POST /api/settings/context {acknowledgeNotice}` → ack 响应与再 GET 的 `context.noticeSeen` 都是 true；`POST /api/settings/background-model {acknowledgeNotice}` → `backgroundModel.noticeSeenAt > 0` 且再 GET 仍有。
+- 反向验证：删掉 `[hidden]` 规则 → 第 1 条红；恢复 → 3/3 绿。
+- life-core **1382/1382**（原 1379，+3）；bundle **167/167** 不变。
+- 中途撞到 `i18n.test.mjs` en 页面零中文扫描（CSS 注释里写了中文「我知道了」）→ 改英文注释后绿。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.31.md》；`systemctl --user restart life-ui` 验（页面 HTML 含新规则）；**不需要 DSH 重启**（只改 3210 CSS/ui）；live 契约未动（v11 active）。
+
 ## [2.30.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1379/1379；bundle 167/167）

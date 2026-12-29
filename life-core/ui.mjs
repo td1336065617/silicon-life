@@ -2009,6 +2009,10 @@ pre.out{margin:0;min-height:48px}
   html{scroll-behavior:auto}
   *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
 }
+/* v2.31.0: the hidden attribute must beat author display rules
+   (.notice{display:block} / .form-grid{display:grid} / .badge{display:inline-block}):
+   without this, acknowledged notices never collapse. */
+[hidden]{display:none !important}
 </style></head><body>
 <header class="topbar">
   <div class="topbar-inner">
