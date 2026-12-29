@@ -1,5 +1,23 @@
 # 硅基生命 CHANGELOG
 
+## [2.38.0] - 2026-12-29
+
+> 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1406/1406；bundle 176/176）
+
+### 改动（从 iMMIQ/fatfish 抽三件事：置顶块 / 跨 episode 佐证 / 召回 MMR + 软衰减）
+- 用户给了群友开源的 iMMIQ/fatfish（Go 的群聊/个人助手运行时，LGPL-3.0-or-later，`docs/SPEC.md` §6/§8/§9）让「抽出来完善我们的插件」；挑了三个最贴我们缺口的（对照表见设计文档）。
+- **置顶块 `life:pinned`**：新 `life-core/pinned-snapshot.mjs`——owner 钉住的条目（`memory_entries`: active & injectable=1 & tier='core' & derivation='direct'，按 importance→strength→id 取 ≤6 条、每条 ≤80 字）+ owner 人物卡（`people.is_owner=1`：名字/称呼/关系/备注/ID，≤120 字）→ 确定性文本块 ≤400 字，没内容不出块；`capture.js` 注册 `ctx.systemPrompt.section('life:pinned', order 10160)`（life:persona 10150 后、suffix 10200 前），text 每次组装读最新；无 systemPrompt 服务静默跳过。参考 fatfish「pinned notes 永不过期、永远在 snapshot 里」。
+- **跨 episode 佐证 ≥2 才自动升级**：`candidate-auto-review.mjs` 加 `corroborationEpisodeIds/Count`（同 subject 全表 encoding_candidates，同内容归一后收 distinct episode id）+ `CANDIDATE_AUTO_REVIEW_LIMITS.minCorroboratingEpisodes=2`；`plan/run` 里 tier A 与到期的 tier B 都要 ≥2 个不同 episode 才 promote，单 episode 写 `payload.auto_review.state='corroboration_pending'`（幂等，audit `candidate_auto_corroboration_pending`），**owner 手动确认（POST /api/candidate/status → promoteCandidateToEntry）不受限**。参考 fatfish「Anti-Sarcasm Corroboration」。
+- **召回 MMR + 最近注入软衰减**：新 `life-core/recall-diversity.mjs`——`mmrSelect`（λ=0.7，token Jaccard 多样性，λ 夹 0.3–0.95）+ `applyRecentInjectedDecay`（别的对话窗口最近 24h 注入过的 id ×0.7，仍可召回、标 recentInjected）；`recall-governance.injectedInOtherSessions`（全 subject 窗口 − 当前 session 窗口）；`core.mjs` 的 `_recallHybrid` 与 `_recallSync`（live 没 embedder，走 sync）都接入，命中池放大 3×limit 后 MMR 截断重编号；`recallQuality` 新字段 `mmr:true / mmrLambda:0.7 / recentDecay:true`（env `LIFE_RECALL_MMR` / `LIFE_RECALL_RECENT_DECAY` 可关，保存接口是合并不会冲掉）；capture 只在 contextEnabled 分支传这些参数，**fastPath（LIFE_CONTEXT_ENABLED=0）保持 0.9.1 字节一致**（golden 测试）。
+- 3210 召回质量卡加两个复选框：ui.1101「意思相近的记忆不一起塞（MMR 多样性）」/ ui.1102「别的对话最近用过的记忆降权（×0.7）」（zh+en，回填 + 保存）。
+- 测试：life-core **1406**（+10：pinned 3、recall-diversity 4、candidate 佐证 3）；bundle **176**（+3：capture-pinned-section）；更新 candidate-auto-review（老 tier 用例加 `minCorroboration:1`）、observability 默认设置、capture-persona-section（sections 2 条按名取）。
+- 反向验证 4 处均先红后绿：置顶块文本 return '' → 2 红 + bundle 1 红；minCorroboratingEpisodes 2→1 → 单 episode 用例红；mmrSelect 直接截断 → 2 红；applyRecentInjectedDecay 关掉 → 1 红。
+- 不改 live 契约 v15、不动 people 真数据；live 里 people 0 行 + 钉住条目 0 行 → `life:pinned` 暂不出块。
+- **需 DSH 重启才生效**（capture/core/candidate-auto-review/recall-* 在 DSH 进程里）；3210 复选框需 `systemctl --user restart life-ui`。
+
+### 文档 / 部署
+- 设计《硅基生命-设计-v2.38.md》（含 fatfish 对照表、没照搬清单、限制）；白名单；README 2.38.0；两包 package.json 2.38.0。
+
 ## [2.37.0] - 2026-12-29
 
 > 审计：自测 + 反向验证（未独立审计）· 可发布（life-core 1396/1396；bundle 173/173）

@@ -14,7 +14,8 @@ import {
   SCORING_HYBRID_V1, hybridRank, vecSearch, exactHitKeys, hitKey, parseKey,
 } from './hybrid-retrieval.mjs'
 import { relationshipRecallFor } from './relationship-recall.mjs'
-import { correctedEpisodeIds, downweightCorrected } from './recall-governance.mjs'
+import { correctedEpisodeIds, downweightCorrected, injectedInOtherSessions } from './recall-governance.mjs'
+import { mmrSelect, applyRecentInjectedDecay } from './recall-diversity.mjs'
 import { applyMemoryTierPriority } from './memory-tiers.mjs'
 
 const RECALL_TRUST_LEVELS = new Set(['trusted_user', 'derived', 'untrusted'])
@@ -529,30 +530,63 @@ export class LifeCore {
   }
 
   /** Legacy FTS-only path (no embedder): keeps old fields + legacy trace write. */
-  _recallSync(query, { sessionId = null, turnId = null, budget = 5, candidateLimit = null } = {}) {
+  _recallSync(query, {
+    sessionId = null, turnId = null, budget = 5, candidateLimit = null, subjectId = 'default',
+    mmr = false, mmrLambda = 0.7, recentDecay = false, recentDecayHours = 24, recentDecayFactor = 0.7,
+  } = {}) {
     const started = this.now()
     // v1.0 batch 2: `candidateLimit` decouples the candidate pool from the
     // injection budget. Absent (undefined/null) keeps the 0.9.1 behaviour.
     const limit = Number.isInteger(candidateLimit) && candidateLimit > 0
       ? candidateLimit
       : (Number.isInteger(budget) && budget > 0 ? budget : 5)
-    const episodeHits = this.store.searchEpisodes(query, limit).map((hit) => ({ ...hit, source_kind: 'episode' }))
+    // v2.38.0: MMR 要从更大的池子里挑（池子 = 3×limit）；不开 MMR 时池子 = limit（旧行为）。
+    const poolLimit = mmr === true ? Math.max(limit * 3, limit + 5) : limit
+    const episodeHits = this.store.searchEpisodes(query, poolLimit).map((hit) => ({ ...hit, source_kind: 'episode' }))
     // FR-20: long-term entries join the recall pool. `derived_summary`
     // (injectable=0) is never auto-injected/returned here; it is only visible
     // on the memory page until an owner pins it.
     const entryHits = typeof this.store.searchEntriesFts === 'function'
-      ? this.store.searchEntriesFts(query, limit)
+      ? this.store.searchEntriesFts(query, poolLimit)
         .filter((entry) => entry.derivation === 'direct' && Number(entry.injectable) === 1)
         .map((entry) => ({ ...entry, role: null, source_kind: 'memory_entry' }))
       : []
     const seenContent = new Set()
-    const hits = []
+    let hits = []
     for (const hit of [...entryHits, ...episodeHits]) {
       if (seenContent.has(hit.content)) continue
       seenContent.add(hit.content)
       hits.push(hit)
-      if (hits.length >= limit) break
+      if (hits.length >= poolLimit) break
     }
+    // v2.38.0 最近注入软衰减：别的对话窗口最近 24h 注入过的 id 排到最后（不删）。
+    if (recentDecay === true && hits.length > 1) {
+      try {
+        const hours = Number.isFinite(Number(recentDecayHours)) ? Math.max(0, Number(recentDecayHours)) : 24
+        const recentIds = injectedInOtherSessions(this.store?.db, {
+          subjectId, sessionId, sinceMs: started - hours * 3600 * 1000,
+        })
+        if (recentIds.size > 0) {
+          const normal = []
+          const demoted = []
+          for (const hit of hits) {
+            if (recentIds.has(hit.id)) { hit.recentInjected = true; demoted.push(hit) } else normal.push(hit)
+          }
+          if (demoted.length > 0) hits = [...normal, ...demoted]
+        }
+      } catch { /* best effort，不挡召回 */ }
+    }
+    // v2.38.0 MMR 多样性：池子大于 limit 时按「相关度 − 与已选的相似度」贪心挑。
+    if (mmr === true && hits.length > limit) {
+      const total = hits.length
+      // 同步路径没有混合分：用排名位置做温和的相关度（1 → 0.5），给多样性留余量。
+      const rankedForMmr = hits.map((hit, index) => ({ ...hit, hybridScore: 1 - (0.5 * index) / Math.max(1, total - 1) }))
+      hits = mmrSelect(rankedForMmr, { limit, lambda: mmrLambda })
+        .map((item) => { const copy = { ...item }; delete copy.hybridScore; return copy })
+    } else if (hits.length > limit) {
+      hits = hits.slice(0, limit)
+    }
+    hits.forEach((hit, index) => { hit.rank = index + 1 })
     this.store.addRecallTrace({
       id: `recall:${sessionId ?? 'local'}:${turnId ?? this.now()}`,
       sessionId, turnId, cue: [query], candidateIds: hits.map((hit) => hit.id),
@@ -722,6 +756,7 @@ export class LifeCore {
   async _recallHybrid(query, {
     sessionId = null, turnId = null, budget = 5, candidateLimit = null, now = null, deadlineMs = null, turnKey = null,
     subjectId = 'default',
+    mmr = false, mmrLambda = 0.7, recentDecay = false, recentDecayHours = 24, recentDecayFactor = 0.7,
   } = {}) {
     // The deadline is measured on THIS clock; `now` only drives recency
     // scoring (tests may inject a fixed scoring clock without breaking the
@@ -804,10 +839,30 @@ export class LifeCore {
       }
     } catch { /* 纠正降权 best effort，不挡召回 */ }
 
+    // v2.38.0 最近注入软衰减：别的对话窗口最近注入过的 id 乘 0.7（仍可召回、只排后；
+    // 同一个窗口的硬冷却由 v2.36 的 recall-governance 管）。
+    try {
+      if (recentDecay === true) {
+        const hours = Number.isFinite(Number(recentDecayHours)) ? Math.max(0, Number(recentDecayHours)) : 24
+        const recentIds = injectedInOtherSessions(this.store?.db, {
+          subjectId, sessionId, sinceMs: scoringNow - hours * 3600 * 1000,
+        })
+        if (applyRecentInjectedDecay(ranked, recentIds, {
+          factor: Number.isFinite(Number(recentDecayFactor)) ? Number(recentDecayFactor) : 0.7,
+        }) > 0) {
+          ranked.sort((a, b) => Number(b.hybridScore) - Number(a.hybridScore)
+            || Number(b.relNorm) - Number(a.relNorm)
+            || String(a.key).localeCompare(String(b.key)))
+        }
+      }
+    } catch { /* best effort，不挡召回 */ }
+
     const seenContent = new Set()
     const hits = []
+    // v2.38.0: 开 MMR 时多收一些候选（池子 = 3×limit），挑完再截到 limit。
+    const poolLimit = mmr === true ? Math.max(limit * 3, limit + 5) : limit
     for (const candidate of ranked) {
-      if (hits.length >= limit) break
+      if (hits.length >= poolLimit) break
       const canon = canonical.get(candidate.key) ?? null
       const ftsHit = candidate.ftsHit ?? null
       let base = null
@@ -864,6 +919,11 @@ export class LifeCore {
         degrade: vector.degrade ?? null,
         rank: hits.length + 1,
       })
+    }
+    if (mmr === true && hits.length > limit) {
+      const picked = mmrSelect(hits, { limit, lambda: mmrLambda })
+      picked.forEach((item, index) => { item.rank = index + 1 })
+      return picked
     }
     return hits
   }

@@ -35,6 +35,10 @@ export const CANDIDATE_AUTO_REVIEW_LIMITS = Object.freeze({
   confidenceB: 0.7,
   bHoldMs: 3 * 24 * 60 * 60 * 1000,
   maxPerRun: 100,
+  // v2.38.0（fatfish「Anti-Sarcasm Corroboration」）：自动升级前，同一事实
+  // 至少要来自 >= 2 个不同的 episode。单 episode 的只留候选（观察中）——
+  // owner 手动确认（POST /api/candidate/status 走 promoteCandidateToEntry）不受此限。
+  minCorroboratingEpisodes: 2,
 })
 
 /** Normalize a stored/entered level to one of off | A | AB (fail closed: off). */
@@ -60,6 +64,51 @@ function parsePayload(row) {
 function setCandidatePayload(store, id, payload, now) {
   store.db.prepare('UPDATE encoding_candidates SET payload_json = ?, updated_at = ? WHERE id = ?')
     .run(JSON.stringify(payload ?? {}), Number.isFinite(Number(now)) ? Number(now) : Date.now(), id)
+}
+
+/* ---- v2.38.0 跨 episode 佐证计数（只读、best effort） ---- */
+
+function candidateEpisodeId(row) {
+  const payload = parsePayload(row)
+  const raw = row?.source_ref ?? row?.sourceRef ?? row?.episode_id ?? row?.episodeId
+    ?? payload.source_ref ?? payload.sourceRef ?? payload.episode_id ?? payload.episodeId
+  return typeof raw === 'string' && raw.length > 0 ? raw : null
+}
+
+function normalizeCorroborationText(text) {
+  return String(text ?? '').trim().toLowerCase()
+    .replace(/[\s\u3000]+/g, ' ').replace(/[。．.!！?？]+$/, '').trim()
+}
+
+/**
+ * Distinct episode ids that say the same thing (same normalized content),
+ * across all encoding_candidates of one subject (any status except tombstoned/
+ * deleted) — the candidate's own source episode counted once.
+ * @returns {string[]}
+ */
+export function corroborationEpisodeIds(store, candidate, { subjectId = null } = {}) {
+  const out = new Set()
+  const key = normalizeCorroborationText(candidate?.content)
+  if (!key) return []
+  const own = candidateEpisodeId(candidate)
+  if (own) out.add(own)
+  const subject = subjectId ?? candidate?.subject_id ?? candidate?.subjectId ?? 'default'
+  try {
+    const rows = store?.db?.prepare(
+      'SELECT id, content, source_ref, status, payload_json FROM encoding_candidates WHERE subject_id = ?',
+    ).all(subject)
+    for (const row of Array.isArray(rows) ? rows : []) {
+      if (row.status === 'tombstoned' || row.status === 'deleted') continue
+      if (normalizeCorroborationText(row.content) !== key) continue
+      const ep = candidateEpisodeId(row)
+      if (ep) out.add(ep)
+    }
+  } catch { /* missing table/column → own source only */ }
+  return [...out]
+}
+
+export function corroborationCount(store, candidate, opts = {}) {
+  return corroborationEpisodeIds(store, candidate, opts).length
 }
 
 /**
@@ -107,14 +156,19 @@ export function classifyCandidate(row, { store = null, limits = CANDIDATE_AUTO_R
  */
 export function planCandidateAutoReview(store, {
   subjectId = 'default', level = 'off', now = Date.now(), limits = CANDIDATE_AUTO_REVIEW_LIMITS,
+  minCorroboration = undefined,
 } = {}) {
   const normalizedLevel = normalizeCandidateAutoReviewLevel(level)
   const enabled = normalizedLevel !== 'off'
   const rows = typeof store?.listCandidates === 'function' ? store.listCandidates(subjectId, 'candidate') : []
+  const needEpisodes = Number.isInteger(Number(minCorroboration))
+    ? Math.max(1, Number(minCorroboration))
+    : Math.max(1, Number(limits?.minCorroboratingEpisodes ?? CANDIDATE_AUTO_REVIEW_LIMITS.minCorroboratingEpisodes))
   const plan = {
     enabled, level: normalizedLevel, now, total: rows.length,
     tiers: { A: 0, B: 0, C: 0 }, reasons: {},
     promote: [], promoteDue: [], markB: [], waiting: 0, manual: 0, blocked: 0,
+    corroborationPending: [], minCorroboratingEpisodes: needEpisodes,
   }
   for (const row of rows) {
     const verdict = classifyCandidate(row, { store, limits })
@@ -122,12 +176,21 @@ export function planCandidateAutoReview(store, {
     plan.reasons[verdict.reason] = (plan.reasons[verdict.reason] ?? 0) + 1
     if (!enabled) { plan.manual += 1; continue }
     const auto = parsePayload(row).auto_review
-    if (verdict.tier === 'A') { plan.promote.push(row.id); continue }
+    if (verdict.tier === 'A') {
+      if (corroborationCount(store, row, { subjectId }) < needEpisodes) {
+        plan.corroborationPending.push(row.id)
+        continue
+      }
+      plan.promote.push(row.id)
+      continue
+    }
     if (verdict.tier === 'B') {
       if (normalizedLevel !== 'AB') { plan.manual += 1; continue }
       if (auto && auto.tier === 'B' && auto.state === 'provisional' && Number.isFinite(Number(auto.dueAt))) {
-        if (Number(auto.dueAt) <= Number(now)) plan.promoteDue.push(row.id)
-        else plan.waiting += 1
+        if (Number(auto.dueAt) <= Number(now)) {
+          if (corroborationCount(store, row, { subjectId }) < needEpisodes) plan.waiting += 1
+          else plan.promoteDue.push(row.id)
+        } else plan.waiting += 1
       } else {
         plan.markB.push(row.id)
       }
@@ -152,6 +215,8 @@ function ruleSnapshot(level, limits, now) {
     confidenceB: limits.confidenceB,
     kinds: [...CANDIDATE_AUTO_REVIEW_KINDS],
     bHoldMs: limits.bHoldMs,
+    minCorroboratingEpisodes: Number(limits?.minCorroboratingEpisodes
+      ?? CANDIDATE_AUTO_REVIEW_LIMITS.minCorroboratingEpisodes),
     at: now,
   }
 }
@@ -165,11 +230,12 @@ function ruleSnapshot(level, limits, now) {
  */
 export function runCandidateAutoReview(store, {
   subjectId = 'default', level = 'off', now = Date.now(), limits = CANDIDATE_AUTO_REVIEW_LIMITS,
+  minCorroboration = undefined,
 } = {}) {
-  const plan = planCandidateAutoReview(store, { subjectId, level, now, limits })
+  const plan = planCandidateAutoReview(store, { subjectId, level, now, limits, minCorroboration })
   const result = {
     ...plan, applied: plan.enabled,
-    promoted: [], promotedDue: [], markedB: [], blockedNow: [], errors: 0,
+    promoted: [], promotedDue: [], markedB: [], blockedNow: [], corroborationMarked: [], errors: 0,
   }
   if (!plan.enabled) return result
   if (!store || typeof store.getCandidate !== 'function') return result
@@ -234,13 +300,38 @@ export function runCandidateAutoReview(store, {
     result.markedB.push(id)
   }
 
+  // v2.38.0: 单 episode 佐证的 tier A 只标记「观察中」，不升级。
+  for (const id of plan.corroborationPending) {
+    const row = store.getCandidate(id)
+    if (!row || row.status !== 'candidate') continue
+    const payload = parsePayload(row)
+    if (payload.auto_review && payload.auto_review.state === 'corroboration_pending') continue
+    const episodes = corroborationEpisodeIds(store, row, { subjectId })
+    setCandidatePayload(store, id, {
+      ...payload,
+      auto_review: {
+        tier: 'A', state: 'corroboration_pending', since: now,
+        episodes: episodes.length, episodeIds: episodes.slice(0, 8),
+        need: plan.minCorroboratingEpisodes, level: plan.level,
+      },
+    }, now)
+    result.corroborationMarked.push(id)
+    if (typeof store.recordAudit === 'function') {
+      store.recordAudit(subjectId, 'candidate_auto_corroboration_pending', {
+        candidateId: id, episodes: episodes.length, need: plan.minCorroboratingEpisodes, rule,
+      })
+    }
+  }
+
   const changed = result.promoted.length + result.promotedDue.length + result.markedB.length
+    + result.corroborationMarked.length
   if (changed > 0 && typeof store.recordAudit === 'function') {
     store.recordAudit(subjectId, 'candidate_auto_review', {
       level: plan.level,
       promoted: result.promoted.length,
       promotedDue: result.promotedDue.length,
       markedB: result.markedB.length,
+      corroborationPending: result.corroborationMarked.length,
       blocked: result.blockedNow.length,
       total: plan.total,
       tiers: plan.tiers,

@@ -30,6 +30,7 @@ import { createSandboxReminderAdapter } from '../life-core/sandbox-reminder-adap
 import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
+import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-snapshot.mjs'
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
 import { affectToneLine } from '../life-core/affect-channel.mjs'
@@ -813,6 +814,10 @@ export function messageText(message) {
 // 每次组装时读最新契约。老 DSH / 测试没有 systemPrompt 服务时仍走 pre-step 块。
 export const PERSONA_SECTION_NAME = 'life:persona'
 export const PERSONA_SECTION_ORDER = 10150
+// v2.38.0 置顶块（owner 钉住的条目 + owner 人物卡）：系统提示词段，排在
+// life:persona 之后、persona suffix(10200) 之前。内容只在 pin/owner 变了才变。
+export const PINNED_SECTION_NAME = 'life:pinned'
+export const PINNED_SECTION_ORDER = 10160
 export const PERSONA_DIRECTIVE = '上面就是你的人设。回答主人时用这个人设的口吻说话，不用报告式的表格和清单（对方要表格或确有必要时除外）；工作类回答可以简练直接，但语气照这个来。'
 export const PERSONA_SAFETY_RULES = Object.freeze([
   '不替主人做决定，也不替主人行动。',
@@ -1183,6 +1188,30 @@ export function apply(ctx, config = {}) {
       }
     }
   } catch { personaSectionRegistered = false }
+  // v2.38.0 置顶块（参考 fatfish「pinned notes 永不过期、永远在 snapshot 里」）：
+  // owner 钉住的条目 + owner 人物卡 → DSH 系统提示词段 life:pinned（order 10160）。
+  // text 每次组装读最新，但只在 pin/owner 变时变化；没有内容返回 ''（不出块）。
+  let pinnedSectionRegistered = false
+  try {
+    const systemPrompt = typeof ctx.get === 'function' ? ctx.get('systemPrompt') : null
+    if (systemPrompt && typeof systemPrompt.section === 'function') {
+      const disposePinnedSection = systemPrompt.section({
+        name: PINNED_SECTION_NAME,
+        order: PINNED_SECTION_ORDER,
+        text: () => {
+          try {
+            return buildPinnedSectionText(loadPinnedSnapshot(store, subjectId))
+          } catch { return '' }
+        },
+      })
+      pinnedSectionRegistered = true
+      if (typeof ctx.effect === 'function') {
+        ctx.effect(() => () => {
+          try { if (typeof disposePinnedSection === 'function') disposePinnedSection() } catch {}
+        })
+      }
+    }
+  } catch { pinnedSectionRegistered = false }
   // NFR-03 / audit general items: rolling model budget, bounded encode loops,
   // window-diary backfill rate limit and the lease-unavailable alert tracker.
   // All limits are configurable via config/env; defaults are conservative.
@@ -2551,6 +2580,7 @@ export function apply(ctx, config = {}) {
       if (current && !cueSkip) {
         if (!contextEnabled) {
           // fastPath = !LIFE_CONTEXT_ENABLED: the 0.9.1 chain, byte-identical.
+          // fastPath = !LIFE_CONTEXT_ENABLED：0.9.1 链，字节一致（不传 v2.38 的多样性参数）
           hits = (await core.recall(current.content, { sessionId, turnId: String(turn ?? ''), budget: 3, subjectId }))
             .filter((hit) => hit.id !== current.id)
             .slice(0, 3)
@@ -2560,6 +2590,8 @@ export function apply(ctx, config = {}) {
           // injection budget 3. Only memories are candidates; no documents.
           const recalled = await core.recall(current.content, {
             sessionId, turnId: String(turn ?? ''), candidateLimit: SCORING_CONTEXT_V1.maxCandidates, now: clock(), subjectId,
+            mmr: recallQuality.mmr, mmrLambda: recallQuality.mmrLambda,
+            recentDecay: recallQuality.recentDecay, recentDecayHours: 24, recentDecayFactor: 0.7,
           })
           let candidates = (Array.isArray(recalled) ? recalled : [])
             .filter((hit) => hit && hit.id !== current.id)

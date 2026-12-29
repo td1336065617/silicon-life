@@ -30,6 +30,10 @@ export const RECALL_QUALITY_DEFAULTS = Object.freeze({
   shortCueChars: 8,
   shortCueFloor: 0.62,
   nearDuplicate: true,
+  // v2.38.0（参考 fatfish）：召回多样性（MMR）+ 别的对话窗口最近注入过的软衰减
+  mmr: true,
+  mmrLambda: 0.7,
+  recentDecay: true,
 })
 
 export const RECALL_QUALITY_LIMITS = Object.freeze({
@@ -39,6 +43,8 @@ export const RECALL_QUALITY_LIMITS = Object.freeze({
   shortCueFloorMax: 0.99,
   nearDuplicateJaccard: 0.7,
   nearDuplicateMinTokens: 3,
+  mmrLambdaMin: 0.3,
+  mmrLambdaMax: 0.95,
 })
 
 export const RECALL_QUALITY_ENV = Object.freeze({
@@ -47,6 +53,8 @@ export const RECALL_QUALITY_ENV = Object.freeze({
   nearDuplicate: 'LIFE_RECALL_NEAR_DUPLICATE',
   shortCueChars: 'LIFE_RECALL_SHORT_CUE_CHARS',
   shortCueFloor: 'LIFE_RECALL_SHORT_CUE_FLOOR',
+  mmr: 'LIFE_RECALL_MMR',
+  recentDecay: 'LIFE_RECALL_RECENT_DECAY',
 })
 
 /**
@@ -101,6 +109,12 @@ export function normalizeRecallQualitySettings(input = {}) {
       RECALL_QUALITY_DEFAULTS.shortCueFloor,
     ),
     nearDuplicate: boolOr(source.nearDuplicate, RECALL_QUALITY_DEFAULTS.nearDuplicate),
+    mmr: boolOr(source.mmr, RECALL_QUALITY_DEFAULTS.mmr),
+    mmrLambda: numberInRange(
+      source.mmrLambda, RECALL_QUALITY_LIMITS.mmrLambdaMin, RECALL_QUALITY_LIMITS.mmrLambdaMax,
+      RECALL_QUALITY_DEFAULTS.mmrLambda,
+    ),
+    recentDecay: boolOr(source.recentDecay, RECALL_QUALITY_DEFAULTS.recentDecay),
   }
 }
 
@@ -130,6 +144,10 @@ export function resolveRecallQualitySettings(section = null, env = process.env) 
   if (allowUncertain !== undefined) next.allowUncertain = allowUncertain
   const nearDuplicate = envBool(env, RECALL_QUALITY_ENV.nearDuplicate)
   if (nearDuplicate !== undefined) next.nearDuplicate = nearDuplicate
+  const mmr = envBool(env, RECALL_QUALITY_ENV.mmr)
+  if (mmr !== undefined) next.mmr = mmr
+  const recentDecay = envBool(env, RECALL_QUALITY_ENV.recentDecay)
+  if (recentDecay !== undefined) next.recentDecay = recentDecay
   const shortCueChars = envNumber(env, RECALL_QUALITY_ENV.shortCueChars)
   if (shortCueChars !== undefined) {
     next.shortCueChars = Math.round(numberInRange(

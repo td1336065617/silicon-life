@@ -11,7 +11,9 @@ import {
   classifyCandidate, planCandidateAutoReview, runCandidateAutoReview,
   undoCandidateAutoPromotion, normalizeCandidateAutoReviewLevel,
   CANDIDATE_AUTO_REVIEW_LIMITS,
+  corroborationCount, corroborationEpisodeIds,
 } from './candidate-auto-review.mjs'
+import { promoteCandidateToEntry } from './memory-entries.mjs'
 
 const NOW = 1_700_000_000_000
 const DAY = 24 * 60 * 60 * 1000
@@ -82,7 +84,7 @@ test('level A: tier A → memory_entries → promoted; B/C untouched; audit + ru
   add(store, 'cB', { kind: 'decision', confidence: 0.8 })
   add(store, 'cLow', { kind: 'fact', confidence: 0.5 })
 
-  const run = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+  const run = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW, minCorroboration: 1 })
   assert.deepEqual(run.promoted, ['cA'])
   assert.equal(store.getCandidate('cA').status, 'promoted')
   assert.equal(store.getCandidate('cB').status, 'candidate')
@@ -106,7 +108,7 @@ test('level A: tier A → memory_entries → promoted; B/C untouched; audit + ru
   assert.equal(summary[0].promoted, 1)
 
   // idempotent: same data, second run makes no change
-  const again = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+  const again = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW, minCorroboration: 1 })
   assert.equal(again.promoted.length, 0)
   assert.equal(store.listMemoryEntries('s1').items.length, 1)
   assert.equal(auditsOf(store, 'candidate_auto_promoted').length, 1)
@@ -117,7 +119,7 @@ test('level AB: B is provisional, due → promoted, waiting before due', () => {
   add(store, 'cB', { kind: 'decision', confidence: 0.8 })
   const hold = CANDIDATE_AUTO_REVIEW_LIMITS.bHoldMs
 
-  const first = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW })
+  const first = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW, minCorroboration: 1 })
   assert.deepEqual(first.markedB, ['cB'])
   assert.equal(store.getCandidate('cB').status, 'candidate')
   const payload = JSON.parse(store.getCandidate('cB').payload_json)
@@ -125,12 +127,12 @@ test('level AB: B is provisional, due → promoted, waiting before due', () => {
   assert.equal(payload.auto_review.state, 'provisional')
   assert.equal(payload.auto_review.dueAt, NOW + hold)
 
-  const before = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW + DAY })
+  const before = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW + DAY, minCorroboration: 1 })
   assert.equal(before.promotedDue.length, 0)
   assert.equal(before.markedB.length, 0)
   assert.equal(store.getCandidate('cB').status, 'candidate')
 
-  const due = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW + hold })
+  const due = runCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW + hold, minCorroboration: 1 })
   assert.deepEqual(due.promotedDue, ['cB'])
   assert.equal(store.getCandidate('cB').status, 'promoted')
   assert.equal(store.listMemoryEntries('s1').items.length, 1)
@@ -142,7 +144,7 @@ test('plan does not promote when level is off; dry-run counts tiers', () => {
   add(store, 'cA', { confidence: 0.95 })
   add(store, 'cB', { confidence: 0.8 })
   add(store, 'cLow', { confidence: 0.4 })
-  const plan = planCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW })
+  const plan = planCandidateAutoReview(store, { subjectId: 's1', level: 'AB', now: NOW, minCorroboration: 1 })
   assert.equal(plan.total, 3)
   assert.equal(plan.tiers.A, 1)
   assert.equal(plan.tiers.B, 1)
@@ -160,13 +162,13 @@ test('gate failure leaves candidate untouched and remembers blocked', () => {
   // by a recall guard on its source episode.
   store.addRecallGuard?.({ subjectId: 's1', targetKind: 'episode', targetId: 'e2', reason: 'test' })
   add(store, 'cA2', { kind: 'fact', confidence: 0.95, sourceRef: 'e2', content: '用户说决定以后每天跑步半小时。' })
-  const run = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+  const run = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW, minCorroboration: 1 })
   const blockedIds = run.blockedNow.map((b) => b.id)
   if (blockedIds.includes('cA2')) {
     assert.equal(store.getCandidate('cA2').status, 'candidate')
     const payload = JSON.parse(store.getCandidate('cA2').payload_json)
     assert.equal(payload.auto_review.state, 'blocked')
-    const again = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+    const again = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW, minCorroboration: 1 })
     assert.equal(again.blockedNow.length, 0)
   } else {
     // The guard API may not exist in this store build; then cA2 simply promotes.
@@ -178,7 +180,7 @@ test('gate failure leaves candidate untouched and remembers blocked', () => {
 test('undo: auto promotion flips back and tombstones the inserted entry', () => {
   const store = seed()
   add(store, 'cA', { confidence: 0.95 })
-  runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+  runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW, minCorroboration: 1 })
   const entry = store.listMemoryEntries('s1').items[0]
   const out = undoCandidateAutoPromotion(store, 'cA', { subjectId: 's1', now: NOW + 1 })
   assert.equal(out.ok, true)
@@ -191,4 +193,42 @@ test('undo: auto promotion flips back and tombstones the inserted entry', () => 
   // not promoted → refused
   const again = undoCandidateAutoPromotion(store, 'cA', { subjectId: 's1', now: NOW + 2 })
   assert.equal(again.ok, false)
+})
+
+test('v2.38: 跨 episode 佐证计数（distinct episode ids；同内容不同 episode 才加）', () => {
+  const store = seed()
+  add(store, 'cOne', { kind: 'fact', confidence: 0.95, content: '用户养了一只叫团子的猫。', sourceRef: 'e1' })
+  assert.equal(corroborationCount(store, store.getCandidate('cOne'), { subjectId: 's1' }), 1)
+  // 同一 episode 的重复候选不增加计数
+  add(store, 'cSameEp', { kind: 'fact', confidence: 0.95, content: '用户养了一只叫团子的猫。', sourceRef: 'e1' })
+  assert.equal(corroborationCount(store, store.getCandidate('cOne'), { subjectId: 's1' }), 1)
+  // 另一个 episode 说同一句话 → 2
+  add(store, 'cTwo', { kind: 'fact', confidence: 0.95, content: '用户养了一只叫团子的猫。', sourceRef: 'e2' })
+  assert.deepEqual(corroborationEpisodeIds(store, store.getCandidate('cOne'), { subjectId: 's1' }).sort(), ['e1', 'e2'])
+  assert.equal(corroborationCount(store, store.getCandidate('cOne'), { subjectId: 's1' }), 2)
+})
+
+test('v2.38: 自动升级要 >=2 个 episode 佐证；单 episode 只标 corroboration_pending', () => {
+  const store = seed()
+  add(store, 'cOnce', { kind: 'fact', confidence: 0.95, content: '用户养了一只叫团子的猫。', sourceRef: 'e1' })
+  const first = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW })
+  assert.equal(first.promoted.length, 0, '单 episode 不升级')
+  assert.deepEqual(first.corroborationPending, ['cOnce'])
+  assert.equal(store.getCandidate('cOnce').status, 'candidate')
+  assert.equal(JSON.parse(store.getCandidate('cOnce').payload_json).auto_review.state, 'corroboration_pending')
+  assert.equal(store.listMemoryEntries('s1').items.length, 0)
+
+  add(store, 'cTwice', { kind: 'fact', confidence: 0.95, content: '用户养了一只叫团子的猫。', sourceRef: 'e2' })
+  const second = runCandidateAutoReview(store, { subjectId: 's1', level: 'A', now: NOW + 1000 })
+  assert.ok(second.promoted.includes('cOnce'), '第二个 episode 佐证后升级')
+  assert.equal(store.getCandidate('cOnce').status, 'promoted')
+  assert.ok(store.listMemoryEntries('s1').items.length >= 1)
+})
+
+test('v2.38: owner 手动确认（promoteCandidateToEntry）不受佐证限制', () => {
+  const store = seed()
+  add(store, 'cMan', { kind: 'fact', confidence: 0.95, content: '用户喜欢喝乌龙茶。', sourceRef: 'e1' })
+  const out = promoteCandidateToEntry(store, store.getCandidate('cMan'), { now: NOW })
+  assert.equal(out.ok, true)
+  assert.equal(store.listMemoryEntries('s1').items.length, 1)
 })

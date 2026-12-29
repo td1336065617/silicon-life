@@ -14,7 +14,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { LifeStore } from '../life-core/index.mjs'
 import { writeUiSettings } from '../life-core/observability.mjs'
-import { apply, PERSONA_SECTION_NAME, PERSONA_SECTION_ORDER, PERSONA_DIRECTIVE, PERSONA_SAFETY_RULES } from './capture.js'
+import {
+  apply, PERSONA_SECTION_NAME, PERSONA_SECTION_ORDER, PERSONA_DIRECTIVE, PERSONA_SAFETY_RULES,
+  PINNED_SECTION_NAME, PINNED_SECTION_ORDER,
+} from './capture.js'
 import { openSharedSandboxStore } from './sandbox-tools.js'
 
 function fakeHostCtx({ withSystemPrompt = false, sections = [], saved = [] } = {}) {
@@ -115,8 +118,13 @@ test('v2.37: systemPrompt 可用时注册 life:persona 段（10150 < 10200），
   t.after(async () => { for (const dispose of host.effects.splice(0).reverse()) { try { await dispose() } catch {} } })
   apply(host.ctx, { root: dir, subjectId: 'default', logPath: join(dir, 'events.ndjson') })
 
-  assert.equal(sections.length, 1, 'exactly one persona section registered')
-  const section = sections[0]
+  // v2.38.0: 现在有两条系统提示词段（life:persona + life:pinned）；按名字找。
+  const section = sections.find((s) => s.name === PERSONA_SECTION_NAME)
+  assert.ok(section, 'persona section registered')
+  assert.equal(sections.filter((s) => s.name === PERSONA_SECTION_NAME).length, 1)
+  assert.ok(sections.some((s) => s.name === PINNED_SECTION_NAME), 'pinned section registered')
+  assert.equal(PINNED_SECTION_ORDER, 10160)
+  assert.ok(PINNED_SECTION_ORDER > PERSONA_SECTION_ORDER && PINNED_SECTION_ORDER < 10200)
   assert.equal(section.name, PERSONA_SECTION_NAME)
   assert.equal(PERSONA_SECTION_NAME, 'life:persona')
   assert.equal(section.order, PERSONA_SECTION_ORDER)
@@ -160,8 +168,9 @@ test('v2.37: 段文本每次求值读最新契约（改契约下一次组装生�
   const host = fakeHostCtx({ withSystemPrompt: true, sections })
   t.after(async () => { for (const dispose of host.effects.splice(0).reverse()) { try { await dispose() } catch {} } })
   apply(host.ctx, { root: dir, subjectId: 'default', logPath: join(dir, 'events.ndjson') })
-  assert.equal(sections.length, 1)
-  assert.ok(sections[0].text().includes('大肥鱼'))
+  const personaSection = sections.find((s) => s.name === PERSONA_SECTION_NAME)
+  assert.ok(personaSection)
+  assert.ok(personaSection.text().includes('大肥鱼'))
 
   const shared = openSharedSandboxStore(join(dir, 'life.db'))
   shared.store.createIdentityContract({
@@ -169,7 +178,7 @@ test('v2.37: 段文本每次求值读最新契约（改契约下一次组装生�
     voiceAndName: { name: '新名字', selfName: '我', tone: '新口吻' },
     approvedBy: 'owner', auditRef: 'test-persona-section-update',
   })
-  const text = sections[0].text()
+  const text = personaSection.text()
   assert.ok(text.includes('新名字'), 'text reads the latest contract')
   assert.ok(text.includes('新口吻'))
 })

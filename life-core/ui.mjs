@@ -2639,6 +2639,8 @@ ${docsTabMarkup(locale)}${graphTabMarkup(locale)}    </nav>
       <p class="hint">${tr('ui.1065')}</p>
       <label class="check"><input type="checkbox" id="recallNoiseGate" onchange="saveRecallQuality()"> ${tr('ui.1066')}</label>
       <label class="check"><input type="checkbox" id="recallAllowUncertain" onchange="saveRecallQuality()"> ${tr('ui.1067')}</label>
+      <label class="check"><input type="checkbox" id="recallMmr" onchange="saveRecallQuality()"> ${tr('ui.1101')}</label>
+      <label class="check"><input type="checkbox" id="recallRecentDecay" onchange="saveRecallQuality()"> ${tr('ui.1102')}</label>
       <div class="field-row">
         <label class="field-label" for="recallShortCueFloor">${tr('ui.1068')}</label>
         <input type="number" id="recallShortCueFloor" min="0.5" max="0.99" step="0.01" value="0.62" class="w-xs" onchange="saveRecallQuality()">
@@ -4525,6 +4527,10 @@ async function refreshSettings() {
       if (rqF) rqF.value = String((data.recallQuality && data.recallQuality.shortCueFloor != null) ? data.recallQuality.shortCueFloor : 0.62);
       const rqC = document.getElementById('recallShortCueChars');
       if (rqC) rqC.value = String((data.recallQuality && data.recallQuality.shortCueChars != null) ? data.recallQuality.shortCueChars : 8);
+      const rqMmr = document.getElementById('recallMmr');
+      if (rqMmr) rqMmr.checked = !data.recallQuality || data.recallQuality.mmr !== false;
+      const rqRd = document.getElementById('recallRecentDecay');
+      if (rqRd) rqRd.checked = !data.recallQuality || data.recallQuality.recentDecay !== false;
       const hEl = document.getElementById('habitsEnabled');
       if (hEl) hEl.checked = !data.habits || data.habits.enabled !== false;
       const nEl = document.getElementById('quietNotice');
@@ -4611,11 +4617,15 @@ async function saveRecallQuality() {
   const au = document.getElementById('recallAllowUncertain');
   const sf = document.getElementById('recallShortCueFloor');
   const sc = document.getElementById('recallShortCueChars');
+  const mm = document.getElementById('recallMmr');
+  const rd = document.getElementById('recallRecentDecay');
   await call('/api/settings/recall-quality', 'POST', {
     noiseGate: ng ? ng.checked : true,
     allowUncertain: au ? au.checked : false,
     shortCueFloor: sf ? Number(sf.value) : 0.62,
     shortCueChars: sc ? Number(sc.value) : 8,
+    mmr: mm ? mm.checked : true,
+    recentDecay: rd ? rd.checked : true,
   });
   refreshSettings();
 }

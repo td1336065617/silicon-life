@@ -25,7 +25,7 @@ const NOW = new Date(2026, 11, 25, 12, 0, 0).getTime()
 test('ui-settings: missing file -> defaults; write merges sections atomically with 0600', () => {
   const dir = mkdtempSync(join(tmpdir(), 'life-obs-'))
   try {
-    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {}, habits: {}, backgroundModel: {}, workspace: {}, hints: {}, processModel: {}, candidateAutoReview: { level: 'off' }, recallCooldown: { hours: 24 }, recallQuality: { noiseGate: true, allowUncertain: false, shortCueChars: 8, shortCueFloor: 0.62, nearDuplicate: true } })
+    assert.deepEqual(readUiSettings(dir), { version: 1, quietOrganize: {}, turnTail: {}, embed: {}, context: {}, habits: {}, backgroundModel: {}, workspace: {}, hints: {}, processModel: {}, candidateAutoReview: { level: 'off' }, recallCooldown: { hours: 24 }, recallQuality: { noiseGate: true, allowUncertain: false, shortCueChars: 8, shortCueFloor: 0.62, nearDuplicate: true, mmr: true, mmrLambda: 0.7, recentDecay: true } })
     const written = writeUiSettings(dir, { quietOrganize: { enabled: true, noticeSeenAt: 123 }, turnTail: { mode: 'transparent' } }, { now: 555 })
     assert.equal(written.quietOrganize.enabled, true)
     assert.equal(written.turnTail.mode, 'transparent')

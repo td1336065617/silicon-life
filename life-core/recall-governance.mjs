@@ -83,6 +83,20 @@ export function injectedWithinWindow(db, { subjectId = null, sessionId = null, s
   return out
 }
 
+/**
+ * v2.38.0 最近注入软衰减用：同一个 subject 内、**别的对话窗口**（session）最近
+ * 注入过的 id 集合（= 全 subject 窗口 − 当前 session 窗口）。当前 session 的
+ * 冷却由 v2.36 的 injectedWithinWindow(sessionId) 硬拦；这里只给别的窗口的
+ * 命中做软降权（×0.7），仍然可召回。没有 sessionId 时退化成全 subject 集合。
+ */
+export function injectedInOtherSessions(db, { subjectId = null, sessionId = null, sinceMs } = {}) {
+  const all = injectedWithinWindow(db, { subjectId, sinceMs })
+  if (!sessionId || all.size === 0) return all
+  const same = injectedWithinWindow(db, { subjectId, sessionId, sinceMs })
+  for (const id of same) all.delete(id)
+  return all
+}
+
 /** Episode ids that have at least one correction row (this subject only). */
 export function correctedEpisodeIds(db, subjectId = null) {
   const out = new Set()
