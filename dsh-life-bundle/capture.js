@@ -4021,8 +4021,14 @@ export function apply(ctx, config = {}) {
               const speaker = sessionSpeakers.get(sessionId)
               if (speaker) {
                 try {
+                  // v2.68.0：新卡初始好感度（relationDisplay.initialWeight / env；缺省 10 认识档）。
+                  let initialWeight
+                  try {
+                    const relDisplay = resolveRelationDisplaySettings(root ? readUiSettings(root).relationDisplay ?? null : null, process.env)
+                    initialWeight = relDisplay.initialWeight
+                  } catch { /* 回退 env/默认 */ }
                   const ensured = ensurePersonForSpeaker(store.db, {
-                    subjectId, externalId: speaker.id, displayName: speaker.name, now: clock(),
+                    subjectId, externalId: speaker.id, displayName: speaker.name, now: clock(), initialWeight,
                   })
                   if (ensured?.ok && ensured.created) {
                     try {

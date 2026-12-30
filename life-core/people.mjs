@@ -206,7 +206,7 @@ const DAY_MS = 24 * 3600 * 1000
  * 不碰 owner 的其他字段、不碰 weight/备注。
  */
 export function ensurePersonForSpeaker(db, {
-  subjectId = 'default', externalId, displayName = '', now = Date.now(),
+  subjectId = 'default', externalId, displayName = '', now = Date.now(), initialWeight,
 } = {}) {
   const sid = String(subjectId || 'default')
   const ext = cleanPersonText(externalId)
@@ -226,12 +226,16 @@ export function ensurePersonForSpeaker(db, {
   if (count >= PEOPLE_LIMITS.maxPeople) return { ok: false, code: PEOPLE_CODES.PERSON_LIMIT }
   const newId = `person:${randomUUID()}`
   // v2.68.0：新人物卡带初始好感度（initialWeight 默认 10 → 认识档），不是 NULL/默认 50 亲近。
-  const initialWeight = resolveRelationDisplaySettings(null, process.env).initialWeight
+  // 调用方（capture）可传 settings/env 解析后的 initialWeight；缺省回退 env+默认。
+  const seedRaw = Number(initialWeight)
+  const seedWeight = Number.isFinite(seedRaw)
+    ? Math.max(WEIGHT_MIN, Math.min(WEIGHT_MAX, Math.round(seedRaw)))
+    : resolveRelationDisplaySettings(null, process.env).initialWeight
   if (hasBandKeyColumn(db)) {
     db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
       static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at, band_key)
       VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, NULL, 0, 'initial', ?, ?, ?, ?, ?)`)
-      .run(newId, sid, ext, nameIn || ext, initialWeight, now, now, now, now, bandForWeight(initialWeight).id)
+      .run(newId, sid, ext, nameIn || ext, seedWeight, now, now, now, now, bandForWeight(seedWeight).id)
   } else {
     db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
       static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at)

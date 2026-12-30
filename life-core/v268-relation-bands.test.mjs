@@ -156,6 +156,11 @@ test('v2.68.0 初始好感度 initialWeight：新卡 10→认识档/initial；we
   assert.equal(created.person.band, 'known')
   assert.equal(created.person.bandKey, 'known')
   assert.equal(displayBandForPerson(created.person, { settings: {} }).id, 'known')
+  // 调用方（capture）可传 settings/env 解析后的 initialWeight；缺省回退 env 默认
+  const created2 = ensurePersonForSpeaker(store.db, { subjectId: 'default', externalId: 'qq-268-2', displayName: '熟人', now: 2500, initialWeight: 30 })
+  assert.equal(created2.person.weight, 30)
+  assert.equal(created2.person.band, 'familiar')
+  assert.equal(created2.person.bandKey, 'familiar')
 
   // weight NULL（auto 未算出来）→ 展示用 initialWeight（10 认识），不是 50 亲近
   const nullPerson = { isOwner: false, weight: null, bandKey: '' }
