@@ -20,6 +20,7 @@ import {
   normalizeRecallSessionBudgetChars, RECALL_SESSION_BUDGET,
 } from './recall-governance.mjs'
 import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './recall-quality-gate.mjs'
+import { normalizeRelationDisplaySettings, resolveRelationDisplaySettings } from './people-rules.mjs'
 import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { resolveModelBudgetLimits } from './budget.mjs'
 import { PROCESS_LIMITS, PROCESS_NAMES, readProcessSwitches, processEnabled } from './process-runner.mjs'
@@ -113,6 +114,8 @@ function normalizeSettings(raw) {
   // v2.23.0: recall-quality gates (cue noise / uncertain tier / short-cue floor / near-dup).
   const recallQuality = isPlain(input.recallQuality) ? input.recallQuality : {}
   out.recallQuality = normalizeRecallQualitySettings(recallQuality)
+  // v2.68.0: 关系展示设置（普通用户上限 / 初始好感度 / 迟滞 / 专属联结文案）.
+  out.relationDisplay = normalizeRelationDisplaySettings(input.relationDisplay)
   // v2.43.0: D5 emotion → memory boost (default off; only affects episode-decay).
   if (typeof input.emotionMemoryBoost === 'boolean') out.emotionMemoryBoost = input.emotionMemoryBoost
   // v2.53.0: 回忆条目「何时 · 在哪 · 在做什么」抬头开关（默认开；false 关）。
@@ -150,6 +153,7 @@ export function writeUiSettings(root, patch = {}, { now = Date.now() } = {}) {
     candidateAutoReview: { ...current.candidateAutoReview, ...(isPlain(patch.candidateAutoReview) ? patch.candidateAutoReview : {}) },
     recallCooldown: { ...current.recallCooldown, ...(isPlain(patch.recallCooldown) ? patch.recallCooldown : {}) },
     recallQuality: { ...current.recallQuality, ...(isPlain(patch.recallQuality) ? patch.recallQuality : {}) },
+    relationDisplay: { ...current.relationDisplay, ...(isPlain(patch.relationDisplay) ? patch.relationDisplay : {}) },
     // v2.43.0: D5 情绪→记忆权重开关（布尔；只在 episode-decay 生效）.
     ...(patch.emotionMemoryBoost !== undefined ? { emotionMemoryBoost: patch.emotionMemoryBoost } : {}),
     // v2.53.0: 回忆场景/时间抬头开关（布尔或 {enabled}；默认开）.
@@ -993,6 +997,8 @@ export function publicSettings(root, { env = process.env, config = {} } = {}) {
     recallCooldown: { hours: settings.recallCooldown?.hours ?? RECALL_COOLDOWN.defaultHours },
     // v2.23.0: recall-quality gates (effective view; env override wins).
     recallQuality: resolveRecallQualitySettings(settings.recallQuality ?? null, env),
+    // v2.68.0: 关系展示设置（有效视图；env 覆盖 wins）.
+    relationDisplay: resolveRelationDisplaySettings(settings.relationDisplay ?? null, env),
     // v2.43.0: D5 emotion → memory boost (effective view; env override wins).
     emotionMemoryBoost: resolveEmotionMemoryBoost(settings, env),
     // v2.57.0: 注入治理 2.0 —— 工作模式 / 每会话字数预算 / 拉模式工具（有效视图，env 优先）.

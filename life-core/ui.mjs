@@ -93,6 +93,7 @@ import { normalizeRecallQualitySettings, resolveRecallQualitySettings } from './
 import { resolveEmotionMemoryBoost } from './emotion-memory.mjs'
 import { recentQqbotC2cSpeaker } from './qqbot-prefs.mjs'
 import { computeObservability, readUiSettings, writeUiSettings, publicSettings, resolveUiLocale } from './observability.mjs'
+import { displayBandForPerson, resolveRelationDisplaySettings } from './people-rules.mjs'
 import { t as translate, LOCALES, MESSAGES } from './i18n.mjs'
 import { normalizeIdentityInput, buildIdentitySummary, isSafeAvatarName } from './identity-summary.mjs'
 import { describeIdentityAppearance } from './identity-vision.mjs'
@@ -869,7 +870,7 @@ function openGuardedLifeStore(dbPath, options = {}) {
 // exists, instead of going through the conflict module's ensure-on-write).
 const LEGACY_QUARANTINE_EVENT = 'legacy_diary_quarantined'
 const LEGACY_QUARANTINE_MARK_PREFIX = 'legacy-quarantine:diary:'
-const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.1108", "ui.1109", "ui.1110", "ui.1113", "ui.1117", "ui.1118", "ui.1120", "ui.1121", "ui.1122", "ui.1123", "ui.1124", "ui.1125", "ui.1136", "ui.1137", "ui.1138", "ui.1139", "ui.1140", "ui.1141", "ui.1142", "ui.1143", "ui.1144", "ui.1145", "ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963", "ui.1051", "ui.1052", "ui.1055", "ui.1056", "ui.1057", "ui.1058", "ui.1059", "ui.1060", "ui.1061", "ui.1062", "ui.982", "ui.1013", "ui.978", "ui.979", "ui.980", "ui.981", "ui.982", "ui.983", "ui.987", "ui.988", "ui.992", "ui.993", "ui.994", "ui.995", "ui.996", "ui.997", "ui.1006", "ui.1007", "ui.1009", "ui.1010", "ui.1011", "ui.1013", "ui.1016", "ui.1017", "ui.1018", "ui.1019", "ui.1020", "ui.1021", "ui.1022", "ui.1023", "ui.1024", "ui.1026", "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1096", "ui.1098", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1159", "ui.1162", "ui.1163", "ui.1170", "ui.1171", "ui.1172", "ui.1173", "ui.1175", "ui.1176", "ui.1177", "ui.1178", "ui.1179", "ui.1180", "ui.1181", "ui.1182", "ui.1183", "ui.1184", "ui.1185", "ui.1186", "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199", "ui.1202", "ui.1203", "ui.1204", "ui.1205", "ui.1206", "ui.1207", "ui.1208", "ui.1209", "ui.1210", "ui.1211", "ui.1212", "ui.1213", "ui.1214", "ui.1215", "ui.1216", "ui.1217", "ui.1218", "ui.1219", "ui.1220", "ui.1242", "ui.1243", "ui.1244", "ui.1245", "ui.1246", "ui.1247", "ui.1248", "ui.1249", "ui.1250", "ui.1086", "ui.1087", "ui.1253", "ui.1254", "ui.1255", "ui.1256", "ui.1257", "ui.1258", "ui.1259", "ui.1260"])
+const CLIENT_I18N_KEYS = Object.freeze(["ui.1105", "ui.1106", "ui.1107", "ui.1108", "ui.1109", "ui.1110", "ui.1113", "ui.1117", "ui.1118", "ui.1120", "ui.1121", "ui.1122", "ui.1123", "ui.1124", "ui.1125", "ui.1136", "ui.1137", "ui.1138", "ui.1139", "ui.1140", "ui.1141", "ui.1142", "ui.1143", "ui.1144", "ui.1145", "ui.305", "ui.306", "ui.307", "ui.308", "ui.309", "ui.310", "ui.311", "ui.312", "ui.313", "ui.314", "ui.315", "ui.316", "ui.317", "ui.318", "ui.319", "ui.320", "ui.321", "ui.322", "ui.323", "ui.324", "ui.325", "ui.326", "ui.327", "ui.328", "ui.329", "ui.330", "ui.331", "ui.332", "ui.333", "ui.334", "ui.335", "ui.336", "ui.337", "ui.338", "ui.339", "ui.340", "ui.341", "ui.342", "ui.343", "ui.344", "ui.345", "ui.346", "ui.347", "ui.348", "ui.349", "ui.350", "ui.351", "ui.352", "ui.353", "ui.354", "ui.355", "ui.356", "ui.357", "ui.358", "ui.359", "ui.360", "ui.361", "ui.362", "ui.363", "ui.364", "ui.365", "ui.366", "ui.367", "ui.368", "ui.369", "ui.370", "ui.371", "ui.372", "ui.373", "ui.374", "ui.375", "ui.376", "ui.377", "ui.378", "ui.379", "ui.380", "ui.381", "ui.382", "ui.383", "ui.384", "ui.385", "ui.386", "ui.387", "ui.388", "ui.389", "ui.390", "ui.391", "ui.392", "ui.393", "ui.394", "ui.395", "ui.396", "ui.397", "ui.398", "ui.399", "ui.400", "ui.401", "ui.402", "ui.403", "ui.404", "ui.405", "ui.406", "ui.407", "ui.408", "ui.409", "ui.410", "ui.411", "ui.412", "ui.413", "ui.414", "ui.415", "ui.416", "ui.417", "ui.418", "ui.419", "ui.420", "ui.421", "ui.422", "ui.423", "ui.424", "ui.425", "ui.426", "ui.427", "ui.428", "ui.429", "ui.430", "ui.431", "ui.432", "ui.433", "ui.434", "ui.435", "ui.436", "ui.437", "ui.438", "ui.439", "ui.440", "ui.441", "ui.442", "ui.443", "ui.444", "ui.445", "ui.446", "ui.447", "ui.448", "ui.449", "ui.450", "ui.451", "ui.452", "ui.453", "ui.454", "ui.455", "ui.456", "ui.457", "ui.458", "ui.459", "ui.460", "ui.461", "ui.462", "ui.464", "ui.465", "ui.466", "ui.467", "ui.468", "ui.469", "ui.470", "ui.471", "ui.472", "ui.473", "ui.474", "ui.475", "ui.476", "ui.477", "ui.478", "ui.479", "ui.480", "ui.481", "ui.482", "ui.483", "ui.484", "ui.485", "ui.486", "ui.487", "ui.488", "ui.489", "ui.490", "ui.491", "ui.492", "ui.493", "ui.494", "ui.495", "ui.496", "ui.497", "ui.498", "ui.499", "ui.500", "ui.501", "ui.502", "ui.503", "ui.504", "ui.505", "ui.506", "ui.507", "ui.508", "ui.509", "ui.510", "ui.511", "ui.512", "ui.513", "ui.514", "ui.515", "ui.516", "ui.517", "ui.518", "ui.519", "ui.520", "ui.521", "ui.522", "ui.523", "ui.524", "ui.525", "ui.526", "ui.527", "ui.528", "ui.529", "ui.530", "ui.531", "ui.532", "ui.533", "ui.534", "ui.535", "ui.536", "ui.537", "ui.538", "ui.539", "ui.540", "ui.541", "ui.542", "ui.543", "ui.544", "ui.545", "ui.546", "ui.547", "ui.548", "ui.549", "ui.550", "ui.551", "ui.552", "ui.553", "ui.554", "ui.555", "ui.556", "ui.557", "ui.558", "ui.559", "ui.560", "ui.561", "ui.562", "ui.563", "ui.564", "ui.565", "ui.566", "ui.567", "ui.568", "ui.569", "ui.570", "ui.571", "ui.572", "ui.573", "ui.574", "ui.575", "ui.576", "ui.577", "ui.578", "ui.579", "ui.580", "ui.581", "ui.582", "ui.583", "ui.584", "ui.585", "ui.586", "ui.587", "ui.588", "ui.589", "ui.590", "ui.591", "ui.592", "ui.593", "ui.594", "ui.595", "ui.596", "ui.597", "ui.598", "ui.599", "ui.600", "ui.601", "ui.602", "ui.603", "ui.604", "ui.605", "ui.606", "ui.607", "ui.608", "ui.609", "ui.610", "ui.611", "ui.612", "ui.613", "ui.614", "ui.615", "ui.616", "ui.617", "ui.618", "ui.619", "ui.620", "ui.621", "ui.622", "ui.623", "ui.624", "ui.625", "ui.626", "ui.627", "ui.628", "ui.629", "ui.630", "ui.631", "ui.632", "ui.633", "ui.634", "ui.635", "ui.636", "ui.637", "ui.638", "ui.639", "ui.640", "ui.641", "ui.642", "ui.643", "ui.644", "ui.645", "ui.646", "ui.647", "ui.648", "ui.649", "ui.650", "ui.651", "ui.652", "ui.653", "ui.654", "ui.655", "ui.656", "ui.657", "ui.658", "ui.659", "ui.660", "ui.661", "ui.662", "ui.663", "ui.664", "ui.665", "ui.666", "ui.667", "ui.668", "ui.669", "ui.670", "ui.671", "ui.672", "ui.673", "ui.674", "ui.675", "ui.676", "ui.677", "ui.678", "ui.679", "ui.680", "ui.681", "ui.682", "ui.683", "ui.684", "ui.685", "ui.686", "ui.687", "ui.688", "ui.689", "ui.690", "ui.691", "ui.692", "ui.693", "ui.694", "ui.695", "ui.696", "ui.697", "ui.698", "ui.699", "ui.700", "ui.701", "ui.702", "ui.703", "ui.704", "ui.705", "ui.706", "ui.707", "ui.708", "ui.709", "ui.710", "ui.711", "ui.712", "ui.713", "ui.714", "ui.715", "ui.716", "ui.717", "ui.718", "ui.719", "ui.720", "ui.721", "ui.722", "ui.723", "ui.724", "ui.725", "ui.726", "ui.727", "ui.728", "ui.729", "ui.730", "ui.731", "ui.732", "ui.733", "ui.734", "ui.735", "ui.736", "ui.737", "ui.738", "ui.739", "ui.740", "ui.741", "ui.742", "ui.743", "ui.744", "ui.745", "ui.746", "ui.747", "ui.748", "ui.749", "ui.750", "ui.751", "ui.752", "ui.753", "ui.754", "ui.755", "ui.756", "ui.757", "ui.758", "ui.759", "ui.760", "ui.761", "ui.762", "ui.763", "ui.764", "ui.765", "ui.766", "ui.767", "ui.768", "ui.769", "ui.770", "ui.771", "ui.772", "ui.773", "ui.774", "ui.775", "ui.776", "ui.777", "ui.778", "ui.779", "ui.780", "ui.781", "ui.782", "ui.783", "ui.784", "ui.785", "ui.786", "ui.787", "ui.788", "ui.789", "ui.790", "ui.791", "ui.792", "ui.793", "ui.794", "ui.795", "ui.796", "ui.797", "ui.798", "ui.799", "ui.800", "ui.801", "ui.802", "ui.803", "ui.804", "ui.805", "ui.806", "ui.807", "ui.808", "ui.809", "ui.810", "ui.811", "ui.812", "ui.813", "ui.814", "ui.815", "ui.902", "ui.903", "ui.904", "ui.905", "ui.908", "ui.909", "ui.910", "ui.914", "ui.919", "ui.924", "ui.925", "ui.926", "ui.927", "ui.929", "ui.937", "ui.938", "ui.939", "ui.940", "ui.941", "ui.942", "ui.943", "ui.946", "ui.947", "punct.listSep", "punct.semicolon", "punct.colon", "punct.parenOpen", "punct.parenClose", "punct.comma", "groups.deleteTargetsUncovered", "ui.949", "ui.952", "ui.953", "ui.954", "ui.955", "ui.956", "ui.958", "ui.959", "ui.960", "ui.961", "ui.963", "ui.1051", "ui.1052", "ui.1055", "ui.1056", "ui.1057", "ui.1058", "ui.1059", "ui.1060", "ui.1061", "ui.1062", "ui.982", "ui.1013", "ui.978", "ui.979", "ui.980", "ui.981", "ui.982", "ui.983", "ui.987", "ui.988", "ui.992", "ui.993", "ui.994", "ui.995", "ui.996", "ui.997", "ui.1006", "ui.1007", "ui.1009", "ui.1010", "ui.1011", "ui.1013", "ui.1016", "ui.1017", "ui.1018", "ui.1019", "ui.1020", "ui.1021", "ui.1022", "ui.1023", "ui.1024", "ui.1026", "ui.1034", "ui.1041", "ui.1042", "ui.1043", "ui.1075", "ui.1076", "ui.1077", "ui.1078", "ui.1079", "ui.1080", "ui.1090", "ui.1091", "ui.1092", "ui.1093", "ui.1094", "ui.1096", "ui.1098", "ui.1103", "ui.1104", "ui.1126", "ui.1127", "ui.1130", "ui.1147", "ui.1148", "ui.1149", "ui.1150", "ui.1151", "ui.1152", "ui.1153", "ui.1154", "ui.1155", "ui.1156", "ui.1157", "ui.1159", "ui.1162", "ui.1163", "ui.1170", "ui.1171", "ui.1172", "ui.1173", "ui.1175", "ui.1176", "ui.1177", "ui.1178", "ui.1179", "ui.1180", "ui.1181", "ui.1182", "ui.1183", "ui.1184", "ui.1185", "ui.1186", "ui.1187", "ui.1188", "ui.1190", "ui.1192", "ui.1193", "ui.1194", "ui.1195", "ui.1197", "ui.1198", "ui.1199", "ui.1202", "ui.1203", "ui.1204", "ui.1205", "ui.1206", "ui.1207", "ui.1208", "ui.1209", "ui.1210", "ui.1211", "ui.1212", "ui.1213", "ui.1214", "ui.1215", "ui.1216", "ui.1217", "ui.1218", "ui.1219", "ui.1220", "ui.1242", "ui.1243", "ui.1244", "ui.1245", "ui.1246", "ui.1247", "ui.1248", "ui.1249", "ui.1250", "ui.1086", "ui.1087", "ui.1253", "ui.1254", "ui.1255", "ui.1256", "ui.1257", "ui.1258", "ui.1259", "ui.1260", "ui.1264", "ui.1265", "ui.1266"])
 const SUBJECT_EXPRESSION_NOTE_KEY = 'ui.830'
 const READ_LIMIT_DEFAULT = 50
 const READ_LIMIT_MAX = 200
@@ -4581,7 +4582,7 @@ function peopleOwnerForm(p) {
   const meta = el('div', 'item-meta');
   meta.appendChild(el('b', null, String(p.displayName || T('ui.1130'))));
   meta.appendChild(badge(T('ui.1098'), 'info'));
-  if (p.band) meta.appendChild(badge(selfBandLabel(p.band), 'info'));
+  if (p.band) meta.appendChild(badge(selfBandLabel(p.displayBand || p.band), 'info'));
   card.appendChild(meta);
 
   const displayName = document.createElement('input'); displayName.maxLength = 40; displayName.value = p.displayName || ''; displayName.placeholder = T('ui.1130'); displayName.style.width = '12em';
@@ -4658,7 +4659,7 @@ function peopleOthersTable(others) {
     return [
       String(p.displayName || p.alias || T('ui.1130')),
       ids.length > 0 ? ids.join(', ') : T('ui.1130'),
-      p.band ? selfBandLabel(p.band) : T('ui.1130'),
+      p.band ? selfBandLabel(p.displayBand || p.band) : T('ui.1130'),
       p.lastSeenAt ? fmtTime(p.lastSeenAt) : T('ui.1130'),
     ];
   });
@@ -5302,7 +5303,8 @@ function graphEvidenceRow(entry) {
 }
 /* ---- v2.47.0: 我的关系（以我为中心）—— 只读派生视图 ---- */
 function selfBandLabel(band) {
-  return band === 'passing' ? T('ui.1105') : band === 'known' ? T('ui.1106') : band === 'familiar' ? T('ui.1107')
+  return band === 'deeply_distant' ? T('ui.1266') : band === 'strongly_distant' ? T('ui.1265') : band === 'distant' ? T('ui.1264')
+    : band === 'passing' ? T('ui.1105') : band === 'known' ? T('ui.1106') : band === 'familiar' ? T('ui.1107')
     : band === 'important' ? T('ui.1109') : band === 'unforgettable' ? T('ui.1110') : T('ui.1108');
 }
 function selfEventKindLabel(kind) {
@@ -5374,11 +5376,11 @@ function personDetailCard(p, opts) {
   const head = el('div', 'item-meta');
   head.appendChild(el('b', null, String(p.displayName || p.alias || T('ui.1130'))));
   if (p.isOwner) head.appendChild(badge(T('ui.1098'), 'info'));
-  if (p.band) head.appendChild(badge(selfBandLabel(p.band), 'info'));
+  if (p.band) head.appendChild(badge(selfBandLabel(p.displayBand || p.band), 'info'));
   card.appendChild(head);
   card.appendChild(personKvRow(T('ui.1202'), p.alias));
   card.appendChild(personKvRow(T('ui.1091'), p.relation));
-  if (p.band) card.appendChild(personKvRow(T('ui.1203'), selfBandLabel(p.band)));
+  if (p.band) card.appendChild(personKvRow(T('ui.1203'), selfBandLabel(p.displayBand || p.band)));
   if (p.note) card.appendChild(personKvRow(T('ui.1094'), p.note));
   if (p.staticNote) card.appendChild(personKvRow(T('ui.1103'), p.staticNote));
   if (p.dynamicNote) card.appendChild(personKvRow(T('ui.1104'), p.dynamicNote));
@@ -5449,7 +5451,7 @@ function renderSelfRelations(data) {
       nameCell,
       p.alias ? String(p.alias) : T('ui.1130'),
       p.relation ? String(p.relation) : T('ui.1130'),
-      p.band ? selfBandLabel(p.band) : T('ui.1130'),
+      p.band ? selfBandLabel(p.displayBand || p.band) : T('ui.1130'),
       noteCell,
       String(Number(p.eventCount) || 0),
       actCell,
@@ -5843,10 +5845,10 @@ function renderSelfRadial(data) {
   if (people.length === 0 && things.length === 0) { wrap.appendChild(el('div', 'empty', T('ui.1197'))); return; }
   const W = 660; const H = 560; const cx = W / 2; const cy = H / 2;
   const svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, class: 'graph-svg', role: 'img', 'aria-label': T('ui.1198') });
-  const order = ['unforgettable', 'important', 'close', 'familiar', 'known', 'passing'];
-  const ring = { unforgettable: 96, important: 118, close: 140, familiar: 162, known: 184, passing: 206 };
+  const order = ['unforgettable', 'important', 'close', 'familiar', 'known', 'passing', 'distant', 'strongly_distant', 'deeply_distant'];
+  const ring = { unforgettable: 96, important: 118, close: 140, familiar: 162, known: 184, passing: 206, distant: 228, strongly_distant: 250, deeply_distant: 272 };
   const sorted = people.slice().sort(function (a, b) {
-    const ia = order.indexOf(a && a.band); const ib = order.indexOf(b && b.band);
+    const ia = order.indexOf(a && (a.displayBand || a.band)); const ib = order.indexOf(b && (b.displayBand || b.band));
     return (ia === -1 ? 9 : ia) - (ib === -1 ? 9 : ib);
   });
   const edgeLayer = svgEl('g', { class: 'graph-edges' });
@@ -5854,13 +5856,13 @@ function renderSelfRadial(data) {
   const nodeLayer = svgEl('g', { class: 'graph-nodes' });
   for (let i = 0; i < sorted.length; i++) {
     const p = sorted[i] || {};
-    const rad = ring[p.band] || 150;
+    const rad = ring[p.displayBand || p.band] || 150;
     const angle = -Math.PI / 2 + (i / Math.max(1, sorted.length)) * Math.PI * 2;
     const x = cx + Math.cos(angle) * rad;
     const y = cy + Math.sin(angle) * rad;
     edgeLayer.appendChild(svgEl('line', { x1: cx, y1: cy, x2: x.toFixed(1), y2: y.toFixed(1), class: 'gedge' }));
     // v2.54.0：连线上写关系（没有关系名就写档位名）
-    const relText = p.relation ? String(p.relation) : (p.band ? selfBandLabel(p.band) : '');
+    const relText = p.relation ? String(p.relation) : (p.band ? selfBandLabel(p.displayBand || p.band) : '');
     if (relText) {
       edgeLabelLayer.appendChild(svgEl('text', {
         x: ((cx + x) / 2).toFixed(1), y: ((cy + y) / 2 - 4).toFixed(1),
@@ -5875,7 +5877,7 @@ function renderSelfRadial(data) {
     node.appendChild(svgEl('circle', { r: 18, class: 'hit' }));
     node.appendChild(svgEl('circle', { r: 10 }));
     node.appendChild(svgEl('text', { y: 25, 'text-anchor': 'middle', class: 'gnode-label' }, name.length > 8 ? name.slice(0, 8) + '…' : name));
-    const tip = name + (p.band ? ' · ' + selfBandLabel(p.band) : '') + (p.relation ? ' · ' + String(p.relation) : '');
+    const tip = name + (p.band ? ' · ' + selfBandLabel(p.displayBand || p.band) : '') + (p.relation ? ' · ' + String(p.relation) : '');
     node.appendChild(svgEl('title', null, tip));
     node.addEventListener('click', function () { selfRelationShowPerson(p); });
     node.addEventListener('keydown', function (ev) {
@@ -5988,7 +5990,7 @@ function renderNow() {
     const selfName = String(voice.selfName || self.selfName || '');
     if (selfName) nameLine.appendChild(document.createTextNode(T('punct.parenOpen') + selfName + T('punct.parenClose')));
     head.appendChild(nameLine);
-    if (owner && owner.band) head.appendChild(badge(T('ui.1185', { band: selfBandLabel(owner.band) }), 'info'));
+    if (owner && owner.band) head.appendChild(badge(T('ui.1185', { band: selfBandLabel(owner.displayBand || owner.band) }), 'info'));
   }
   const badges = document.getElementById('nowBadges');
   if (badges) {
@@ -6037,7 +6039,7 @@ function renderNow() {
       if (owner.isOwner) { nameCell.appendChild(document.createTextNode(' ')); nameCell.appendChild(badge(T('ui.1098'), 'info')); }
       relBox.appendChild(lifeTable(
         [{ label: T('ui.1126') }, { label: T('ui.1203') }, { label: T('ui.1091') }, { label: T('ui.1220') }],
-        [[nameCell, owner.band ? selfBandLabel(owner.band) : T('ui.1130'), owner.relation ? String(owner.relation) : T('ui.1130'), latest]],
+        [[nameCell, owner.band ? selfBandLabel(owner.displayBand || owner.band) : T('ui.1130'), owner.relation ? String(owner.relation) : T('ui.1130'), latest]],
       ));
     }
   }
@@ -7661,6 +7663,14 @@ async function loadDocProposals() {
         // v2.35.0: 人物档案（谁在跟它说话）——读取列表；owner 标记也在其中。
         let people = []
         try { people = listPeople(store.db, { subjectId: readSubjectParam(url) }) } catch { people = [] }
+        // v2.68.0: 展示档位（普通用户上限 / owner 专属联结；只读展示，不改账本）。
+        try {
+          const relDisplay = resolveRelationDisplaySettings(readUiSettings(sleepStateRoot)?.relationDisplay ?? null, process.env)
+          people = people.map((p) => {
+            const d = displayBandForPerson(p, { settings: relDisplay })
+            return { ...p, displayBand: d.id, displayBandLabel: d.name }
+          })
+        } catch { /* best effort */ }
         return json(res, 200, { ok: true, people })
       }
       if (req.method === 'GET' && url.pathname === '/api/people/recent-speaker') {

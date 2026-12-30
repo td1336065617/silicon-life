@@ -18,6 +18,7 @@ import { Ledger } from './ledger.mjs'
 import { detachHabitEvidence, parseHabitSidecar } from './habit-strength.mjs'
 import { deleteEpisodeGistsForEpisode } from './episode-gists.mjs'
 import { listPeople, getPerson, findPersonByExternal, getOwner, upsertPerson, setPersonOwner, deletePerson, resolvePersonBySpeaker, ensurePersonForSpeaker, prunePeople } from './people.mjs'
+import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 import { getSessionMemoryMode, setSessionMemoryMode, clearSessionMemoryMode, listSessionMemoryModes, isValidSessionMemoryMode } from './session-modes.mjs'
 
 export { normalizeConfidence, CONFIDENCE_LEVELS }
@@ -2460,14 +2461,18 @@ export class LifeStore {
       }
       const result = this.db.prepare(`INSERT OR IGNORE INTO people
         (id, subject_id, external_id, external_ids_json, display_name, alias, relation, weight, note, is_owner, created_at, updated_at,
-         static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at, last_seen_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
+         static_note, dynamic_note, weight_source, weight_parts_json, weight_updated_at, last_seen_at, band_key)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(
         row.id, subjectId, row.external_id ?? null, JSON.stringify(extraIds), row.display_name ?? '', row.alias ?? null, row.relation ?? null,
         row.weight === null || row.weight === undefined ? null : Number(row.weight), row.note ?? null,
         Number(row.is_owner) || 0, Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now(),
         row.static_note ?? null, row.dynamic_note ?? null, row.weight_source ?? null,
         row.weight_parts_json ?? null, row.weight_updated_at ?? null,
-        row.last_seen_at === null || row.last_seen_at === undefined ? null : Number(row.last_seen_at))
+        row.last_seen_at === null || row.last_seen_at === undefined ? null : Number(row.last_seen_at),
+        // v2.68.0 (v18)：band_key 账本；旧备份没有这一列 → 按 weight 补落档。
+        typeof row.band_key === 'string' && row.band_key
+          ? row.band_key
+          : bandForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : Number(row.weight)).id)
       if (result.changes === 1) people += 1
       else if (Number(row.is_owner) === 1 && !this.db.prepare('SELECT 1 AS found FROM people WHERE id = ?').get(row.id)) {
         // v2.44.0 审计 P2-6: 撞 idx_people_owner（目标已有别的 owner）被 INSERT OR IGNORE

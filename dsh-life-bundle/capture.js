@@ -48,7 +48,7 @@ import { getSharedWriter, openSharedSandboxStore } from './sandbox-tools.js'
 import { buildSelfStateWindow } from '../life-core/self-state-window.mjs'
 import { buildIdentitySummary } from '../life-core/identity-summary.mjs'
 import { loadPinnedSnapshot, buildPinnedSectionText } from '../life-core/pinned-snapshot.mjs'
-import { personBand, bandToneLine } from '../life-core/people-rules.mjs'
+import { bandToneLine, displayBandForPerson, resolveRelationDisplaySettings } from '../life-core/people-rules.mjs'
 import { ensurePersonForSpeaker, resolvePersonBySpeaker } from '../life-core/people.mjs'
 import { isIdentityImageCue, loadIdentityImage } from '../life-core/identity-image.mjs'
 import { generateInitiatives, takeApprovedInitiative } from '../life-core/initiative.mjs'
@@ -2710,7 +2710,11 @@ export function apply(ctx, config = {}) {
         let bandLine = ''
         try {
           const owner = typeof store.getPersonOwner === 'function' ? store.getPersonOwner(subjectId) : null
-          if (owner) bandLine = bandToneLine(personBand(owner))
+          // v2.68.0：展示档位（owner → 专属联结；其他 → 封顶展示；不改账本）。
+          if (owner) {
+            const relDisplay = resolveRelationDisplaySettings(root ? readUiSettings(root).relationDisplay ?? null : null, process.env)
+            bandLine = bandToneLine(displayBandForPerson(owner, { settings: relDisplay }))
+          }
         } catch { bandLine = '' }
         const tone = bandLine
           ? (moodLine && moodLine.text

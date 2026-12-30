@@ -38,12 +38,13 @@ import { dirname, join } from 'node:path'
 import { createHash, randomUUID } from 'node:crypto'
 import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
+import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 17
+export const CURRENT_SCHEMA_VERSION = 18
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -1025,6 +1026,28 @@ export function ensureV17Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v18 (v2.68.0): people.band_key（关系档位账本；迟滞落档结果）                 */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.68.0：people.band_key —— 关系档位账本（迟滞落档的结果，展示层不改它）。
+ * 迁移时把旧行按当前 weight 落档写入（weight NULL → 默认 50 亲近档）。
+ */
+export function ensureV18Ddl(db) {
+  const have = columnsOf(db, 'people')
+  if (have.has('band_key')) return
+  db.exec('ALTER TABLE people ADD COLUMN band_key TEXT')
+  try {
+    const rows = db.prepare('SELECT id, subject_id, weight FROM people').all()
+    const upd = db.prepare('UPDATE people SET band_key = ? WHERE subject_id = ? AND id = ?')
+    for (const row of rows) {
+      const w = row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : Number(row.weight)
+      upd.run(bandForWeight(w).id, row.subject_id, row.id)
+    }
+  } catch { /* best effort backfill */ }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1263,6 +1286,18 @@ export function postMigrationCheck(db, { strictCounts = true, requiredVersion = 
       if (missing.length > 0) errors.push(`table people is missing columns: ${missing.join(', ')}`)
     }
   }
+  if (Number(requiredVersion) >= 18) {
+    // v2.68.0 (v18): people.band_key（关系档位账本）列的结构检查。
+    if (!tableExists(db, 'people')) {
+      errors.push('missing table: people')
+      checks.tables.push({ table: 'people', ok: false, version: 18 })
+    } else {
+      const have = columnsOf(db, 'people')
+      const missing = have.has('band_key') ? [] : ['band_key']
+      checks.columns.push({ table: 'people', ok: missing.length === 0, missing, version: 18 })
+      if (missing.length > 0) errors.push(`table people is missing columns: ${missing.join(', ')}`)
+    }
+  }
   if (checks.tables.every((item) => item.ok) && checks.fts.every((item) => item.ok)) {
     try {
       const counts = episodeTokenCounts(db)
@@ -1483,6 +1518,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v17-people-external-ids',
     apply(db) {
       ensureV17Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 18,
+    name: 'v18-people-band-key',
+    apply(db) {
+      ensureV18Ddl(db)
     },
   }),
 ])

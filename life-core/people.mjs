@@ -18,7 +18,7 @@
  *   is_owner=1 的那个就是「我」。
  */
 import { randomUUID } from 'node:crypto'
-import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
+import { bandForWeight, bandById, bandForWeightWithHysteresis, DEFAULT_WEIGHT, WEIGHT_MIN, WEIGHT_MAX, resolveRelationDisplaySettings } from './people-rules.mjs'
 
 export const PEOPLE_LIMITS = Object.freeze({
   displayNameChars: 40,
@@ -29,9 +29,17 @@ export const PEOPLE_LIMITS = Object.freeze({
   noteChars: 200,
   staticNoteChars: 200,
   dynamicNoteChars: 200,
-  maxWeight: 100,
+  minWeight: WEIGHT_MIN,
+  maxWeight: WEIGHT_MAX,
   maxPeople: 200,
 })
+
+/** v2.68.0 (schema v18): people.band_key exists? (old-schema test targets stay safe) */
+function hasBandKeyColumn(db) {
+  try {
+    return db.prepare('PRAGMA table_info(people)').all().some((col) => col.name === 'band_key')
+  } catch { return false }
+}
 
 export const PEOPLE_CODES = Object.freeze({
   PERSON_NOT_FOUND: 'PERSON_NOT_FOUND',
@@ -116,8 +124,14 @@ function view(row) {
     alias: row.alias ?? null,
     relation: row.relation ?? null,
     weight: row.weight === null || row.weight === undefined ? null : Number(row.weight),
-    // v2.40.0：档位名（i18n 键 ui.1105..ui.1110）与自动权重来源（manual|auto）。
-    band: bandForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : Number(row.weight)).id,
+    // v2.40.0：档位名（i18n 键 ui.1105..ui.1110 / v2.68 负分档 ui.1264..ui.1266）与自动权重来源（manual|auto）。
+    // v2.68.0 (schema v18)：band 优先取账本里的 band_key（迟滞落档结果），老行/空值按 weight 现算。
+    ...(() => {
+      const weightNum = row.weight === null || row.weight === undefined ? null : Number(row.weight)
+      const stored = typeof row.band_key === 'string' ? row.band_key : ''
+      const band = (stored && bandById(stored)) || bandForWeight(weightNum === null ? DEFAULT_WEIGHT : weightNum)
+      return { band: band.id, bandKey: stored || band.id, bandLabel: band.name }
+    })(),
     weightSource: row.weight_source ?? 'auto',
     weightParts: (() => { try { return row.weight_parts_json ? JSON.parse(row.weight_parts_json) : null } catch { return null } })(),
     weightUpdatedAt: row.weight_updated_at === null || row.weight_updated_at === undefined ? null : Number(row.weight_updated_at),
@@ -211,10 +225,19 @@ export function ensurePersonForSpeaker(db, {
   const count = Number(db.prepare('SELECT COUNT(*) AS n FROM people WHERE subject_id = ?').get(sid)?.n ?? 0)
   if (count >= PEOPLE_LIMITS.maxPeople) return { ok: false, code: PEOPLE_CODES.PERSON_LIMIT }
   const newId = `person:${randomUUID()}`
-  db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
-    static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at)
-    VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'auto', NULL, ?, ?, ?)`)
-    .run(newId, sid, ext, nameIn || ext, now, now, now)
+  // v2.68.0：新人物卡带初始好感度（initialWeight 默认 10 → 认识档），不是 NULL/默认 50 亲近。
+  const initialWeight = resolveRelationDisplaySettings(null, process.env).initialWeight
+  if (hasBandKeyColumn(db)) {
+    db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
+      static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at, band_key)
+      VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, NULL, 0, 'initial', ?, ?, ?, ?, ?)`)
+      .run(newId, sid, ext, nameIn || ext, initialWeight, now, now, now, now, bandForWeight(initialWeight).id)
+  } else {
+    db.prepare(`INSERT INTO people (id, subject_id, external_id, display_name, alias, relation, weight, note,
+      static_note, dynamic_note, is_owner, weight_source, weight_updated_at, created_at, updated_at, last_seen_at)
+      VALUES (?, ?, ?, ?, NULL, NULL, NULL, NULL, NULL, NULL, 0, 'auto', NULL, ?, ?, ?)`)
+      .run(newId, sid, ext, nameIn || ext, now, now, now)
+  }
   return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
 }
 
@@ -390,13 +413,27 @@ export function upsertPerson(db, {
     if (weight === null || weight === '') { weightOut = null; weightSourceOut = 'auto' }
     else {
       const n = Number(weight)
-      if (!Number.isInteger(n) || n < 0 || n > PEOPLE_LIMITS.maxWeight) return { ok: false, code: PEOPLE_CODES.PERSON_WEIGHT_INVALID }
+      if (!Number.isInteger(n) || n < PEOPLE_LIMITS.minWeight || n > PEOPLE_LIMITS.maxWeight) return { ok: false, code: PEOPLE_CODES.PERSON_WEIGHT_INVALID }
       weightOut = n
       weightSourceOut = 'manual'
       weightUpdatedOut = now
     }
   }
+  // v2.68.0：新人物卡（非 owner）没指定 weight → 写初始好感度 initialWeight（默认 10 认识档），source='initial'。
+  const creatingOwner = isOwner === true || isOwner === 1 || isOwner === '1'
+  if (!current && weight === undefined && !creatingOwner) {
+    weightOut = resolveRelationDisplaySettings(null, process.env).initialWeight
+    weightSourceOut = 'initial'
+    weightUpdatedOut = now
+  }
   let ownerOut = current ? current.isOwner : false
+  // v2.68.0 (schema v18): 账本档位 band_key。手动改权重→直接按 weight 落档；weight 空→沿用旧档或默认档。
+  let bandKeyOut = current && typeof current.bandKey === 'string' && current.bandKey ? current.bandKey : null
+  const hasBandCol = hasBandKeyColumn(db)
+  if (hasBandCol) {
+    if (weightOut === null || weightOut === undefined) bandKeyOut = bandKeyOut ?? bandForWeight(DEFAULT_WEIGHT).id
+    else bandKeyOut = bandForWeight(Number(weightOut)).id
+  }
   if (isOwner !== undefined) ownerOut = isOwner === true || isOwner === 1 || isOwner === '1'
 
   if (!current) {
@@ -423,6 +460,9 @@ export function upsertPerson(db, {
         .run(ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
           weightSourceOut, weightUpdatedOut, now, now, sid, current.id)
     }
+    if (hasBandCol && bandKeyOut) {
+      try { db.prepare('UPDATE people SET band_key = ? WHERE subject_id = ? AND id = ?').run(bandKeyOut, sid, current.id) } catch { /* best effort */ }
+    }
     return { ok: true, created: false, person: getPerson(db, { id: current.id, subjectId: sid }) }
   }
   const newId = `person:${randomUUID()}`
@@ -438,6 +478,9 @@ export function upsertPerson(db, {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .run(newId, sid, ext, nameIn, aliasOut, relationOut, weightOut, noteOut, staticNoteOut, dynamicNoteOut, ownerOut ? 1 : 0,
         weightSourceOut, weightUpdatedOut, now, now)
+  }
+  if (hasBandCol && bandKeyOut) {
+    try { db.prepare('UPDATE people SET band_key = ? WHERE subject_id = ? AND id = ?').run(bandKeyOut, sid, newId) } catch { /* best effort */ }
   }
   return { ok: true, created: true, person: getPerson(db, { id: newId, subjectId: sid }) }
 }

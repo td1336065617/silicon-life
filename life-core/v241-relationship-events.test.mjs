@@ -37,8 +37,8 @@ function freshStore(t) {
 
 test('v2.41.0 schema v12: relationship_events 表 + affect_markers.target', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 17)
-  assert.equal(getSchemaVersion(store.db), 17)
+  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(getSchemaVersion(store.db), 18)
   const cols = store.db.prepare('PRAGMA table_info(relationship_events)').all().map((c) => c.name)
   for (const col of ['id', 'subject_id', 'person_id', 'kind', 'delta', 'evidence_ref', 'day', 'source', 'created_at', 'updated_at']) {
     assert.ok(cols.includes(col), `relationship_events missing ${col}`)

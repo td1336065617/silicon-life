@@ -24,8 +24,8 @@ function freshStore(t) {
 
 test('v2.35.0: schema v11 creates the people table and CURRENT_SCHEMA_VERSION is 11', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 17)
-  assert.equal(getSchemaVersion(store.db), 17)
+  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(getSchemaVersion(store.db), 18)
   const table = store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'people'").get()
   assert.equal(table?.name, 'people')
   const cols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
@@ -42,7 +42,10 @@ test('v2.35.0: upsertPerson creates, reads back, updates fields, and validates',
   assert.equal(created.person.displayName, '阿青')
   assert.equal(created.person.externalId, 'qq-10001')
   assert.equal(created.person.isOwner, false)
-  assert.equal(created.person.weight, null)
+  assert.equal(created.person.weight, 10, 'v2.68: 新卡初始好感度 initialWeight 默认 10')
+  assert.equal(created.person.weightSource, 'initial')
+  assert.equal(created.person.band, 'known')
+  assert.equal(created.person.bandKey, 'known')
 
   const updated = upsertPerson(store.db, {
     id: created.person.id, subjectId: 'default', alias: '小青', relation: '朋友', weight: 70, note: '喜欢猫', now: 2000,
@@ -140,8 +143,8 @@ test('v2.35.0: a v8 database upgrades to v11 and keeps its data', () => {
     store.close()
     const report = runMigrations({ dbPath, backup: false })
     assert.equal(report.fromVersion, 8)
-    assert.equal(report.toVersion, 17)
-    assert.deepEqual(report.applied, [9, 10, 11, 12, 13, 14, 15, 16, 17])
+    assert.equal(report.toVersion, 18)
+    assert.deepEqual(report.applied, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
     const s2 = new LifeStore(dbPath, { backup: false })
     assert.ok(s2.db.prepare("SELECT 1 AS f FROM sqlite_master WHERE type = 'table' AND name = 'people'").get())
     assert.equal(s2.db.prepare('SELECT name FROM subjects WHERE id = ?').get('default').name, 'v8 数据')

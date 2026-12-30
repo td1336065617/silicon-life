@@ -54,8 +54,8 @@ function addMemoryEvidence(store, personId) {
 
 test('v2.46.0 schema v13: people.last_seen_at 列', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 17)
-  assert.equal(getSchemaVersion(store.db), 17)
+  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(getSchemaVersion(store.db), 18)
   const cols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
   assert.ok(cols.includes('last_seen_at'), 'people 必须有 last_seen_at')
 })
@@ -75,7 +75,9 @@ test('v2.46.0 初遇自动建档：新 external_id → 只有名字的卡（其�
   assert.equal(created.person.note, null)
   assert.equal(created.person.staticNote, null)
   assert.equal(created.person.dynamicNote, null)
-  assert.equal(created.person.weight, null)
+  assert.equal(created.person.weight, 10, 'v2.68: 新卡初始好感度 10')
+  assert.equal(created.person.weightSource, 'initial')
+  assert.equal(created.person.band, 'known')
   assert.equal(created.person.isOwner, false)
   assert.equal(created.person.lastSeenAt, now)
 

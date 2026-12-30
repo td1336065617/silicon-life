@@ -18,7 +18,7 @@
  *
  * 只读计算 + 一次 UPDATE；所有缺表/缺列都 best effort 降级。
  */
-import { clampWeight } from './people-rules.mjs'
+import { clampWeight, bandForWeightWithHysteresis, normalizeHysteresisMargin, resolveRelationDisplaySettings } from './people-rules.mjs'
 import { positiveRelationshipEventCount } from './relationship-events.mjs'
 
 export const PERSON_WEIGHT = Object.freeze({
@@ -114,12 +114,16 @@ function localDayKey(ms) {
  * manual 的跳过；同一本地日里净变动封顶 dailyCap（±1.5）。
  * @returns {{ok:boolean, updated:number, results:Array}}
  */
-export function recomputePersonWeights(store, { subjectId = 'default', now = Date.now() } = {}) {
+export function recomputePersonWeights(store, { subjectId = 'default', now = Date.now(), hysteresisMargin } = {}) {
   const db = store?.db
   if (!db || typeof db.prepare !== 'function') return { ok: false, updated: 0, results: [] }
   let rows = []
   try { rows = db.prepare('SELECT * FROM people WHERE subject_id = ?').all(subjectId) } catch { return { ok: false, updated: 0, results: [] } }
   const nowMs = Number.isFinite(Number(now)) ? Number(now) : Date.now()
+  const bandMargin = hysteresisMargin === undefined
+    ? resolveRelationDisplaySettings(null, process.env).hysteresisMargin
+    : normalizeHysteresisMargin(hysteresisMargin)
+  const hasBandKey = (() => { try { return db.prepare('PRAGMA table_info(people)').all().some((c) => c.name === 'band_key') } catch { return false } })()
   const results = []
   for (const row of rows) {
     if (String(row.weight_source ?? 'auto') === 'manual') continue
@@ -148,12 +152,19 @@ export function recomputePersonWeights(store, { subjectId = 'default', now = Dat
       next = Math.max(Math.ceil(prev - cap), Math.min(Math.floor(prev + cap), Math.round(next)))
     }
     next = clampWeight(next)
+    // v2.68.0 (schema v18): 迟滞落档写 band_key（账本；不写回 weight 以外的东西）。
+    const nextBandKey = hasBandKey ? bandForWeightWithHysteresis(next, row.band_key ?? '', bandMargin).id : null
     try {
       // v2.51.0 审计 P1-1：权重重算只写 weight_updated_at，不写 updated_at。
       // updated_at 是「人/卡被手动改过」的锚点，prunePeople 拿它当久未更新的兜底；
       // 若这里刷 updated_at，同一次 sleep 里紧随其后的 4b5 遗忘就永远看到「刚见过」。
-      db.prepare('UPDATE people SET weight = ?, weight_source = ?, weight_parts_json = ?, weight_updated_at = ? WHERE subject_id = ? AND id = ?')
-        .run(next, 'auto', JSON.stringify(calc.parts), nowMs, subjectId, row.id)
+      if (hasBandKey && nextBandKey) {
+        db.prepare('UPDATE people SET weight = ?, weight_source = ?, weight_parts_json = ?, weight_updated_at = ?, band_key = ? WHERE subject_id = ? AND id = ?')
+          .run(next, 'auto', JSON.stringify(calc.parts), nowMs, nextBandKey, subjectId, row.id)
+      } else {
+        db.prepare('UPDATE people SET weight = ?, weight_source = ?, weight_parts_json = ?, weight_updated_at = ? WHERE subject_id = ? AND id = ?')
+          .run(next, 'auto', JSON.stringify(calc.parts), nowMs, subjectId, row.id)
+      }
     } catch { continue }
     try {
       if (typeof store.recordAudit === 'function') {

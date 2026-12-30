@@ -25,10 +25,12 @@ function freshStore(t) {
   return store
 }
 
-test('v2.40.0 D1: 六档边界与字段（0-9 路过 … 85+ 刻骨）', () => {
-  assert.equal(RELATION_BANDS.length, 6)
+test('v2.68.0 D1: 九档边界与字段（-100 极度疏离 … 85+ 刻骨）', () => {
+  assert.equal(RELATION_BANDS.length, 9)
+  assert.deepEqual(RELATION_BANDS.map((b) => b.id), ['deeply_distant', 'strongly_distant', 'distant', 'passing', 'known', 'familiar', 'close', 'important', 'unforgettable'])
   const bounds = [
-    [0, 'passing'], [9, 'passing'], [10, 'known'], [24, 'known'], [25, 'familiar'], [44, 'familiar'],
+    [-100, 'deeply_distant'], [-51, 'deeply_distant'], [-50, 'strongly_distant'], [-21, 'strongly_distant'],
+    [-20, 'distant'], [-1, 'distant'], [0, 'passing'], [9, 'passing'], [10, 'known'], [24, 'known'], [25, 'familiar'], [44, 'familiar'],
     [45, 'close'], [64, 'close'], [65, 'important'], [84, 'important'], [85, 'unforgettable'], [100, 'unforgettable'],
   ]
   for (const [w, id] of bounds) assert.equal(bandForWeight(w).id, id, `weight ${w} → ${id}`)
@@ -40,9 +42,9 @@ test('v2.40.0 D1: 六档边界与字段（0-9 路过 … 85+ 刻骨）', () => {
   for (const band of RELATION_BANDS) {
     assert.ok(String(band.tone).length <= 60, `${band.id} tone ≤60`)
     assert.ok(Array.isArray(band.address) && band.address.length > 0)
-    assert.ok(band.decayFactor >= 0.55 && band.decayFactor <= 2.4, `${band.id} decayFactor 0.55–2.4`)
+    assert.ok(band.decayFactor >= 0.25 && band.decayFactor <= 2.4, `${band.id} decayFactor 0.25–2.4`)
     assert.equal(typeof band.proactiveCareLimit, 'number')
-    for (const key of ['allowPlayfulJokes', 'allowFollowup', 'allowMemoryMention']) assert.equal(typeof band[key], 'boolean')
+    for (const key of ['allowPlayfulJokes', 'allowFollowup', 'allowMemoryMention', 'allowDailyCare']) assert.equal(typeof band[key], 'boolean')
   }
   assert.ok(bandToneLine(bandForWeight(50)).length <= 60)
   assert.equal(decayFactorForWeight(90), 2.4)
@@ -51,8 +53,8 @@ test('v2.40.0 D1: 六档边界与字段（0-9 路过 … 85+ 刻骨）', () => {
 
 test('v2.40.0 D2/D3: schema v11 —— people 三列 + mood_states 表', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 17)
-  assert.equal(getSchemaVersion(store.db), 17)
+  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(getSchemaVersion(store.db), 18)
   const peopleCols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
   for (const col of ['weight_source', 'weight_parts_json', 'weight_updated_at']) assert.ok(peopleCols.includes(col), `people missing ${col}`)
   const moodCols = store.db.prepare('PRAGMA table_info(mood_states)').all().map((c) => c.name)
@@ -64,7 +66,8 @@ test('v2.40.0 D2/D3: schema v11 —— people 三列 + mood_states 表', (t) => 
 test('v2.40.0 D1: person view 出 band；weight 手动 → manual、清空 → auto', (t) => {
   const store = freshStore(t)
   const p = upsertPerson(store.db, { subjectId: 'default', displayName: '阿青', now: 1000 }).person
-  assert.equal(p.band, 'close', 'weight null → 默认档 亲近')
+  assert.equal(p.weight, 10, 'v2.68: 新卡初始好感度 10')
+  assert.equal(p.band, 'known', 'v2.68: initial 10 → 认识档')
   const manual = upsertPerson(store.db, { id: p.id, subjectId: 'default', weight: 70, now: 2000 }).person
   assert.equal(manual.band, 'important')
   assert.equal(manual.weightSource, 'manual')
