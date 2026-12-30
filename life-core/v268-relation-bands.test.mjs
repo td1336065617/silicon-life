@@ -238,8 +238,8 @@ test('v2.68.0 schema v18：ensureV18Ddl 补 band_key 列并回填旧行（按 we
 
 test('v2.68.0 band_key：upsert 按 weight 落账；auto 重算走迟滞（默认 5）后写回', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 18)
-  assert.equal(getSchemaVersion(store.db), 18)
+  assert.equal(CURRENT_SCHEMA_VERSION, 19)
+  assert.equal(getSchemaVersion(store.db), 19)
   const p = upsertPerson(store.db, { subjectId: 'default', displayName: '阿青', now: 1000 }).person
   assert.equal(p.bandKey, 'known')
   const up = upsertPerson(store.db, { id: p.id, subjectId: 'default', weight: 66, now: 2000 }).person

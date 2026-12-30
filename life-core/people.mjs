@@ -302,6 +302,8 @@ export function prunePeople(db, { subjectId = 'default', now = Date.now(), thres
     if (now - last < days * DAY_MS) continue
     try {
       db.prepare('DELETE FROM people WHERE subject_id = ? AND id = ?').run(subjectId, row.id)
+      // v2.69.0：遗忘人物时互动状态行（短期状态 + 边界罚分）一起清掉（缺表 best effort）。
+      try { db.prepare('DELETE FROM people_interaction_states WHERE subject_id = ? AND person_id = ?').run(subjectId, row.id) } catch { /* 老 schema */ }
       out.pruned += 1
       out.forgotten.push({ id: row.id, subjectId, displayName: row.display_name ?? '', band: band.id })
     } catch { /* best effort */ }
@@ -500,5 +502,7 @@ export function deletePerson(db, { id, subjectId = 'default' } = {}) {
   const current = getPerson(db, { id, subjectId })
   if (!current) return { ok: false, code: PEOPLE_CODES.PERSON_NOT_FOUND }
   db.prepare('DELETE FROM people WHERE subject_id = ? AND id = ?').run(subjectId, current.id)
+  // v2.69.0：人物删了，互动状态行（短期状态 + 边界罚分）也一起清掉，别留孤儿行被导出。
+  try { db.prepare('DELETE FROM people_interaction_states WHERE subject_id = ? AND person_id = ?').run(subjectId, current.id) } catch { /* 老 schema 缺表 */ }
   return { ok: true, deleted: true, id: current.id }
 }

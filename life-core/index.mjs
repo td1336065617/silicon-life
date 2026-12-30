@@ -2103,6 +2103,8 @@ export class LifeStore {
       moodStates: safeAll('SELECT * FROM mood_states WHERE subject_id = ? ORDER BY created_at, id', subjectId),
       // v2.44.0 审计 P1-3: relationship_events（D4 关系事件账本）也进导出面。
       relationshipEvents: safeAll('SELECT * FROM relationship_events WHERE subject_id = ? ORDER BY created_at, id', subjectId),
+      // v2.69.0：people_interaction_states（短期互动状态 + 边界罚分）也进导出面。
+      peopleInteractionStates: safeAll('SELECT * FROM people_interaction_states WHERE subject_id = ? ORDER BY person_id', subjectId),
       // v2.50.0 回忆分层：episode_gists（原文之外的总结/经验层）也进导出面。
       // v2.52.0 审计 P2-4：只导出属于未删 episode 的 gist。
       episodeGists: safeAll(`SELECT g.* FROM episode_gists g
@@ -2185,6 +2187,7 @@ export class LifeStore {
       out.people = []
       out.moodStates = []
       out.relationshipEvents = []
+      out.peopleInteractionStates = []
       out.episodeGists = []
       out.sessionMemoryModes = []
       out.habitPatterns = []
@@ -2248,6 +2251,7 @@ export class LifeStore {
       keep('people', (row) => !isPriv(row.id))
       keep('moodStates', (row) => !isPriv(row.id) && !refsPrivate(row.evidence_refs_json ?? row.evidence_refs))
       keep('relationshipEvents', (row) => !isPriv(row.id) && !isPriv(String(row.evidence_ref ?? '').split('#')[0]))
+      keep('peopleInteractionStates', (row) => !isPriv(row.person_id) && !isPriv(row.subject_id))
       keep('episodeGists', (row) => !isPriv(row.id) && !isPriv(row.episode_id))
       keep('habitPatterns', (row) => !isPriv(row.id))
       keep('contextTags', (row) => !isPriv(row.id) && !isPriv(row.owner_id))
@@ -2312,7 +2316,7 @@ export class LifeStore {
       processRuns: 0, processQueue: 0, processStates: 0,
     }
     // v2.42.0 审计 P1-1: people / mood_states 的跳过计数。
-    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, episodeGists: 0, sessionMemoryModes: 0, peopleConflict: 0 }
+    const skippedV11 = { people: 0, moodStates: 0, relationshipEvents: 0, peopleInteractionStates: 0, episodeGists: 0, sessionMemoryModes: 0, peopleConflict: 0 }
     // v1.0 (NFR-23): the 15 v6 tables, in the same export key names.
     const V6_KEYS = ['contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
       'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -2332,6 +2336,7 @@ export class LifeStore {
     let relationships = 0, relationshipEvidence = 0, affectMarkers = 0, habitPatterns = 0
     let people = 0, moodStates = 0
     let relationshipEvents = 0
+    let peopleInteractionStates = 0
     let episodeGists = 0
     let sessionMemoryModes = 0
     let processRuns = 0, processQueue = 0, processStates = 0
@@ -2509,6 +2514,33 @@ export class LifeStore {
         row.evidence_ref ?? '', row.day ?? '', row.source ?? 'import',
         Number(row.created_at) || Date.now(), Number(row.updated_at) || Date.now())
       if (result.changes === 1) relationshipEvents += 1
+    }
+    // v2.69.0：people_interaction_states（短期互动状态 + 边界罚分），跟着 person 走墓碑。
+    for (const row of data?.peopleInteractionStates ?? []) {
+      if (!row || typeof row !== 'object' || typeof row.person_id !== 'string' || !row.person_id) continue
+      if (subjectTombstoned || tombstones.has(row.person_id)) { skippedV11.peopleInteractionStates += 1; continue }
+      // v2.69.0 复审（审计 P2-4）：预览把已存在行算 update → 导入端改成 upsert，语义一致。
+      const result = this.db.prepare(`INSERT INTO people_interaction_states
+        (subject_id, person_id, band, load, peak_intensity, polarity, half_life_min, decay_started_at, updated_at,
+         boundary_points, boundary_level, boundary_cold_until, boundary_last_at, boundary_apology_count)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(subject_id, person_id) DO UPDATE SET
+          band = excluded.band, load = excluded.load, peak_intensity = excluded.peak_intensity,
+          polarity = excluded.polarity, half_life_min = excluded.half_life_min,
+          decay_started_at = excluded.decay_started_at, updated_at = excluded.updated_at,
+          boundary_points = excluded.boundary_points, boundary_level = excluded.boundary_level,
+          boundary_cold_until = excluded.boundary_cold_until, boundary_last_at = excluded.boundary_last_at,
+          boundary_apology_count = excluded.boundary_apology_count`).run(
+        subjectId, row.person_id, typeof row.band === 'string' && row.band ? row.band : 'relaxed',
+        Number(row.load) || 0, Number(row.peak_intensity) || 0,
+        Math.max(-1, Math.min(1, Math.round(Number(row.polarity) || 0))),
+        Number(row.half_life_min) > 0 ? Number(row.half_life_min) : 60,
+        Number(row.decay_started_at) || 0, Number(row.updated_at) || Date.now(),
+        Math.max(0, Number(row.boundary_points) || 0), typeof row.boundary_level === 'string' ? row.boundary_level : '',
+        Number(row.boundary_cold_until) || 0, Number(row.boundary_last_at) || 0,
+        Math.max(0, Math.round(Number(row.boundary_apology_count) || 0)),
+      )
+      if (result.changes === 1) peopleInteractionStates += 1
     }
     // v2.50.0 回忆分层：episode_gists（原文之外的总结/经验层），跟着 episode 走墓碑。
     for (const row of data?.episodeGists ?? []) {
@@ -2847,7 +2879,7 @@ export class LifeStore {
     this.recordAudit(subjectId, 'subject_imported', {
       episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates, relationshipEvents, episodeGists,
+      people, moodStates, relationshipEvents, peopleInteractionStates, episodeGists,
       sessionMemoryModes,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,
@@ -2859,7 +2891,7 @@ export class LifeStore {
     return {
       subjectId, episodes, candidates, diary, reflections, selfStates, memoryEntries,
       relationships, relationshipEvidence, affectMarkers, habitPatterns, processRuns, processQueue, processStates,
-      people, moodStates, relationshipEvents, episodeGists,
+      people, moodStates, relationshipEvents, peopleInteractionStates, episodeGists,
       sessionMemoryModes,
       contextTags, contextVocab, groups, itemGroups, recallGuards, documents, documentVersions, documentsFts,
       documentProposals, entities, entityAliases, relations, relationEvidence, graphExtractionCandidates,

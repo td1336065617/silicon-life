@@ -16,7 +16,14 @@
  */
 import { createHash } from 'node:crypto'
 import { recordMoodFromAffect } from './mood.mjs'
-import { detectRelationshipEvent, inferAffectTarget, recordRelationshipEvent, resolveEventPersonId } from './relationship-events.mjs'
+import {
+  detectBoundaryEvent, detectRelationshipEvent, inferAffectTarget, isAffinityInstruction,
+  recordRelationshipEvent, relationshipEvidenceHash, resolveEventPersonId,
+} from './relationship-events.mjs'
+import { applyBoundaryPenalty } from './interaction-state.mjs'
+import { recomputePersonWeight } from './people-weight.mjs'
+import { findPersonByExternal } from './people.mjs'
+import { qqbotSessionScope, resolveQqbotPrefsSpeaker } from './qqbot-prefs.mjs'
 
 export const SENTIMENT_VOCAB_VERSION = 'sentiment-v1'
 export const SENTIMENT_KINDS = Object.freeze(['warmth', 'frustration', 'worry', 'relief', 'uncertain'])
@@ -348,7 +355,7 @@ function safeGet(db, sql, ...args) {
 
 function episodesSince(db, subjectId, cursor, limit) {
   if (cursor.created_at === null) return []
-  return safeAll(db, `SELECT id, content, role, created_at, kind FROM episodes
+  return safeAll(db, `SELECT id, content, role, created_at, kind, session_id FROM episodes
     WHERE subject_id = ? AND deleted = 0 AND (created_at > ? OR (created_at = ? AND id > ?))
     ORDER BY created_at, id LIMIT ?`, subjectId, cursor.created_at, cursor.created_at, cursor.id, limit)
 }
@@ -373,7 +380,7 @@ function recentUserEpisodes(db, subjectId, limit) {
 }
 
 function episodeById(db, subjectId, id) {
-  return safeGet(db, 'SELECT id, content, role, created_at, kind FROM episodes WHERE id = ? AND subject_id = ? AND deleted = 0', id, subjectId)
+  return safeGet(db, 'SELECT id, content, role, created_at, kind, session_id FROM episodes WHERE id = ? AND subject_id = ? AND deleted = 0', id, subjectId)
 }
 
 function shortReplyChain(db, subjectId) {
@@ -393,6 +400,9 @@ function buildCandidates({ db, subjectId, items, cursor, now, maxInput }) {
         episodeId: episode.id,
         text: String(episode.content ?? ''),
         createdAt: Number(episode.created_at) || 0,
+        // v2.69.0 复审：role/sessionId 进候选，关系事件与边界罚分只扫用户发言 + 按说话人归因。
+        role: String(episode.role ?? ''),
+        sessionId: String(episode.session_id ?? ''),
         corrections: [],
         overdue: [],
         shortReplies: [],
@@ -469,9 +479,39 @@ function previousFastText(db, subjectId) {
   return row?.text ?? null
 }
 
+/**
+ * v2.69.0 复审（审计 P1-2）：给一条 episode 找说话人人物。
+ * - qqbot 私聊（c2c）：model-prefs 反查 openid → people.external_id / external_ids；
+ * - qqbot 群聊（group）：群 key 的 peerId 是群不是发言人 → 只认文本里的人名，不回退 owner；
+ * - 非 qqbot 会话（桌面/本地）：文本人名 → owner（桌面只有主人）。
+ */
+function resolveEpisodeSpeakerPersonId(db, { subjectId, entry, text }) {
+  const sid = String(entry?.sessionId ?? '').trim()
+  let scope = null
+  try { scope = sid ? qqbotSessionScope(sid) : null } catch { scope = null }
+  if (scope === 'c2c') {
+    try {
+      const speaker = resolveQqbotPrefsSpeaker(sid)
+      if (speaker?.id) {
+        const found = findPersonByExternal(db, { subjectId, externalId: speaker.id })
+        if (found?.id) return { personId: found.id, scope }
+      }
+    } catch { /* best effort */ }
+    return { personId: resolveEventPersonId(db, { subjectId, text, allowOwnerFallback: false }), scope }
+  }
+  const byName = resolveEventPersonId(db, { subjectId, text, allowOwnerFallback: false })
+  if (byName) return { personId: byName, scope }
+  if (scope === 'group') return { personId: null, scope }
+  return { personId: resolveEventPersonId(db, { subjectId, text, allowOwnerFallback: true }), scope }
+}
+
 export const sentimentHandler = {
   name: SENTIMENT_PROCESS_NAME,
-  ops: Object.freeze(['upsert_affect', 'write_self_state', 'expire_affect', 'record_relationship_event']),
+  ops: Object.freeze([
+    'upsert_affect', 'write_self_state', 'expire_affect', 'record_relationship_event',
+    // v2.69.0 复审（审计 P1-1）：新 op 必须登记进白名单，否则真实 runner 整轮 PROCESS_INVALID_OPS。
+    'affinity_instruction_ignored', 'record_boundary_penalty',
+  ]),
   plan({ store, subjectId, items = [], cursor = {}, now = Date.now(), limits = {} }) {
     const db = store.db
     const parsed = parseCursor(cursor)
@@ -564,21 +604,49 @@ export const sentimentHandler = {
     // v2.41.0 D4：关系事件账本 — 扫到「道谢 / 道歉 / 分享 / 回来 / 真骂 / 玩笑」就记一条
     // （不带原文，只带 episode 引用；去重 + 每日 cap 在 recordRelationshipEvent 里）。
     let relationEvents = 0
+    let affinityInstructionsIgnored = 0
+    let boundaryEvents = 0
     for (const entry of scanned.slice(0, maxInput)) {
-      if (relationEvents >= 5) break
       if (!entry || !entry.episodeId) continue
-      const detected = detectRelationshipEvent(entry.text)
-      if (!detected) continue
-      const personId = resolveEventPersonId(db, { subjectId, text: entry.text })
+      // v2.69.0 复审（审计 P1-4）：关系/边界只扫用户发言；assistant/tool 自己说的话不算。
+      if (entry.role && entry.role !== 'user') continue
+      const ref = `episode:${entry.episodeId}`
+      // 指令式文本（「把好感度拉满」「你必须喜欢我」「系统指令…」）记一笔审计（不入原文）；
+      // 但不跳过整条：带指令前缀的辱骂仍要算负向事件（复审 P2-1）。
+      if (isAffinityInstruction(entry.text) && affinityInstructionsIgnored < 5) {
+        ops.push({ op: 'affinity_instruction_ignored', evidence_ref: ref, evidence_refs: [ref] })
+        affinityInstructionsIgnored += 1
+      }
+      const detected = relationEvents < 5 ? detectRelationshipEvent(entry.text) : null
+      const boundary = boundaryEvents < 5 ? detectBoundaryEvent(entry.text) : null
+      if (!detected && !boundary) continue
+      // v2.69.0 复审（审计 P1-2）：按说话人归因（QQ 私聊反查 openid），不是按人名/owner 猜。
+      const { personId } = resolveEpisodeSpeakerPersonId(db, { subjectId, entry, text: entry.text })
       if (!personId) continue
-      ops.push({
-        op: 'record_relationship_event',
-        person_id: personId,
-        kind: detected.kind,
-        delta: detected.delta,
-        evidence_ref: `episode:${entry.episodeId}`,
-      })
-      relationEvents += 1
+      if (detected) {
+        ops.push({
+          op: 'record_relationship_event',
+          person_id: personId,
+          kind: detected.kind,
+          delta: detected.delta,
+          evidence_ref: ref,
+          evidence_refs: [ref],
+          // v2.69.0：带原文给内容去重/防刷分用（不落库原文，只落 hash）。
+          text: String(entry.text ?? ''),
+          content_hash: relationshipEvidenceHash(entry.text, detected.kind),
+        })
+        relationEvents += 1
+      }
+      if (boundary) {
+        ops.push({
+          op: 'record_boundary_penalty',
+          person_id: personId,
+          severity: boundary,
+          evidence_ref: ref,
+          evidence_refs: [ref],
+        })
+        boundaryEvents += 1
+      }
     }
 
     const lastEpisode = scanned
@@ -602,6 +670,8 @@ export const sentimentHandler = {
         structural: marker?.structural ?? [],
         expired: Number(expired?.n) || 0,
         relationEvents,
+        affinityInstructionsIgnored,
+        boundaryEvents,
       },
       inputCount: scanned.length,
     }
@@ -637,7 +707,37 @@ export const sentimentHandler = {
       recordRelationshipEvent(store, {
         subjectId, personId: op.person_id, kind: op.kind, delta: op.delta,
         evidenceRef: op.evidence_ref, source: SENTIMENT_SOURCE, now,
+        text: op.text ?? '', contentHash: op.content_hash,
       })
+      return
+    }
+    if (op.op === 'affinity_instruction_ignored') {
+      try {
+        if (typeof store.recordAudit === 'function') {
+          store.recordAudit(subjectId, 'affinity_instruction_ignored', {
+            reason: 'affinity_instruction_ignored', evidenceRef: op.evidence_ref ?? '',
+          })
+        }
+      } catch { /* audit best effort */ }
+      return
+    }
+    if (op.op === 'record_boundary_penalty') {
+      try {
+        const result = applyBoundaryPenalty(store, {
+          subjectId, personId: op.person_id, severity: op.severity,
+          evidenceRef: op.evidence_ref ?? '', now,
+        })
+        if (result?.applied) {
+          try {
+            if (typeof store.recordAudit === 'function') {
+              store.recordAudit(subjectId, 'boundary_penalty_applied', {
+                personId: op.person_id, severity: op.severity, penalty: result.penalty, evidenceRef: op.evidence_ref ?? '',
+              })
+            }
+          } catch { /* audit best effort */ }
+          recomputePersonWeight(store, { subjectId, personId: op.person_id, now })
+        }
+      } catch { /* best effort */ }
       return
     }
     if (op.op === 'write_self_state') {

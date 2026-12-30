@@ -745,6 +745,8 @@ const FILTER_RULES = Object.freeze([
       typeof row.evidence_ref === 'string' ? row.evidence_ref.split('#')[0] : null,
     ]),
   },
+  // v2.69.0: people_interaction_states（短期互动状态/边界罚分）跟着 person 走墓碑。
+  { table: 'people_interaction_states', derived: (row) => expandRefVariants([row.person_id]) },
 ])
 
 /** v2.42.0 审计 P1-1: 恢复合并覆盖的表清单（table-inventory 门禁用）。 */

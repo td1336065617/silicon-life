@@ -134,8 +134,8 @@ test('v2.63.0: 迁移 v16→v17 加 external_ids_json 列（旧数据保留、�
   assert.equal(beforeCols.includes('external_ids_json'), false, 'v16 还没有这一列')
 
   store = new LifeStore(dbPath, { backup: false })
-  assert.equal(CURRENT_SCHEMA_VERSION, 18)
-  assert.equal(getSchemaVersion(store.db), 18)
+  assert.equal(CURRENT_SCHEMA_VERSION, 19)
+  assert.equal(getSchemaVersion(store.db), 19)
   const row = store.db.prepare("SELECT * FROM people WHERE id = 'p1'").get()
   assert.equal(row.display_name, '用户')
   assert.equal(row.external_ids_json, '[]', '旧行默认 []')

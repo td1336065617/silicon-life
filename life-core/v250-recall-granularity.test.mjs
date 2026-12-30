@@ -54,7 +54,7 @@ test('v2.50 pickRecallGranularity：gist 模式带经验/总结，detail 带原�
 test('v2.50 schema v15 + episode_gists：每 episode 最多 2 种 kind，同名更新不新增', (t) => {
   const store = new LifeStore(':memory:')
   t.after(() => store.close())
-  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(CURRENT_SCHEMA_VERSION, 19)
   assert.equal(store.db.prepare("SELECT 1 AS found FROM sqlite_master WHERE name = 'episode_gists'").get().found, 1)
   store.addSubject('s1', 'test')
   store.appendEpisode({ id: 'e1', subjectId: 's1', content: '原文内容', createdAt: 1 })

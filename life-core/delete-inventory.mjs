@@ -99,6 +99,8 @@ export const DB_COUNT_TABLES = Object.freeze([
   'episode_gists',
   // v2.58.0: session_memory_modes (会话级记忆档位：long/work/all).
   'session_memory_modes',
+  // v2.69.0: people_interaction_states (短期互动状态 + 边界罚分).
+  'people_interaction_states',
 ])
 
 /**
@@ -425,6 +427,7 @@ export function buildDeleteInventory(options = {}) {
     { id: 'people', category: 'people', label: '人物（people）', rows: inspection.counts.people ?? 0 },
     { id: 'mood_states', category: 'mood_states', label: '心情（mood_states）', rows: inspection.counts.mood_states ?? 0 },
     { id: 'relationship_events', category: 'relationship_events', label: '关系事件（relationship_events）', rows: inspection.counts.relationship_events ?? 0 },
+    { id: 'people_interaction_states', category: 'people_interaction_states', label: '互动状态（people_interaction_states）', rows: inspection.counts.people_interaction_states ?? 0 },
   ]
   for (const def of scopeDefs) {
     items.push({

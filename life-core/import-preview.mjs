@@ -27,7 +27,7 @@ export const IMPORT_PREVIEW_KEYS = Object.freeze([
 /** Export keys in a stable order, matching `LifeStore.exportSubject`. */
 export const IMPORT_EXPORT_KEYS = Object.freeze([
   'episodes', 'candidates', 'diary', 'reflections', 'selfStates', 'memoryEntries',
-  'relationships', 'relationshipEvidence', 'affectMarkers', 'people', 'moodStates', 'relationshipEvents', 'episodeGists', 'sessionMemoryModes', 'habitPatterns',
+  'relationships', 'relationshipEvidence', 'affectMarkers', 'people', 'moodStates', 'relationshipEvents', 'peopleInteractionStates', 'episodeGists', 'sessionMemoryModes', 'habitPatterns',
   'processRuns', 'processQueue', 'processState',
   'contextTags', 'contextVocab', 'groups', 'itemGroups', 'recallGuards',
   'documents', 'documentVersions', 'documentsFts', 'documentProposals',
@@ -303,6 +303,14 @@ export function buildImportPlan({
       counts.relationshipEvents.skip_tombstoned += 1; continue
     }
     counts.relationshipEvents[rowExists(store, 'relationship_events', ['id'], [row.id]) ? 'update' : 'add'] += 1
+  }
+  // v2.69.0: people_interaction_states（短期互动状态/边界罚分）也进预览计数。
+  for (const row of rowsOf('peopleInteractionStates')) {
+    if (!row || typeof row !== 'object' || typeof row.person_id !== 'string') continue
+    if (subjectTombstoned || tombstoneSet.has(row.person_id) || (typeof row.subject_id === 'string' && tombstoneSet.has(row.subject_id))) {
+      counts.peopleInteractionStates.skip_tombstoned += 1; continue
+    }
+    counts.peopleInteractionStates[rowExists(store, 'people_interaction_states', ['subject_id', 'person_id'], [row.subject_id ?? subjectId, row.person_id]) ? 'update' : 'add'] += 1
   }
   for (const row of rowsOf('habitPatterns')) {
     if (!row || typeof row !== 'object' || typeof row.id !== 'string') continue

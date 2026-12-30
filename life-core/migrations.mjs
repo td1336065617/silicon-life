@@ -40,11 +40,11 @@ import { encryptBackup } from './encryption.mjs'
 import { buildIndexText } from './text-index.mjs'
 import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
 
-export const CURRENT_SCHEMA_VERSION = 18
+export const CURRENT_SCHEMA_VERSION = 19
 /** Versions this build knows how to migrate from. */
-export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+export const KNOWN_SCHEMA_VERSIONS = Object.freeze([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
 /** Versions startup-guard accepts as an already-valid starting point. */
-export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18])
+export const STARTABLE_SCHEMA_VERSIONS = Object.freeze([3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19])
 
 export const MIGRATION_CODES = Object.freeze({
   INVALID_TARGET: 'MIGRATION_INVALID_TARGET',
@@ -1048,6 +1048,44 @@ export function ensureV18Ddl(db) {
 }
 
 /* -------------------------------------------------------------------------- */
+/* v19 (v2.69.0): people_interaction_states + relationship_events.content_hash   */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * v2.69.0：短期互动状态/边界罚分表（schema v19）+ 关系事件内容哈希列（同内容去重）。
+ * 幂等：表 IF NOT EXISTS；列先查再 ALTER；索引 IF NOT EXISTS。
+ */
+export function ensureV19Ddl(db) {
+  db.exec(`CREATE TABLE IF NOT EXISTS people_interaction_states (
+    subject_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    band TEXT NOT NULL DEFAULT 'relaxed',
+    load REAL NOT NULL DEFAULT 0,
+    peak_intensity REAL NOT NULL DEFAULT 0,
+    polarity INTEGER NOT NULL DEFAULT 0,
+    half_life_min REAL NOT NULL DEFAULT 60,
+    decay_started_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    boundary_points REAL NOT NULL DEFAULT 0,
+    boundary_level TEXT NOT NULL DEFAULT '',
+    boundary_cold_until INTEGER NOT NULL DEFAULT 0,
+    boundary_last_at INTEGER NOT NULL DEFAULT 0,
+    boundary_apology_count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (subject_id, person_id)
+  )`)
+  try {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_people_interaction_states_subject ON people_interaction_states(subject_id)')
+  } catch { /* best effort */ }
+  const evCols = columnsOf(db, 'relationship_events')
+  if (!evCols.has('content_hash')) {
+    try { db.exec('ALTER TABLE relationship_events ADD COLUMN content_hash TEXT') } catch { /* best effort */ }
+  }
+  try {
+    db.exec('CREATE INDEX IF NOT EXISTS idx_relationship_events_content ON relationship_events(subject_id, person_id, kind, day, content_hash)')
+  } catch { /* best effort */ }
+}
+
+/* -------------------------------------------------------------------------- */
 /* Small introspection helpers                                                 */
 /* -------------------------------------------------------------------------- */
 
@@ -1298,6 +1336,30 @@ export function postMigrationCheck(db, { strictCounts = true, requiredVersion = 
       if (missing.length > 0) errors.push(`table people is missing columns: ${missing.join(', ')}`)
     }
   }
+  if (Number(requiredVersion) >= 19) {
+    // v2.69.0 (v19): people_interaction_states 新表 + relationship_events.content_hash 列。
+    if (!tableExists(db, 'people_interaction_states')) {
+      errors.push('missing table: people_interaction_states')
+      checks.tables.push({ table: 'people_interaction_states', ok: false, version: 19 })
+    } else {
+      const cols = columnsOf(db, 'people_interaction_states')
+      const need = ['subject_id', 'person_id', 'band', 'load', 'peak_intensity', 'polarity', 'half_life_min',
+        'decay_started_at', 'updated_at', 'boundary_points', 'boundary_level', 'boundary_cold_until',
+        'boundary_last_at', 'boundary_apology_count']
+      const missing = need.filter((c) => !cols.has(c))
+      checks.columns.push({ table: 'people_interaction_states', ok: missing.length === 0, missing, version: 19 })
+      if (missing.length > 0) errors.push(`table people_interaction_states is missing columns: ${missing.join(', ')}`)
+    }
+    if (!tableExists(db, 'relationship_events')) {
+      errors.push('missing table: relationship_events')
+      checks.tables.push({ table: 'relationship_events', ok: false, version: 19 })
+    } else {
+      const evCols = columnsOf(db, 'relationship_events')
+      const missing = evCols.has('content_hash') ? [] : ['content_hash']
+      checks.columns.push({ table: 'relationship_events', ok: missing.length === 0, missing, version: 19 })
+      if (missing.length > 0) errors.push(`table relationship_events is missing columns: ${missing.join(', ')}`)
+    }
+  }
   if (checks.tables.every((item) => item.ok) && checks.fts.every((item) => item.ok)) {
     try {
       const counts = episodeTokenCounts(db)
@@ -1525,6 +1587,13 @@ export const MIGRATIONS = Object.freeze([
     name: 'v18-people-band-key',
     apply(db) {
       ensureV18Ddl(db)
+    },
+  }),
+  Object.freeze({
+    version: 19,
+    name: 'v19-people-interaction-states',
+    apply(db) {
+      ensureV19Ddl(db)
     },
   }),
 ])

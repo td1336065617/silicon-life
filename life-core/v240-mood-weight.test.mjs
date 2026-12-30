@@ -53,8 +53,8 @@ test('v2.68.0 D1: 九档边界与字段（-100 极度疏离 … 85+ 刻骨）', 
 
 test('v2.40.0 D2/D3: schema v11 —— people 三列 + mood_states 表', (t) => {
   const store = freshStore(t)
-  assert.equal(CURRENT_SCHEMA_VERSION, 18)
-  assert.equal(getSchemaVersion(store.db), 18)
+  assert.equal(CURRENT_SCHEMA_VERSION, 19)
+  assert.equal(getSchemaVersion(store.db), 19)
   const peopleCols = store.db.prepare('PRAGMA table_info(people)').all().map((c) => c.name)
   for (const col of ['weight_source', 'weight_parts_json', 'weight_updated_at']) assert.ok(peopleCols.includes(col), `people missing ${col}`)
   const moodCols = store.db.prepare('PRAGMA table_info(mood_states)').all().map((c) => c.name)
@@ -119,7 +119,7 @@ test('v2.40.0 D2: 四维权重自动计算（广度/深度/时间/关系）+ 重
   assert.equal(getPerson(store.db, { id: p.id, subjectId: 'default' }).weight, 66)
 })
 
-test('v2.40.0 D2: idle 折扣 ≤15%、不归零', (t) => {
+test('v2.69.0 D2: 自然回落三段式（宽限 3 天；4–7 天 -1/天；8–14 天 -2/天；15 天起 -3/天）', (t) => {
   const store = freshStore(t)
   const now = 1_800_000_000_000
   const p = upsertPerson(store.db, { subjectId: 'default', displayName: '阿青', now: now - 200 * DAY }).person
@@ -128,8 +128,10 @@ test('v2.40.0 D2: idle 折扣 ≤15%、不归零', (t) => {
   store.db.prepare("INSERT INTO memory_entries (id, subject_id, kind, content, content_hash, created_at, updated_at) VALUES ('m1','default','fact','阿青的口味', 'h1', ?, ?)")
     .run(now - 100 * DAY, now - 100 * DAY)
   const calc = computePersonWeight(store.db, { subjectId: 'default', person: p, now })
-  assert.ok(calc.idleDiscount > 0 && calc.idleDiscount <= 0.15, `idleDiscount=${calc.idleDiscount}`)
-  assert.ok(calc.weight > 0, 'idle 不归零')
+  // v2.69.0：自然回落三段式（替换 v2.40 的 ≤15% 折扣）；落到 0 为止，不穿到负分。
+  assert.ok(calc.idleDecayPoints > 0, `idleDecayPoints=${calc.idleDecayPoints}`)
+  assert.ok(calc.idleDiscount > 0 && calc.idleDiscount <= 1, `idleDiscount=${calc.idleDiscount}`)
+  assert.ok(calc.weight >= 0, '自然回落不穿到负分')
 })
 
 test('v2.40.0 D3: 心情分成 core/scene —— effective=0.35×core+0.65×scene；半衰；具名≤3；会话隔离；过期', (t) => {

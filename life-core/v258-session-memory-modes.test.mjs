@@ -194,8 +194,8 @@ test('v2.58 迁移 v15→v16：旧库升到 16，建好表、约束生效、旧�
 
   const store = new LifeStore(dbPath, { backup: false })
   t.after(() => { try { store.close() } catch {} })
-  assert.equal(getSchemaVersion(store.db), 18)
-  assert.equal(CURRENT_SCHEMA_VERSION, 18)
+  assert.equal(getSchemaVersion(store.db), 19)
+  assert.equal(CURRENT_SCHEMA_VERSION, 19)
   assert.ok(KNOWN_SCHEMA_VERSIONS.includes(17))
   assert.ok(STARTABLE_SCHEMA_VERSIONS.includes(17))
   const table = store.db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_memory_modes'").get()
