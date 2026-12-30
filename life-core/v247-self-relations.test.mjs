@@ -50,8 +50,9 @@ test('v2.47.0 我的关系：契约/人物卡/关系事件/关系印象/偏好 �
   const p = view.people[0]
   assert.equal(p.isOwner, true)
   assert.equal(p.displayName, '用户')
-  assert.equal(p.band, 'close')
-  assert.equal(p.bandName, '亲近')
+  // v2.69.1：owner 的展示档位是「专属联结」（不再按 weight 落旧档）。
+  assert.equal(p.band, 'owner_exclusive')
+  assert.equal(p.bandName, '专属联结')
   assert.equal(p.staticNote, '爱吃海鲜')
   assert.equal(p.dynamicNote, '最近在忙插件')
   assert.equal(p.eventCount, 1)

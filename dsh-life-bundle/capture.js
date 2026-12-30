@@ -1429,7 +1429,10 @@ export function apply(ctx, config = {}) {
         order: PINNED_SECTION_ORDER,
         text: () => {
           try {
-            return buildPinnedSectionText(loadPinnedSnapshot(store, subjectId))
+            // v2.69.1：pinned 的 owner 档位走展示档位（专属联结）；先读 relationDisplay 设置。
+            let settings = null
+            try { settings = resolveRelationDisplaySettings(root ? readUiSettings(root).relationDisplay ?? null : null, process.env) } catch { settings = null }
+            return buildPinnedSectionText({ ...loadPinnedSnapshot(store, subjectId), settings })
           } catch { return '' }
         },
       })
@@ -2682,7 +2685,12 @@ export function apply(ctx, config = {}) {
         const taken = await runLeased('capture.initiative', (lease) => {
           return leasedCommit(lease, `initiative:${sessionId}:${String(turn ?? '')}`, () => {
             let created = 0
-            try { created = generateInitiatives(store.db, { subjectId, now: Date.now() }).created.length } catch { /* best effort */ }
+            try {
+              // v2.69.1：owner 主动上限走展示档位（专属联结 6）；传 relationDisplay 设置。
+              let relDisplay = null
+              try { relDisplay = resolveRelationDisplaySettings(root ? readUiSettings(root).relationDisplay ?? null : null, process.env) } catch { relDisplay = null }
+              created = generateInitiatives(store.db, { subjectId, now: Date.now(), settings: relDisplay }).created.length
+            } catch { /* best effort */ }
             const row = takeApprovedInitiative(store.db, { subjectId, now: Date.now() })
             return { created, row }
           })

@@ -13,7 +13,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import { liveAffect } from './affect-channel.mjs'
-import { personBand } from './people-rules.mjs'
+import { displayBandForPerson, resolveRelationDisplaySettings } from './people-rules.mjs'
 
 export const INITIATIVE_LIMITS = Object.freeze({
   contentChars: 160,
@@ -91,16 +91,18 @@ function autoCreatedToday(db, subjectId, now) {
  * 每 24h 最多 maxAutoPer24h 条；同 source_ref / 同 content 去重；上限满即停。
  * @returns {{created:string[], skipped:number}}
  */
-export function generateInitiatives(db, { subjectId = 'default', now = Date.now() } = {}) {
+export function generateInitiatives(db, { subjectId = 'default', now = Date.now(), settings = null } = {}) {
   const created = []
   let skipped = 0
   let budget = Math.max(0, INITIATIVE_LIMITS.maxAutoPer24h - autoCreatedToday(db, subjectId, now))
   // v2.42.0 审计 P1-3: D1 的 proactiveCareLimit 接线——owner 的关系档位决定每天自动提案上限
   // （路过/认识 = 0，熟 = 1，亲近及以上 = 2）。没有 owner 行 / 缺表 → 沿用旧上限。
   try {
-    const owner = db.prepare('SELECT weight FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
+    const owner = db.prepare('SELECT weight, band_key FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
     if (owner) {
-      const band = personBand({ weight: owner.weight })
+      // v2.69.1：owner 走展示档位（专属联结 → proactiveCareLimit 6，可被 relationDisplay settings 覆盖）。
+      const rel = settings ?? resolveRelationDisplaySettings(null, process.env)
+      const band = displayBandForPerson({ weight: owner.weight, bandKey: owner.band_key, isOwner: true }, { settings: rel, isOwner: true })
       budget = Math.min(budget, Math.max(0, Number(band.proactiveCareLimit) || 0))
     }
   } catch { /* best effort：people 表缺 → 旧行为 */ }

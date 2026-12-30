@@ -269,7 +269,8 @@ export function ownerExclusiveBand(settings = {}) {
     address: [s.ownerExclusiveAddressStyle], addressStyle: s.ownerExclusiveAddressStyle,
     proactiveCareLimit: s.ownerExclusiveProactiveLimit,
     allowPlayfulJokes: true, allowFollowup: true, allowMemoryMention: true, allowDailyCare: true,
-    decayFactor: 1.2,
+    // v2.69.1：owner 的 episode 保留倍率按「专属联结」给足——沿用「刻骨」的 2.4（用户：亲密度别还是老一套）。
+    decayFactor: 2.4,
   }
 }
 
@@ -322,13 +323,14 @@ export function decayFactorForWeight(weight) {
  * @param {object} db
  * @param {string} subjectId
  */
-export function decayFactorForSubject(db, subjectId = 'default') {
+export function decayFactorForSubject(db, subjectId = 'default', { settings = null } = {}) {
   try {
-    const row = db.prepare('SELECT weight FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
+    const row = db.prepare('SELECT weight, band_key, is_owner FROM people WHERE subject_id = ? AND is_owner = 1 LIMIT 1').get(subjectId)
     if (!row) return 1
-    // weight NULL = 交还自动算：按默认档（亲近）算，而不是跳过（否则新 owner 永远 1）。
-    // v2.42.0 审计 P1-2: owner 的衰减倍率保底 1.2（亲近档），不会被算到「路过」那一档（0.55）。
-    const factor = decayFactorForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : row.weight)
+    // v2.69.1：owner 走展示档位（专属联结 → decayFactor 2.4），不再按 weight 落旧档（刻骨 2.4 / 亲近 1.5…）。
+    // v2.42.0 审计 P1-2: owner 的衰减倍率仍保底 1.2，不会被算到「路过」那一档（0.55）。
+    const band = displayBandForPerson({ weight: row.weight, bandKey: row.band_key, isOwner: true }, { settings, isOwner: true })
+    const factor = Number(band?.decayFactor) || decayFactorForWeight(row.weight === null || row.weight === undefined ? DEFAULT_WEIGHT : row.weight)
     return Math.max(1.2, factor)
   } catch { return 1 }
 }

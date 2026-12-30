@@ -15,7 +15,7 @@
 
 import { listPeople } from './people.mjs'
 import { listRelationshipEvents } from './relationship-events.mjs'
-import { personBand } from './people-rules.mjs'
+import { displayBandForPerson } from './people-rules.mjs'
 
 export const SELF_RELATIONS_LIMITS = Object.freeze({
   maxPeople: 60,
@@ -53,7 +53,7 @@ function eventView(row) {
  * @param {object} store  LifeStore（只读使用 .db / getIdentityContract / listPeople）
  * @param {{subjectId?: string, now?: number, limits?: object}} [options]
  */
-export function buildSelfRelations(store, { subjectId = 'default', now = Date.now(), limits = SELF_RELATIONS_LIMITS } = {}) {
+export function buildSelfRelations(store, { subjectId = 'default', now = Date.now(), limits = SELF_RELATIONS_LIMITS, settings = null } = {}) {
   const db = store && store.db ? store.db : null
   const lim = { ...SELF_RELATIONS_LIMITS, ...(limits && typeof limits === 'object' ? limits : {}) }
   const self = { name: '', selfName: '', tone: '' }
@@ -103,7 +103,8 @@ export function buildSelfRelations(store, { subjectId = 'default', now = Date.no
       : (db ? listPeople(db, { subjectId }) : [])
     for (const p of Array.isArray(rows) ? rows.slice(0, lim.maxPeople) : []) {
       let band = null
-      try { band = personBand(p) } catch { band = null }
+      // v2.69.1：关系档位统一用展示档位解析（owner → 专属联结；普通用户按 v2.68 封顶）。
+      try { band = displayBandForPerson(p, { settings }) } catch { band = null }
       const stats = countsByPerson.get(p.id) || { count: 0, lastAt: null }
       people.push({
         id: p.id,

@@ -14,7 +14,7 @@
  *
  * 只读、确定性、best effort：缺表/缺列/坏数据都静默降级成「没有」。
  */
-import { bandForWeight, DEFAULT_WEIGHT } from './people-rules.mjs'
+import { displayBandForPerson, resolveRelationDisplaySettings } from './people-rules.mjs'
 
 export const PINNED_SNAPSHOT = Object.freeze({
   maxPinnedEntries: 6,
@@ -65,7 +65,7 @@ export function loadPinnedSnapshot(store, subjectId = 'default') {
  * Render the stable pinned text block (deterministic). No content → ''.
  * @param {{entries?: Array<{content?: string}>, owner?: object|null}} snapshot
  */
-export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
+export function buildPinnedSectionText({ entries = [], owner = null, settings = null } = {}) {
   const lines = []
   const list = Array.isArray(entries) ? entries : []
   for (const entry of list.slice(0, PINNED_SNAPSHOT.maxPinnedEntries)) {
@@ -78,10 +78,12 @@ export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
     if (name) parts.push(name)
     if (owner.alias) parts.push('称呼：' + clean(owner.alias))
     if (owner.relation) parts.push('关系：' + clean(owner.relation))
-    // v2.40.0 D1：此刻关系档位（0-9 路过 … 85+ 刻骨）；weight 空按默认档（亲近）。
+    // v2.40.0 D1 → v2.69.1：此刻关系档位改走展示档位解析（owner → 专属联结：label/tone/address/proactiveCareLimit 6）。
+    // settings 由 capture.js 传 relationDisplay；旧调用不带 settings → 默认设置（向后兼容）。
     try {
-      const w = owner.weight === null || owner.weight === undefined ? DEFAULT_WEIGHT : Number(owner.weight)
-      const band = bandForWeight(w)
+      const rel = settings ?? resolveRelationDisplaySettings(null, process.env)
+      // 这里传进来的就是 owner 人物卡（loadPinnedSnapshot 的 owner 段）→ 显式按 owner 解析。
+      const band = displayBandForPerson(owner, { settings: rel, isOwner: true })
       parts.push('此刻关系档位：' + band.name)
       // v2.42.0 审计 P1-3: D1 阶段规则字段接线（称呼备选 / 玩笑 / 追问 / 提旧事 / 主动上限）。
       try {
@@ -92,6 +94,7 @@ export function buildPinnedSectionText({ entries = [], owner = null } = {}) {
         if (band.allowMemoryMention) rules.push('可以提起以前的事')
         rules.push(band.proactiveCareLimit > 0 ? `每天主动关心 ≤${band.proactiveCareLimit} 条` : '不主动上门')
         parts.push('相处：' + rules.join('；'))
+        if (band.tone) parts.push('语气：' + clean(band.tone))
       } catch { /* best effort */ }
     } catch { /* best effort */ }
     if (owner.note) parts.push('备注：' + clean(owner.note))

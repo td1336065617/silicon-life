@@ -90,24 +90,20 @@ test('v2.42.0 P1-2: owner 不参与 auto weight（保持 NULL → 亲近）；de
   assert.ok(decayFactorForSubject(store.db, 'default') >= 1.2)
 })
 
-test('v2.42.0 P1-3: D1 阶段规则接线——pinned「相处」行 + initiative 受 proactiveCareLimit 限制', (t) => {
+test('v2.69.1: pinned「相处」行 + initiative 走 owner 专属联结（旧 v2.42 档位口径已由展示档位取代）', (t) => {
   const store = freshStore(t)
-  const created = upsertPerson(store.db, { subjectId: 'default', displayName: '用户', isOwner: true, weight: 5, now: NOW - DAY })
-  const passingOwner = getOwner(store.db, { subjectId: 'default' })
-  assert.equal(personBand(passingOwner).proactiveCareLimit, 0)
-  const text = buildPinnedSectionText({ entries: [], owner: passingOwner })
-  assert.ok(text.includes('相处：'), text)
-  assert.ok(text.includes('不主动上门'), text)
+  upsertPerson(store.db, { subjectId: 'default', displayName: '用户', isOwner: true, weight: 5, now: NOW - DAY })
+  const owner = getOwner(store.db, { subjectId: 'default' })
+  // 旧 personBand 仍按 weight/账本落旧档（兼容保留）；但 owner 面向用户的地方一律走展示档位「专属联结」。
+  assert.equal(personBand(owner).proactiveCareLimit, 0)
+  const text = buildPinnedSectionText({ entries: [], owner })
+  assert.ok(text.includes('此刻关系档位：专属联结'), text)
+  assert.ok(text.includes('每天主动关心 ≤6 条'), text)
+  assert.ok(!text.includes('不主动上门'), 'owner 专属联结不禁主动关心')
 
   store.addProspective({ id: 'pros-1', subjectId: 'default', content: '回头问问项目进度', dueAt: NOW - 1000, status: 'due', createdAt: NOW - 2 * DAY })
-  const blocked = generateInitiatives(store.db, { subjectId: 'default', now: NOW })
-  assert.equal(blocked.created.length, 0, '路过档（上限 0）不自动提案')
-
-  upsertPerson(store.db, { id: created.person.id, subjectId: 'default', weight: 60, now: NOW })
-  const closeOwner = getOwner(store.db, { subjectId: 'default' })
-  assert.equal(personBand(closeOwner).proactiveCareLimit, 2)
-  const allowed = generateInitiatives(store.db, { subjectId: 'default', now: NOW + 1000 })
-  assert.equal(allowed.created.length, 1, '亲近档（上限 2）会提案')
+  const allowed = generateInitiatives(store.db, { subjectId: 'default', now: NOW })
+  assert.equal(allowed.created.length, 1, 'owner 专属联结（上限 6，受全局每日 2 约束）会提案')
 })
 
 test('v2.42.0 P1-4: expired 进 MEMORY_ENTRY_STATUSES；过期后 updateMemoryEntryUnsafe 不再抛错', (t) => {
